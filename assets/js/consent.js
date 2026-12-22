@@ -301,7 +301,9 @@
 		guard.room = room;
 		// A theme's sticky header (declared as scroll-padding-top) is room the
 		// banner must leave too: the portrait cap subtracts it.
-		var inset = rootPadding( 'scrollPaddingTop' );
+		// At most 120px: a larger value is an anchor offset, not a header, and
+		// must not squeeze the banner below its buttons.
+		var inset = Math.min( rootPadding( 'scrollPaddingTop' ), 120 );
 		var b = banner();
 		if ( b ) {
 			if ( inset > 0 ) {
