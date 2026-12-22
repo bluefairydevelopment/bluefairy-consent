@@ -41,7 +41,7 @@
 	box-shadow: 0 10px 30px rgba(0, 0, 0, .18);
 	padding: 20px;
 }
-#bfc-banner[hidden], .bfc-reopen[hidden], .bfc-spacer[hidden] { display: none; }
+#bfc-banner[hidden], .bfc-reopen[hidden], .bfc-spacer[hidden], .bfc-reopen-room[hidden] { display: none; }
 /* A narrow portrait window (a phone held upright) is tall enough for the
    whole banner; only keep a strip of page above it (WPMAP-543). */
 @media (orientation: portrait) and (min-height: 481px) {
