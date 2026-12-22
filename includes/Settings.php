@@ -32,7 +32,7 @@ final class Settings {
 	public static function defaults(): array {
 		return [
 			'title'                        => __( 'We respect your privacy', 'bluefairy-consent' ),
-			'message'                      => __( 'We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose Accept All to allow analytics cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available in Cookie settings, where you can change your mind at any time.', 'bluefairy-consent' ),
+			'message'                      => __( 'We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose Accept All to allow analytics cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available under Cookie list, and you can change your mind at any time.', 'bluefairy-consent' ),
 			'accept_label'                 => __( 'Accept All', 'bluefairy-consent' ),
 			'reject_label'                 => __( 'Reject All', 'bluefairy-consent' ),
 			'settings_label'               => __( 'Cookie settings', 'bluefairy-consent' ),
