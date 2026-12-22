@@ -119,6 +119,32 @@ function markCoveredLink() {
   return target.textContent.trim();
 }
 
+/**
+ * Mark a page link under the open banner. On a short screen the banner's top
+ * half may show only the site header and the title at scroll top, so when no
+ * link is under it the page is scrolled (instantly) until the first link
+ * below the banner's top edge sits at the banner's middle.
+ */
+async function coverLink(page) {
+  const first = await page.evaluate(markCoveredLink);
+  if (first) return first;
+  await page.evaluate(() => {
+    const b = document.getElementById('bfc-banner');
+    const br = b.getBoundingClientRect();
+    const a = Array.prototype.find.call(document.querySelectorAll('a[href]'), (el) => {
+      if (b.contains(el) || !el.getClientRects().length) return false;
+      const r = el.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      return r.top + r.height / 2 > br.top && cx > br.left && cx < br.right;
+    });
+    if (!a) return;
+    const r = a.getBoundingClientRect();
+    window.scrollBy({ top: r.top + r.height / 2 - (br.top + br.height / 2), behavior: 'instant' });
+  });
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  return page.evaluate(markCoveredLink);
+}
+
 const settle = ( page ) => page.evaluate( () => new Promise( ( r ) => requestAnimationFrame( () => requestAnimationFrame( r ) ) ) );
 
 for ( const size of SIZES ) {
@@ -165,9 +191,10 @@ for ( const size of SIZES ) {
 		test( 'with the banner open, Tab reaches page links under it and shows each clear of it', async ( { page } ) => {
 			await page.goto( PAGE );
 			await expect( page.locator( '#bfc-banner' ) ).toBeVisible();
-			const covered = await page.evaluate( markCoveredLink );
+			const covered = await coverLink( page );
 			expect( covered, 'BFC_PAGE has a link under the banner' ).not.toBeNull();
 			let reached = false;
+			let pageStops = 0;
 			for ( let i = 0; i < 300; i++ ) {
 				await page.keyboard.press( 'Tab' );
 				await settle( page );
@@ -175,9 +202,16 @@ for ( const size of SIZES ) {
 				if ( f.none ) {
 					continue;
 				}
+				// On load the plugin focuses and blurs the banner's title, so the
+				// first Tabs walk its controls; a visitor tabs on, out of it and
+				// round to the page. The walk ends on coming back to the banner.
 				if ( f.inside ) {
-					break;
+					if ( pageStops ) {
+						break;
+					}
+					continue;
 				}
+				pageStops++;
 				reached = reached || await page.evaluate( () => document.activeElement.hasAttribute( 'data-e2e-covered' ) );
 				expect.soft( f.centerSeen && f.whole, f.name ).toBe( true );
 			}
