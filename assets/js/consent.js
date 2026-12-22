@@ -224,6 +224,11 @@
 		Array.prototype.forEach.call( document.querySelectorAll( '.bfc-reopen' ), function ( b ) {
 			b.hidden = ! show;
 		} );
+		// While it shows, keep page controls clear of it (WPMAP-588).
+		if ( show && reopenButton() ) {
+			watchPage();
+		}
+		updateReserve();
 	}
 
 	// ---- Keep the page usable around the open banner (WPMAP-543) ------------
@@ -237,6 +242,84 @@
 	// Everything is removed when the banner closes.
 	var GAP = 8;
 	var guard = { on: false, inline: '', base: 0, spacer: null, ro: null, px: -1, room: -1 };
+
+	// ---- Keep page controls clear of the reopen button (WPMAP-588) ----------
+	// The reopen button is fixed in a bottom corner, above the page. While it
+	// shows (and the banner is closed):
+	// - a page control that takes keyboard focus under it is scrolled clear by
+	//   reveal(), the banner's own mechanism (WCAG 2.4.11);
+	// - when a control near the end of the page sits in the button's column
+	//   and the page cannot scroll it above the button, an empty block at the
+	//   end of the page adds just the room missing (at most the button's
+	//   footprint and GAP), so a mouse can reach it too.
+	// No scroll-padding here: it spans the whole width of the window and would
+	// move controls nowhere near the corner. Nothing is added while the button
+	// is hidden or the banner is open.
+	var reserve = { el: null, room: -1 };
+	// What a visitor can press or tab to.
+	var CONTROLS = 'a[href],button,input:not([type="hidden"]),select,textarea,summary,[tabindex]:not([tabindex="-1"])';
+
+	/** The reopen button while it shows, else null. */
+	function reopenButton() {
+		var list = document.querySelectorAll( '.bfc-reopen' );
+		for ( var i = 0; i < list.length; i++ ) {
+			if ( ! list[ i ].hidden && list[ i ].getClientRects().length ) {
+				return list[ i ];
+			}
+		}
+		return null;
+	}
+
+	/** What is fixed over the bottom of the window: the open banner, else the reopen button, else null. */
+	function obstacle() {
+		var b = banner();
+		return b && ! b.hidden ? b : reopenButton();
+	}
+
+	/** Whether the element, or a box around it, is fixed or sticky (scrolling cannot move it). */
+	function pinned( el ) {
+		for ( var p = el; p && p !== document.body && p !== document.documentElement; p = p.parentElement ) {
+			var pos = window.getComputedStyle( p ).position;
+			if ( pos === 'fixed' || pos === 'sticky' ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Add (or remove) the room the page lacks to scroll its last control in the button's column above it. */
+	function updateReserve() {
+		var b = banner();
+		var btn = b && ! b.hidden ? null : reopenButton();
+		var room = 0;
+		// The room belongs after everything: content added to the end of the
+		// page after it was placed would otherwise sit below it.
+		if ( reserve.el && ! reserve.el.hidden && reserve.el.nextElementSibling ) {
+			document.body.appendChild( reserve.el );
+		}
+		if ( btn ) {
+			var r = btn.getBoundingClientRect();
+			var view = document.documentElement.clientHeight || window.innerHeight;
+			var px = Math.max( 0, Math.ceil( view - r.top ) );
+			room = px ? shortfall( px, r ) : 0;
+		}
+		// Only on a real change: the block itself resizes the page.
+		if ( Math.abs( room - reserve.room ) <= 1 && ( room > 0 ) === ( reserve.room > 0 ) ) {
+			return;
+		}
+		reserve.room = room;
+		if ( ! reserve.el ) {
+			if ( ! room ) {
+				return;
+			}
+			reserve.el = document.createElement( 'div' );
+			reserve.el.className = 'bfc-reopen-room';
+			reserve.el.setAttribute( 'aria-hidden', 'true' );
+			document.body.appendChild( reserve.el );
+		}
+		reserve.el.style.height = room + 'px';
+		reserve.el.hidden = ! room;
+	}
 
 	function covered() {
 		var b = banner();
@@ -254,27 +337,54 @@
 		return /%$/.test( v ) ? n * document.documentElement.clientHeight / 100 : n;
 	}
 
-	/** How much room the page lacks to scroll its last content above the banner. */
-	function shortfall( px ) {
+	/**
+	 * How much room the page lacks to scroll its last content above the
+	 * bottom px of the window: the open banner, or (given span, the reopen
+	 * button's box) the last control in the button's column.
+	 */
+	function shortfall( px, span ) {
 		var root = document.documentElement;
 		var view = root.clientHeight;
 		var y = window.pageYOffset || 0;
 		var end = 0;
-		Array.prototype.forEach.call( document.body.children, function ( c ) {
-			if ( c === guard.spacer || c.id === 'bfc-banner' || ( c.classList && c.classList.contains( 'bfc-reopen' ) ) || /^(SCRIPT|STYLE|LINK|TEMPLATE|NOSCRIPT)$/.test( c.tagName ) ) {
-				return;
+		if ( span ) {
+			// The reopen button covers only its own column: only a control in
+			// that column needs room, and only one the page can scroll.
+			var inColumn = [];
+			Array.prototype.forEach.call( document.querySelectorAll( CONTROLS ), function ( c ) {
+				var r = c.getBoundingClientRect();
+				if ( r.width && r.height && r.right > span.left && r.left < span.right && ! c.closest( '#bfc-banner, .bfc-reopen' ) ) {
+					inColumn.push( { el: c, bottom: r.bottom + y } );
+				}
+			} );
+			// Lowest first; the first one the page can scroll sets the end.
+			inColumn.sort( function ( a, b ) {
+				return b.bottom - a.bottom;
+			} );
+			for ( var i = 0; i < inColumn.length; i++ ) {
+				if ( ! pinned( inColumn[ i ].el ) ) {
+					end = inColumn[ i ].bottom;
+					break;
+				}
 			}
-			// A fixed widget (a chat button, the admin bar) is not content the
-			// page can scroll; it must not ask for room.
-			if ( 'fixed' === window.getComputedStyle( c ).position ) {
-				return;
-			}
-			var r = c.getBoundingClientRect();
-			if ( r.height ) {
-				end = Math.max( end, r.bottom + y );
-			}
-		} );
-		var spacer = guard.spacer && ! guard.spacer.hidden ? guard.spacer.offsetHeight : 0;
+		} else {
+			Array.prototype.forEach.call( document.body.children, function ( c ) {
+				if ( c === guard.spacer || c === reserve.el || c.id === 'bfc-banner' || ( c.classList && c.classList.contains( 'bfc-reopen' ) ) || /^(SCRIPT|STYLE|LINK|TEMPLATE|NOSCRIPT)$/.test( c.tagName ) ) {
+					return;
+				}
+				// A fixed widget (a chat button, the admin bar) is not content the
+				// page can scroll; it must not ask for room.
+				if ( 'fixed' === window.getComputedStyle( c ).position ) {
+					return;
+				}
+				var r = c.getBoundingClientRect();
+				if ( r.height ) {
+					end = Math.max( end, r.bottom + y );
+				}
+			} );
+		}
+		var spacer = ( guard.spacer && ! guard.spacer.hidden ? guard.spacer.offsetHeight : 0 ) +
+			( reserve.el && ! reserve.el.hidden ? reserve.el.offsetHeight : 0 );
 		var maxScroll = Math.max( 0, root.scrollHeight - spacer - view );
 		return Math.max( 0, Math.ceil( end - ( view - px - GAP ) - maxScroll ) );
 	}
@@ -345,19 +455,27 @@
 		}
 	}
 
-	function watchBanner( b ) {
+	/** Follow size changes of the banner and the page while the banner or the reopen button shows. */
+	function watchPage() {
+		var b = banner();
 		if ( guard.ro || ! window.ResizeObserver ) {
 			return;
 		}
 		guard.ro = new window.ResizeObserver( function () {
-			if ( ! b.hidden ) {
+			if ( b && ! b.hidden ) {
 				updateGuard();
 				markMore();
+			} else {
+				updateReserve();
 			}
 		} );
-		guard.ro.observe( b );
-		// The page's own content can grow or shrink while the banner is open.
+		// The page's own content can grow or shrink while the banner is open
+		// or the reopen button shows.
 		guard.ro.observe( document.body );
+		if ( ! b ) {
+			return;
+		}
+		guard.ro.observe( b );
 		b.addEventListener( 'scroll', markMore, { passive: true } );
 		// Opening the Cookie list or a category description changes what is
 		// below without resizing the capped banner.
@@ -380,13 +498,14 @@
 	}
 
 	/**
-	 * Scroll a focused page element out from under the open banner.
+	 * Scroll a focused page element out from under the open banner, or from
+	 * under the reopen button while the banner is closed (WPMAP-588).
 	 *
-	 * @param {Element} el Focused element outside the banner.
+	 * @param {Element} el Focused element outside the banner and the button.
 	 */
 	function reveal( el ) {
-		var b = banner();
-		if ( ! b || b.hidden || document.activeElement !== el ) {
+		var b = obstacle();
+		if ( ! b || b.contains( el ) || document.activeElement !== el ) {
 			return;
 		}
 		var r = el.getBoundingClientRect();
@@ -482,7 +601,7 @@
 			}
 			b.hidden = false;
 			showReopen( false );
-			watchBanner( b );
+			watchPage();
 			updateGuard();
 			markMore();
 			document.dispatchEvent( new CustomEvent( 'bfconsent:open' ) );
@@ -519,9 +638,10 @@
 			}
 		} );
 		document.addEventListener( 'focusin', function ( e ) {
-			var b = banner();
+			// The open banner, or the reopen button while the banner is closed.
+			var b = obstacle();
 			var el = e.target;
-			if ( ! b || b.hidden || ! el || ! el.getBoundingClientRect || b.contains( el ) ) {
+			if ( ! b || ! el || ! el.getBoundingClientRect || b.contains( el ) ) {
 				return;
 			}
 			// After the browser's own scroll into view. A smooth scroll is
@@ -549,6 +669,7 @@
 			if ( guard.on ) {
 				updateGuard();
 			}
+			updateReserve();
 		} );
 		document.addEventListener( 'keydown', function ( e ) {
 			var b = banner();
