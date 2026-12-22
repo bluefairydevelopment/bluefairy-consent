@@ -226,6 +226,93 @@
 		} );
 	}
 
+	// ---- Keep the page usable around the open banner (WPMAP-543) ------------
+	// The banner is fixed to the bottom of the screen. While it is open:
+	// - the root's scroll-padding-bottom covers it, so the browser scrolls a
+	//   link the visitor tabs to (or jumps to) clear of it;
+	// - a spacer at the end of the page adds the same height, so the last
+	//   links on the page can be scrolled above it too;
+	// - if the browser did not honour scroll-padding when moving focus, the
+	//   focused element is scrolled clear here (WCAG 2.4.11).
+	var GAP = 8;
+	var guard = { on: false, inline: '', base: 0, spacer: null, ro: null };
+
+	function covered() {
+		var b = banner();
+		if ( ! b || b.hidden ) {
+			return 0;
+		}
+		var view = document.documentElement.clientHeight || window.innerHeight;
+		return Math.max( 0, Math.ceil( view - b.getBoundingClientRect().top ) );
+	}
+
+	function updateGuard() {
+		var px = covered();
+		if ( ! px ) {
+			releaseGuard();
+			return;
+		}
+		var root = document.documentElement;
+		if ( ! guard.on ) {
+			guard.on = true;
+			guard.inline = root.style.scrollPaddingBottom;
+			guard.base = parseFloat( window.getComputedStyle( root ).scrollPaddingBottom ) || 0;
+		}
+		root.style.scrollPaddingBottom = Math.max( guard.base, px + GAP ) + 'px';
+		if ( ! guard.spacer ) {
+			guard.spacer = document.createElement( 'div' );
+			guard.spacer.className = 'bfc-spacer';
+			guard.spacer.setAttribute( 'aria-hidden', 'true' );
+			document.body.appendChild( guard.spacer );
+		}
+		guard.spacer.style.height = px + 'px';
+		guard.spacer.hidden = false;
+	}
+
+	function releaseGuard() {
+		if ( guard.on ) {
+			document.documentElement.style.scrollPaddingBottom = guard.inline;
+			guard.on = false;
+		}
+		if ( guard.spacer ) {
+			guard.spacer.hidden = true;
+		}
+	}
+
+	function watchBanner( b ) {
+		if ( guard.ro || ! window.ResizeObserver ) {
+			return;
+		}
+		guard.ro = new window.ResizeObserver( function () {
+			if ( ! b.hidden ) {
+				updateGuard();
+			}
+		} );
+		guard.ro.observe( b );
+	}
+
+	/**
+	 * Scroll a focused page element out from under the open banner.
+	 *
+	 * @param {Element} el Focused element outside the banner.
+	 */
+	function reveal( el ) {
+		var b = banner();
+		if ( ! b || b.hidden || document.activeElement !== el ) {
+			return;
+		}
+		var r = el.getBoundingClientRect();
+		var br = b.getBoundingClientRect();
+		if ( r.right <= br.left || r.left >= br.right || r.bottom <= br.top || r.top >= br.bottom ) {
+			return;
+		}
+		// Clear the banner, but never push the element's own top off screen.
+		var by = Math.min( r.bottom - br.top + GAP, Math.max( 0, r.top - GAP ) );
+		if ( by > 0 ) {
+			window.scrollBy( { top: by, left: 0, behavior: 'instant' } );
+		}
+	}
+
 	var api = {
 		get: current,
 		granted: function ( slug ) {
@@ -286,6 +373,8 @@
 			}
 			b.hidden = false;
 			showReopen( false );
+			watchBanner( b );
+			updateGuard();
 			document.dispatchEvent( new CustomEvent( 'bfconsent:open' ) );
 			var title = document.getElementById( 'bfc-title' );
 			if ( title ) {
@@ -297,6 +386,7 @@
 			if ( b ) {
 				b.hidden = true;
 			}
+			releaseGuard();
 			showReopen( true );
 		}
 	};
@@ -316,6 +406,22 @@
 			} else if ( ! action ) {
 				e.preventDefault();
 				api.open();
+			}
+		} );
+		document.addEventListener( 'focusin', function ( e ) {
+			var b = banner();
+			var el = e.target;
+			if ( ! b || b.hidden || ! el || ! el.getBoundingClientRect || b.contains( el ) ) {
+				return;
+			}
+			// After the browser's own scroll into view.
+			window.requestAnimationFrame( function () {
+				reveal( el );
+			} );
+		} );
+		window.addEventListener( 'resize', function () {
+			if ( guard.on ) {
+				updateGuard();
 			}
 		} );
 		document.addEventListener( 'keydown', function ( e ) {

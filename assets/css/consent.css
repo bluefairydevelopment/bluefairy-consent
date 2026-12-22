@@ -16,9 +16,24 @@
 	bottom: 16px;
 	max-width: 440px;
 	width: calc(100% - 32px);
+	/* Short screens and zoom (WPMAP-543): at most half the viewport's height,
+	   so the page stays visible above it; on a screen taller than 800px the
+	   cap is the screen's height less 400px. The rest scrolls inside. */
 	max-height: calc(100vh - 32px);
+	max-height: max(50vh, 100vh - 400px);
+	max-height: max(50dvh, 100dvh - 400px);
 	overflow: auto;
-	background: var(--bfc-bg);
+	overscroll-behavior: contain;
+	/* Keyboard focus scrolled into view inside the banner keeps its outline clear of the edge. */
+	scroll-padding: 12px 0;
+	/* Shadows at the top and bottom edge while there is more to scroll to:
+	   the two local layers travel with the content and hide them at each end. */
+	background:
+		linear-gradient(var(--bfc-bg) 30%, transparent) center top / 100% 40px no-repeat local,
+		linear-gradient(transparent, var(--bfc-bg) 70%) center bottom / 100% 40px no-repeat local,
+		radial-gradient(farthest-side at 50% 0, rgba(0, 0, 0, .22), transparent) center top / 100% 12px no-repeat scroll,
+		radial-gradient(farthest-side at 50% 100%, rgba(0, 0, 0, .22), transparent) center bottom / 100% 12px no-repeat scroll,
+		var(--bfc-bg);
 	border: 1px solid var(--bfc-line);
 	border-radius: 10px;
 	box-shadow: 0 10px 30px rgba(0, 0, 0, .18);
@@ -84,3 +99,11 @@
 .bfc-cookies summary { cursor: pointer; color: var(--bfc-accent); text-decoration: underline; }
 .bfc-cookies table, .bfc-cookie-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
 .bfc-cookie-table th, .bfc-cookie-table td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--bfc-line); vertical-align: top; }
+/* Short screens: a phone held sideways, or 400% zoom of a desktop window (WPMAP-543). */
+@media (max-height: 480px) {
+	#bfc-banner { bottom: 8px; width: calc(100% - 16px); padding: 12px 14px; }
+	#bfc-banner.bfc--bottom-left { left: 8px; }
+	#bfc-banner.bfc--bottom-right { right: 8px; }
+	#bfc-banner .bfc-title { font-size: 16px; margin-bottom: 4px; }
+	#bfc-banner .bfc-message, #bfc-banner .bfc-cookies { margin-bottom: 10px; }
+}
