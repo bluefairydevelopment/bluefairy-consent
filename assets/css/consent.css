@@ -124,7 +124,8 @@
 /* Phones held upright (WPMAP-543): a compact banner, so its title, message
    and buttons fit in the height a phone leaves it (320px with the default
    message at 360 x 640) and the buttons are not left below an inner scroll.
-   Nothing is cut: the message stays whole, text is 13px or more, every
+   Nothing is cut: the message stays whole, text (the opened Cookie list
+   included) is 13px or more, the title 16px, every
    button at least 36px tall (WCAG 2.5.8 asks for 24). The buttons share a
    row while they fit and keep their reading order; one that does not fit
    takes the next row. */
@@ -137,4 +138,7 @@
 	#bfc-banner .bfc-cookies { margin-bottom: 8px; }
 	#bfc-banner .bfc-actions { gap: 6px; }
 	#bfc-banner .bfc-btn { flex: 1 1 auto; min-width: auto; min-height: 36px; padding: 6px 8px; font-size: 13px; }
+	/* The opened Cookie list too (12px elsewhere); the cookie names' monospace
+	   would otherwise be drawn smaller than the cells around it. */
+	#bfc-banner .bfc-cookies table, #bfc-banner .bfc-cookie-table, #bfc-banner .bfc-cookie-table code { font-size: 13px; }
 }
