@@ -92,6 +92,11 @@ function probeFocus() {
   const cy = box.top + box.height / 2;
   const hit = document.elementFromPoint(cx, cy);
   const centerSeen = !!hit && (hit === el || el.contains(hit));
+  // What is on top at the centre when it is not the control itself: the banner
+  // (a defect this suite looks for) or something of the page's own, such as a
+  // theme's closed off-canvas drawer that still takes focus (not the plugin's).
+  const bannerOnTop = !!hit && !centerSeen && b.contains(hit);
+  const onTop = !hit ? 'nothing' : hit.tagName.toLowerCase() + (hit.id ? '#' + hit.id : '') + (typeof hit.className === 'string' && hit.className.trim() ? '.' + hit.className.trim().split(/\s+/).join('.') : '');
   const inViewport = r.top >= -0.5 && r.left >= -0.5 && r.bottom <= vh + 0.5 && r.right <= vw + 0.5;
   const inside = b.contains(el);
   const open = !b.hidden;
@@ -107,7 +112,7 @@ function probeFocus() {
     const overlaps = open && !(r.right <= br.left || r.left >= br.right || r.bottom <= br.top || r.top >= br.bottom);
     whole = !overlaps || r.height > vh / 2;
   }
-  return { none: false, tag: el.tagName.toLowerCase(), name, inside, centerSeen, inViewport, whole, top: r.top, bottom: r.bottom, bannerTop: br.top };
+  return { none: false, tag: el.tagName.toLowerCase(), name, inside, centerSeen, bannerOnTop, onTop, inViewport, whole, top: r.top, bottom: r.bottom, bannerTop: br.top };
 }
 
 /**
@@ -254,7 +259,7 @@ for ( const size of SIZES ) {
 				}
 				pageStops++;
 				reached = reached || await page.evaluate( () => document.activeElement.hasAttribute( 'data-e2e-covered' ) );
-				expect.soft( f.centerSeen && f.whole, f.name ).toBe( true );
+				expect.soft( ! f.bannerOnTop && f.whole, `${ f.name } (on top at its centre: ${ f.onTop })` ).toBe( true );
 			}
 			expect( reached ).toBe( true );
 		} );
