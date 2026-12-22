@@ -9,6 +9,7 @@
 | GA4 / GTM requested only after consent | `assets/js/consent.js` |
 | Analytics cookies deleted on withdrawal | `assets/js/consent.js` |
 | Reopen: floating button, `[bluefairy_consent_settings]`, `#bfc-settings` | `includes/Frontend.php`, `assets/js/consent.js` |
+| Page controls kept clear of the floating button: a focused control under it is scrolled clear (`reveal()`), and `.bfc-reopen-room` at the end of the page adds the room a last control in its column lacks (WPMAP-588) | `assets/js/consent.js` (`obstacle`, `updateReserve`, `shortfall`), `assets/css/consent.css` |
 | Held scripts (`type="text/plain" data-bfc-category`) | `assets/js/consent.js` |
 | Cookie list (setting `cookie_list`, banner `<details class="bfc-cookies">`, `[bluefairy_consent_cookie_list]`) | `includes/Settings.php`, `includes/Frontend.php` |
 | WooCommerce order attribution off-switch (setting `disable_wc_order_attribution`, filter `pre_option_woocommerce_feature_order_attribution_enabled`) | `includes/OrderAttribution.php` |

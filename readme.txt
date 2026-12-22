@@ -60,6 +60,7 @@ That is WooCommerce's Order Attribution. Tick **Turn off WooCommerce order attri
 = 1.3.1 =
 * Short windows and zoom: the banner now takes at most half of a short browser window (a phone held sideways, or a browser zoomed to 400%), and on taller windows always leaves room for the page above it; the rest of the banner scrolls. While it is open, links you reach with the Tab key are scrolled clear of it.
 * Phones held upright: the banner is more compact (smaller margins and text, buttons side by side while they fit), so its buttons show without scrolling inside it. The message is never cut short.
+* The floating settings button no longer hides a link in its corner: a link you tab to under it is scrolled clear, and a link at the very end of the page gets just enough room to be scrolled above it and clicked.
 
 = 1.3.0 =
 * Translations: German, French and Spanish for what visitors see (banner, buttons, categories, cookie table headings; the lines of your Cookie list are shown as you wrote them), plus a `.pot` template for other languages. On a new install, or once you save the settings with a default text unchanged, that text follows the site language; texts you have customised are kept as you wrote them.
