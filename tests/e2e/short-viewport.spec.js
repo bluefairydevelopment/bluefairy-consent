@@ -112,21 +112,35 @@ function probeFocus() {
 
 /**
  * What a phone visitor reads and presses: the smallest text size among the
- * title, the message, the Cookie list toggle and the buttons, the smallest
- * button box, and the message's length as shown.
+ * title, the message, the Cookie list toggle and the buttons; the title's,
+ * the message's and the largest button's text size; the smallest button box;
+ * the message's length as shown; and the Cookie list table (whether the list
+ * is open, its cells, how many are drawn, and the smallest text size among
+ * them and the cookie names in them).
  */
 function probeCompact() {
   const b = document.getElementById('bfc-banner');
+  const font = (e) => parseFloat(getComputedStyle(e).fontSize);
   const btns = Array.prototype.slice.call(b.querySelectorAll('.bfc-actions .bfc-btn:not([hidden])'));
   const texts = [b.querySelector('#bfc-title'), b.querySelector('.bfc-message'), b.querySelector('.bfc-cookies summary')].concat(btns).filter(Boolean);
   const boxes = btns.map((e) => e.getBoundingClientRect());
+  const details = b.querySelector('details.bfc-cookies');
+  const cells = Array.prototype.slice.call(b.querySelectorAll('.bfc-cookies table th, .bfc-cookies table td'));
+  const cellTexts = cells.concat(Array.prototype.slice.call(b.querySelectorAll('.bfc-cookies table code')));
   return {
     texts: texts.length,
-    minFont: Math.min.apply(null, texts.map((e) => parseFloat(getComputedStyle(e).fontSize))),
+    minFont: Math.min.apply(null, texts.map(font)),
+    titleFont: font(b.querySelector('#bfc-title')),
+    messageFont: font(b.querySelector('.bfc-message')),
+    maxButtonFont: Math.max.apply(null, btns.map(font)),
     buttons: btns.length,
     minButtonWidth: Math.min.apply(null, boxes.map((r) => r.width)),
     minButtonHeight: Math.min.apply(null, boxes.map((r) => r.height)),
     messageLength: b.querySelector('.bfc-message').textContent.length,
+    cookiesOpen: !!details && details.open,
+    cells: cells.length,
+    cellsShown: cells.filter((e) => e.getClientRects().length > 0).length,
+    minCellFont: cellTexts.length ? Math.min.apply(null, cellTexts.map(font)) : 0,
   };
 }
 
@@ -276,12 +290,33 @@ const LONG_MESSAGE = ( () => {
 // The action buttons: the controls other than the privacy link and the Cookie list toggle.
 const N_BUTTONS = CONTROLS.filter( ( c ) => c !== 'Privacy policy' && c !== 'Cookie list' ).length;
 
+/*
+ * wp-cli the way wp-testkit's helpers/wp-admin.js wpCli() runs it: --allow-root
+ * (here only when running as root), display_errors routed to stderr through
+ * PHP_INI_SCAN_DIR, and stripCliNoise() dropping the wp phar's PHP 8.5
+ * deprecation line before any JSON is parsed.
+ */
+const INI_DIR = path.join( os.tmpdir(), 'bfc-phone-php-ini' );
+const CLI_ENV = Object.assign( {}, process.env, {
+	PHP_INI_SCAN_DIR: process.env.PHP_INI_SCAN_DIR ? `${ process.env.PHP_INI_SCAN_DIR }:${ INI_DIR }` : `:${ INI_DIR }`,
+} );
+function stripCliNoise( out ) {
+	return out.split( '\n' ).filter( ( l ) => ! /^(PHP )?Deprecated: .* in phar:\/\/\S*wp\S*\/vendor\//.test( l ) ).join( '\n' ).trim();
+}
+
 /** Run PHP inside WordPress; `$in` is the JSON payload. */
 function wpEval( php, payload = null ) {
+	fs.mkdirSync( INI_DIR, { recursive: true } );
+	fs.writeFileSync( path.join( INI_DIR, '99-display-errors-stderr.ini' ), 'display_errors=stderr\n' );
 	const file = path.join( os.tmpdir(), `bfc-phone-${ process.pid }-${ Date.now() }.php` );
 	fs.writeFileSync( file, `<?php\n$in = json_decode(base64_decode("${ Buffer.from( JSON.stringify( payload ) ).toString( 'base64' ) }"), true); ${ php }\n` );
+	const args = [ `--path=${ WP_PATH }` ];
+	if ( process.getuid && 0 === process.getuid() ) {
+		args.push( '--allow-root' );
+	}
+	args.push( 'eval-file', file );
 	try {
-		return execFileSync( 'wp', [ `--path=${ WP_PATH }`, 'eval-file', file ], { encoding: 'utf8' } ).trim();
+		return stripCliNoise( execFileSync( 'wp', args, { encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'pipe' ], env: CLI_ENV } ) );
 	} finally {
 		fs.unlinkSync( file );
 	}
@@ -296,13 +331,15 @@ test.describe( 'phone held upright', () => {
 	let saved;
 	test.beforeAll( () => {
 		test.skip( ! WP_PATH || process.env.BFC_LIVE === '1', 'rig only (WP_TEST_PATH): the message is set through the plugin settings' );
-		saved = wpEval( 'echo wp_json_encode( get_option( "bfconsent_settings", null ) );' );
+		// Parsed here, so a read that is not clean JSON fails before anything is written.
+		saved = JSON.parse( wpEval( 'echo wp_json_encode( get_option( "bfconsent_settings", null ) );' ) );
 	} );
+	// Runs whether or not the tests passed: puts the settings back as they were.
 	test.afterAll( () => {
 		if ( undefined === saved ) {
 			return;
 		}
-		wpEval( 'if ( null === $in ) { delete_option( "bfconsent_settings" ); } else { update_option( "bfconsent_settings", $in ); }', JSON.parse( saved ) );
+		wpEval( 'if ( null === $in ) { delete_option( "bfconsent_settings" ); } else { update_option( "bfconsent_settings", $in ); }', saved );
 	} );
 
 	for ( const phone of PHONES ) {
@@ -322,19 +359,29 @@ test.describe( 'phone held upright', () => {
 				expect( g.messageStartVisible ).toBe( true );
 			} );
 
-			test( 'text is 13px or larger and every button at least 24 by 24 CSS px', async ( { page } ) => {
+			// The CHANGELOG's promises; the planted breaks are named at the kit's P-c.
+			test( 'text is 13px or larger (the opened Cookie list too), the title 16px, the message and buttons 13px, every button at least 36px tall', async ( { page } ) => {
 				expect( setMessage( '' ).isDefault ).toBe( true );
 				await page.goto( PAGE );
 				await expect( page.locator( '#bfc-banner' ) ).toBeVisible();
+				await page.locator( '#bfc-banner details.bfc-cookies summary' ).click();
 				const c = await page.evaluate( probeCompact );
 				expect( c.texts ).toBe( 3 + N_BUTTONS );
 				expect( c.buttons ).toBe( N_BUTTONS );
+				expect( c.cookiesOpen, 'the Cookie list is open' ).toBe( true );
+				expect( c.cells, 'the Cookie list table was found' ).toBeGreaterThanOrEqual( 10 );
+				expect( c.cellsShown ).toBe( c.cells );
 				expect( c.minFont ).toBeGreaterThanOrEqual( 13 );
+				expect( c.minCellFont, 'the opened Cookie list is 13px or larger' ).toBeGreaterThanOrEqual( 13 );
+				expect( c.titleFont ).toBe( 16 );
+				expect( c.messageFont ).toBe( 13 );
+				expect( c.maxButtonFont ).toBe( 13 );
 				expect( c.minButtonWidth ).toBeGreaterThanOrEqual( 24 );
-				expect( c.minButtonHeight ).toBeGreaterThanOrEqual( 24 );
+				expect( c.minButtonHeight ).toBeGreaterThanOrEqual( 36 );
 			} );
 
-			test( 'with a 600-character message every button shows in full without scrolling the banner', async ( { page } ) => {
+			// Passes with or without the phone layout: it guards the buttons against the banner's own scroll.
+			test( 'with a 600-character message every button shows in full without scrolling the banner (with or without the phone layout)', async ( { page } ) => {
 				expect( setMessage( LONG_MESSAGE ).message, 'the long message saved' ).toBe( LONG_MESSAGE );
 				await page.goto( PAGE );
 				await expect( page.locator( '#bfc-banner' ) ).toBeVisible();
