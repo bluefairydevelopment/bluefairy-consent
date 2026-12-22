@@ -106,6 +106,9 @@ final class SettingsTest extends TestCase {
 		$this->assertSame( 182, $d['cookie_days'] );
 		$this->assertStringContainsString( 'Google Consent Mode', (string) $d['message'] );
 		$this->assertStringContainsString( 'list of all the cookies', (string) $d['message'] );
+		// WPMAP-591: the message names the banner control that opens the list, not the reopen control.
+		$this->assertStringContainsString( 'available under Cookie list', (string) $d['message'] );
+		$this->assertStringNotContainsString( 'Cookie settings', (string) $d['message'] );
 		$this->assertStringContainsString( '_ga|analytics|Google Analytics', (string) $d['cookie_list'] );
 		$this->assertSame( [ '_ga', '_ga_*' ], array_column( Settings::parse_cookies( (string) $d['cookie_list'] ), 'name' ) );
 	}

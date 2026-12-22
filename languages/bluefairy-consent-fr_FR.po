@@ -209,8 +209,8 @@ msgid "We respect your privacy"
 msgstr "Nous respectons votre vie privée"
 
 #: includes/Settings.php:35
-msgid "We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose Accept All to allow analytics cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available in Cookie settings, where you can change your mind at any time."
-msgstr "Nous utilisons des cookies pour faire fonctionner ce site et, avec votre permission, pour mesurer son utilisation. Nous utilisons Google Consent Mode, qui indique aux balises Google ce que vous avez choisi. Choisissez « Tout accepter » pour autoriser les cookies d’analyse ou « Tout refuser » pour refuser tout ce qui n’est pas essentiel. La liste de tous les cookies que nous utilisons est disponible dans les Paramètres des cookies, où vous pouvez changer d’avis à tout moment."
+msgid "We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose Accept All to allow analytics cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available under Cookie list, and you can change your mind at any time."
+msgstr "Nous utilisons des cookies pour faire fonctionner ce site et, avec votre permission, pour mesurer son utilisation. Nous utilisons Google Consent Mode, qui indique aux balises Google ce que vous avez choisi. Choisissez « Tout accepter » pour autoriser les cookies d’analyse ou « Tout refuser » pour refuser tout ce qui n’est pas essentiel. La liste de tous les cookies que nous utilisons est disponible sous « Liste des cookies », et vous pouvez changer d’avis à tout moment."
 
 #: includes/Settings.php:36
 msgid "Accept All"

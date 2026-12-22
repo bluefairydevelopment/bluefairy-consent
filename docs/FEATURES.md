@@ -37,7 +37,7 @@ The banner never covers the whole page, however small the window or however far 
 
 ## Cookie list
 
-The default message tells visitors that a list of all cookies is available in Cookie settings, so keep that list complete. Under **Settings → Consent → Cookie list** enter one cookie per line:
+The default message tells visitors that a list of all cookies is available under **Cookie list** in the banner, so keep that list complete. Under **Settings → Consent → Cookie list** enter one cookie per line:
 
 ```
 name | category | provider | purpose | duration
