@@ -121,3 +121,20 @@
 	#bfc-banner .bfc-title { font-size: 16px; margin-bottom: 4px; }
 	#bfc-banner .bfc-message, #bfc-banner .bfc-cookies { margin-bottom: 10px; }
 }
+/* Phones held upright (WPMAP-543): a compact banner, so its title, message
+   and buttons fit in the height a phone leaves it (320px with the default
+   message at 360 x 640) and the buttons are not left below an inner scroll.
+   Nothing is cut: the message stays whole, text is 13px or more, every
+   button at least 36px tall (WCAG 2.5.8 asks for 24). The buttons share a
+   row while they fit and keep their reading order; one that does not fit
+   takes the next row. */
+@media (orientation: portrait) and (max-width: 480px) {
+	#bfc-banner { bottom: 8px; width: calc(100% - 16px); padding: 10px 12px; }
+	#bfc-banner.bfc--bottom-left { left: 8px; }
+	#bfc-banner.bfc--bottom-right { right: 8px; }
+	#bfc-banner .bfc-title { font-size: 16px; margin-bottom: 4px; }
+	#bfc-banner .bfc-message { font-size: 13px; line-height: 1.45; margin-bottom: 8px; }
+	#bfc-banner .bfc-cookies { margin-bottom: 8px; }
+	#bfc-banner .bfc-actions { gap: 6px; }
+	#bfc-banner .bfc-btn { flex: 1 1 auto; min-width: auto; min-height: 36px; padding: 6px 8px; font-size: 13px; }
+}
