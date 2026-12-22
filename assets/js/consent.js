@@ -264,6 +264,11 @@
 			if ( c === guard.spacer || c.id === 'bfc-banner' || ( c.classList && c.classList.contains( 'bfc-reopen' ) ) || /^(SCRIPT|STYLE|LINK|TEMPLATE|NOSCRIPT)$/.test( c.tagName ) ) {
 				return;
 			}
+			// A fixed or sticky widget (a chat button, the admin bar) is not
+			// content the page can scroll; it must not ask for room.
+			if ( /^(fixed|sticky)$/.test( window.getComputedStyle( c ).position ) ) {
+				return;
+			}
 			var r = c.getBoundingClientRect();
 			if ( r.height ) {
 				end = Math.max( end, r.bottom + y );
@@ -306,6 +311,14 @@
 		guard.spacer.hidden = ! room;
 	}
 
+	/** Mark the banner while it has more to scroll to below (the bottom-edge line). */
+	function markMore() {
+		var b = banner();
+		if ( b ) {
+			b.classList.toggle( 'bfc--more', ! b.hidden && b.scrollTop + b.clientHeight < b.scrollHeight - 1 );
+		}
+	}
+
 	function releaseGuard() {
 		if ( guard.on ) {
 			document.documentElement.style.scrollPaddingBottom = guard.inline;
@@ -326,9 +339,13 @@
 		guard.ro = new window.ResizeObserver( function () {
 			if ( ! b.hidden ) {
 				updateGuard();
+				markMore();
 			}
 		} );
 		guard.ro.observe( b );
+		// The page's own content can grow or shrink while the banner is open.
+		guard.ro.observe( document.body );
+		b.addEventListener( 'scroll', markMore, { passive: true } );
 	}
 
 	/** The element's nearest ancestor that scrolls vertically, or null for the window. */
@@ -364,12 +381,19 @@
 		if ( by <= 0 ) {
 			return;
 		}
+		// A scrolling box around the element first, as far as it can go;
+		// then the window for whatever is still under the banner.
 		var box = scroller( el );
 		if ( box ) {
-			box.scrollBy( { top: by, left: 0, behavior: 'instant' } );
-		} else {
-			window.scrollBy( { top: by, left: 0, behavior: 'instant' } );
+			var can = Math.max( 0, box.scrollHeight - box.clientHeight - box.scrollTop );
+			box.scrollBy( { top: Math.min( by, can ), left: 0, behavior: 'instant' } );
+			r = el.getBoundingClientRect();
+			by = Math.min( r.bottom - br.top + GAP, Math.max( 0, r.top - top ) );
+			if ( r.right <= br.left || r.left >= br.right || r.bottom <= br.top || r.top >= br.bottom || by <= 0 ) {
+				return;
+			}
 		}
+		window.scrollBy( { top: by, left: 0, behavior: 'instant' } );
 	}
 
 	var api = {
@@ -434,6 +458,7 @@
 			showReopen( false );
 			watchBanner( b );
 			updateGuard();
+			markMore();
 			document.dispatchEvent( new CustomEvent( 'bfconsent:open' ) );
 			var title = document.getElementById( 'bfc-title' );
 			if ( title ) {
@@ -473,11 +498,21 @@
 			if ( ! b || b.hidden || ! el || ! el.getBoundingClientRect || b.contains( el ) ) {
 				return;
 			}
-			// After the browser's own scroll into view; a smooth scroll takes longer.
+			// After the browser's own scroll into view. A smooth scroll is
+			// waited out: at its scrollend where the browser has one, else 600 ms.
 			if ( window.getComputedStyle( document.documentElement ).scrollBehavior === 'smooth' ) {
-				window.setTimeout( function () {
-					reveal( el );
-				}, 400 );
+				var done = false;
+				var once = function () {
+					if ( ! done ) {
+						done = true;
+						window.removeEventListener( 'scrollend', once );
+						reveal( el );
+					}
+				};
+				if ( 'onscrollend' in window ) {
+					window.addEventListener( 'scrollend', once );
+				}
+				window.setTimeout( once, 600 );
 			} else {
 				window.requestAnimationFrame( function () {
 					reveal( el );

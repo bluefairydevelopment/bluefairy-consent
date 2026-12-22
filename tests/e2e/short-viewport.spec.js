@@ -18,10 +18,10 @@ const SIZES = [
 	{ name: '341x165', width: 341, height: 165 },
 	{ name: '740x360', width: 740, height: 360 },
 	{ name: '1366x657', width: 1366, height: 657, buttonsInView: true },
+	{ name: '360x512', width: 360, height: 512, buttonsInView: true },
 ];
-const capFor = ( height ) => Math.max( height * 0.5, height - 240 );
+const capFor = ( height, width ) => ( width < height && height > 480 ? height - 64 : Math.max( height * 0.5, height - 240 ) );
 const CONTROLS = [ 'Privacy policy', 'Cookie list', 'Reject All', 'Accept All' ];
-const CUSTOMIZED = null;
 
 /** Geometry of the open banner and what the visitor sees at its top and above it. */
 function probeBanner() {
@@ -50,7 +50,10 @@ function probeBanner() {
     bottomEdgeIsBanner: inBanner((br.left + br.right) / 2, br.bottom - 4),
     titleVisible: tr.top >= vis.top - 0.5 && tr.bottom <= vis.bottom + 0.5 && !!titleHit && title.contains(titleHit),
     messageStartVisible: mr.top + line <= vis.bottom + 0.5 && !!msgHit && msg.contains(msgHit),
-    // Every action button wholly inside the visible box (the laptop size promises this).
+    buttons: b.querySelectorAll('.bfc-actions .bfc-btn:not([hidden])').length,
+    more: b.classList.contains('bfc--more'),
+    edgeLine: /inset/.test(cs.boxShadow),
+    // Every action button wholly inside the visible box (the laptop and phone sizes promise this).
     buttonsVisible: Array.prototype.every.call(b.querySelectorAll('.bfc-actions .bfc-btn:not([hidden])'), (btn) => {
       const r = btn.getBoundingClientRect();
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
@@ -71,7 +74,9 @@ function probeFocus() {
   const vh = document.documentElement.clientHeight;
   const box = el.getBoundingClientRect();
   // Inside the banner the focus outline must show too: grow the box by it.
-  const cs = getComputedStyle(el);
+  // A Pro switch draws its ring on the track beside the (invisible) input.
+  const track = el.matches('.bfc-switch input') ? el.parentElement.querySelector('.bfc-switch__track') : null;
+  const cs = getComputedStyle(track || el);
   const ring = b.contains(el) && cs.outlineStyle !== 'none' ? Math.max(0, (parseFloat(cs.outlineWidth) || 0) + (parseFloat(cs.outlineOffset) || 0)) : 0;
   const r = { top: box.top - ring, bottom: box.bottom + ring, left: box.left - ring, right: box.right + ring, width: box.width, height: box.height };
   const lb = el.getAttribute('aria-labelledby');
@@ -91,21 +96,23 @@ function probeFocus() {
     whole = r.top >= top - 0.5 && r.bottom <= top + b.clientHeight + 0.5 && r.left >= br.left - 0.5 && r.right <= br.right + 0.5;
   } else {
     // A page control must not be under the open banner at all, unless it is
-    // taller than the room above the banner; then its centre must show.
+    // taller than half the window (then only its centre must show).
     const overlaps = open && !(r.right <= br.left || r.left >= br.right || r.bottom <= br.top || r.top >= br.bottom);
-    whole = !overlaps || r.height > br.top;
+    whole = !overlaps || r.height > vh / 2;
   }
   return { none: false, tag: el.tagName.toLowerCase(), name, inside, centerSeen, inViewport, whole, top: r.top, bottom: r.bottom, bannerTop: br.top };
 }
 
-/** Mark the first page link the open banner covers when the page loads; return its text. */
+/** Mark the first page link whose centre the open banner covers when the page loads; return its text. */
 function markCoveredLink() {
   const b = document.getElementById('bfc-banner');
   const br = b.getBoundingClientRect();
   const links = Array.prototype.filter.call(document.querySelectorAll('a[href]'), (a) => !b.contains(a) && a.getClientRects().length);
   const target = links.find((a) => {
     const r = a.getBoundingClientRect();
-    return r.width > 0 && r.height > 0 && !(r.right <= br.left || r.left >= br.right || r.bottom <= br.top || r.top >= br.bottom);
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    return r.width > 0 && r.height > 0 && cx > br.left && cx < br.right && cy > br.top && cy < br.bottom;
   });
   if (!target) return null;
   target.setAttribute('data-e2e-covered', '1');
@@ -122,15 +129,17 @@ for ( const size of SIZES ) {
 			await page.goto( PAGE );
 			await expect( page.locator( '#bfc-banner' ) ).toBeVisible();
 			const g = await page.evaluate( probeBanner );
-			expect( g.maxHeight ).toBeLessThanOrEqual( capFor( size.height ) + 0.5 );
-			expect( g.height ).toBeLessThanOrEqual( capFor( size.height ) + 0.5 );
+			expect( g.maxHeight ).toBeLessThanOrEqual( capFor( size.height, size.width ) + 0.5 );
+			expect( g.height ).toBeLessThanOrEqual( capFor( size.height, size.width ) + 0.5 );
 			expect( g.aboveIsPage ).toBe( true );
 			expect( g.scrollTop ).toBe( 0 );
 			expect( g.titleVisible ).toBe( true );
 			expect( g.messageStartVisible ).toBe( true );
+			expect( g.buttons ).toBeGreaterThanOrEqual( 2 );
 			if ( size.buttonsInView ) {
 				expect( g.buttonsVisible ).toBe( true );
 			}
+			expect( g.more ).toBe( g.scrollable );
 		} );
 
 		test( 'every banner control is in full view when it has keyboard focus', async ( { page } ) => {
@@ -151,8 +160,6 @@ for ( const size of SIZES ) {
 				expect( seen ).toEqual( expected );
 			};
 			await walk( CONTROLS );
-			if ( CUSTOMIZED ) {
-			}
 		} );
 
 		test( 'with the banner open, Tab reaches page links under it and shows each clear of it', async ( { page } ) => {

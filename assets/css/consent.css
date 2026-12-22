@@ -17,10 +17,10 @@
 	max-width: 440px;
 	width: calc(100% - 32px);
 	/* Short windows and zoom (WPMAP-543): at most half the window's height
-	   when it is 480px tall or less, and never closer than 240px to its top
-	   above that, so the page stays visible above the banner. The rest
-	   scrolls inside. svh: the height does not jump as a phone's toolbar
-	   shows and hides. */
+	   when it is 480px tall or less, and the window's height less 240px
+	   above that (portrait: less 64px, below), so the page stays visible
+	   above the banner. The rest scrolls inside. svh: the height does not
+	   jump as a phone's toolbar shows and hides. */
 	max-height: calc(100vh - 32px);
 	max-height: max(50vh, 100vh - 240px);
 	max-height: max(50svh, 100svh - 240px);
@@ -42,6 +42,14 @@
 	padding: 20px;
 }
 #bfc-banner[hidden], .bfc-reopen[hidden], .bfc-spacer[hidden] { display: none; }
+/* A narrow portrait window (a phone held upright) is tall enough for the
+   whole banner; only keep a strip of page above it (WPMAP-543). */
+@media (orientation: portrait) and (min-height: 481px) {
+	#bfc-banner { max-height: calc(100vh - 64px); max-height: calc(100svh - 64px); }
+}
+/* More to scroll to below: a line in the accent colour along the bottom edge
+   (consent.js sets the class). It is drawn over the edge, not behind text. */
+#bfc-banner.bfc--more { box-shadow: 0 10px 30px rgba(0, 0, 0, .18), inset 0 -3px 0 var(--bfc-accent); }
 .bfc--bottom-left { left: 16px; }
 .bfc--bottom-right { right: 16px; }
 #bfc-banner.bfc--bottom { left: 50%; transform: translateX(-50%); max-width: 760px; }
@@ -110,13 +118,4 @@
 	#bfc-banner.bfc--bottom-right { right: 8px; }
 	#bfc-banner .bfc-title { font-size: 16px; margin-bottom: 4px; }
 	#bfc-banner .bfc-message, #bfc-banner .bfc-cookies { margin-bottom: 10px; }
-	/* A stronger shadow at the bottom edge: the buttons are usually below it. */
-	#bfc-banner {
-		background:
-			linear-gradient(var(--bfc-bg) 30%, transparent) center top / 100% 40px no-repeat local,
-			linear-gradient(transparent, var(--bfc-bg) 70%) center bottom / 100% 48px no-repeat local,
-			radial-gradient(farthest-side at 50% 0, rgba(0, 0, 0, .3), transparent) center top / 100% 16px no-repeat scroll,
-			radial-gradient(farthest-side at 50% 100%, rgba(0, 0, 0, .45), transparent) center bottom / 100% 24px no-repeat scroll,
-			var(--bfc-bg);
-	}
 }
