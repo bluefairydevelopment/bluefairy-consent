@@ -16,12 +16,14 @@
 	bottom: 16px;
 	max-width: 440px;
 	width: calc(100% - 32px);
-	/* Short screens and zoom (WPMAP-543): at most half the viewport's height,
-	   so the page stays visible above it; on a screen taller than 800px the
-	   cap is the screen's height less 400px. The rest scrolls inside. */
+	/* Short windows and zoom (WPMAP-543): at most half the window's height
+	   when it is 480px tall or less, and never closer than 240px to its top
+	   above that, so the page stays visible above the banner. The rest
+	   scrolls inside. svh: the height does not jump as a phone's toolbar
+	   shows and hides. */
 	max-height: calc(100vh - 32px);
-	max-height: max(50vh, 100vh - 400px);
-	max-height: max(50dvh, 100dvh - 400px);
+	max-height: max(50vh, 100vh - 240px);
+	max-height: max(50svh, 100svh - 240px);
 	overflow: auto;
 	overscroll-behavior: contain;
 	/* Keyboard focus scrolled into view inside the banner keeps its outline clear of the edge. */
@@ -39,7 +41,7 @@
 	box-shadow: 0 10px 30px rgba(0, 0, 0, .18);
 	padding: 20px;
 }
-#bfc-banner[hidden], .bfc-reopen[hidden] { display: none; }
+#bfc-banner[hidden], .bfc-reopen[hidden], .bfc-spacer[hidden] { display: none; }
 .bfc--bottom-left { left: 16px; }
 .bfc--bottom-right { right: 16px; }
 #bfc-banner.bfc--bottom { left: 50%; transform: translateX(-50%); max-width: 760px; }
@@ -97,6 +99,8 @@
 }
 .bfc-cookies { overflow-x: auto; margin: 0 0 14px; color: var(--bfc-muted); font-size: 13px; }
 .bfc-cookies summary { cursor: pointer; color: var(--bfc-accent); text-decoration: underline; }
+/* Inset, so the box's horizontal scrolling cannot clip the focus ring. */
+.bfc-cookies summary:focus-visible { outline: 3px solid var(--bfc-fg); outline-offset: -3px; }
 .bfc-cookies table, .bfc-cookie-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
 .bfc-cookie-table th, .bfc-cookie-table td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--bfc-line); vertical-align: top; }
 /* Short screens: a phone held sideways, or 400% zoom of a desktop window (WPMAP-543). */
@@ -106,4 +110,13 @@
 	#bfc-banner.bfc--bottom-right { right: 8px; }
 	#bfc-banner .bfc-title { font-size: 16px; margin-bottom: 4px; }
 	#bfc-banner .bfc-message, #bfc-banner .bfc-cookies { margin-bottom: 10px; }
+	/* A stronger shadow at the bottom edge: the buttons are usually below it. */
+	#bfc-banner {
+		background:
+			linear-gradient(var(--bfc-bg) 30%, transparent) center top / 100% 40px no-repeat local,
+			linear-gradient(transparent, var(--bfc-bg) 70%) center bottom / 100% 48px no-repeat local,
+			radial-gradient(farthest-side at 50% 0, rgba(0, 0, 0, .3), transparent) center top / 100% 16px no-repeat scroll,
+			radial-gradient(farthest-side at 50% 100%, rgba(0, 0, 0, .45), transparent) center bottom / 100% 24px no-repeat scroll,
+			var(--bfc-bg);
+	}
 }

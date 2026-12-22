@@ -227,15 +227,16 @@
 	}
 
 	// ---- Keep the page usable around the open banner (WPMAP-543) ------------
-	// The banner is fixed to the bottom of the screen. While it is open:
+	// The banner is fixed to the bottom of the window. While it is open:
 	// - the root's scroll-padding-bottom covers it, so the browser scrolls a
 	//   link the visitor tabs to (or jumps to) clear of it;
-	// - a spacer at the end of the page adds the same height, so the last
-	//   links on the page can be scrolled above it too;
+	// - when the page cannot otherwise scroll its last content above the
+	//   banner, a spacer at the end of the page adds just the room missing;
 	// - if the browser did not honour scroll-padding when moving focus, the
 	//   focused element is scrolled clear here (WCAG 2.4.11).
+	// Everything is removed when the banner closes.
 	var GAP = 8;
-	var guard = { on: false, inline: '', base: 0, spacer: null, ro: null };
+	var guard = { on: false, inline: '', base: 0, spacer: null, ro: null, px: -1, room: -1 };
 
 	function covered() {
 		var b = banner();
@@ -244,6 +245,33 @@
 		}
 		var view = document.documentElement.clientHeight || window.innerHeight;
 		return Math.max( 0, Math.ceil( view - b.getBoundingClientRect().top ) );
+	}
+
+	/** A root scroll-padding value in px (a percentage is of the window's height). */
+	function rootPadding( side ) {
+		var v = window.getComputedStyle( document.documentElement )[ side ] || '';
+		var n = parseFloat( v ) || 0;
+		return /%$/.test( v ) ? n * document.documentElement.clientHeight / 100 : n;
+	}
+
+	/** How much room the page lacks to scroll its last content above the banner. */
+	function shortfall( px ) {
+		var root = document.documentElement;
+		var view = root.clientHeight;
+		var y = window.pageYOffset || 0;
+		var end = 0;
+		Array.prototype.forEach.call( document.body.children, function ( c ) {
+			if ( c === guard.spacer || c.id === 'bfc-banner' || ( c.classList && c.classList.contains( 'bfc-reopen' ) ) || /^(SCRIPT|STYLE|LINK|TEMPLATE|NOSCRIPT)$/.test( c.tagName ) ) {
+				return;
+			}
+			var r = c.getBoundingClientRect();
+			if ( r.height ) {
+				end = Math.max( end, r.bottom + y );
+			}
+		} );
+		var spacer = guard.spacer && ! guard.spacer.hidden ? guard.spacer.offsetHeight : 0;
+		var maxScroll = Math.max( 0, root.scrollHeight - spacer - view );
+		return Math.max( 0, Math.ceil( end - ( view - px - GAP ) - maxScroll ) );
 	}
 
 	function updateGuard() {
@@ -256,17 +284,26 @@
 		if ( ! guard.on ) {
 			guard.on = true;
 			guard.inline = root.style.scrollPaddingBottom;
-			guard.base = parseFloat( window.getComputedStyle( root ).scrollPaddingBottom ) || 0;
+			guard.base = rootPadding( 'scrollPaddingBottom' );
 		}
+		var room = shortfall( px );
+		// Only on a real change: the spacer can add a scrollbar that rewraps
+		// the banner, and that must not feed back into another resize.
+		if ( Math.abs( px - guard.px ) <= 1 && Math.abs( room - guard.room ) <= 1 ) {
+			return;
+		}
+		guard.px = px;
+		guard.room = room;
 		root.style.scrollPaddingBottom = Math.max( guard.base, px + GAP ) + 'px';
 		if ( ! guard.spacer ) {
 			guard.spacer = document.createElement( 'div' );
 			guard.spacer.className = 'bfc-spacer';
 			guard.spacer.setAttribute( 'aria-hidden', 'true' );
+			guard.spacer.hidden = true;
 			document.body.appendChild( guard.spacer );
 		}
-		guard.spacer.style.height = px + 'px';
-		guard.spacer.hidden = false;
+		guard.spacer.style.height = room + 'px';
+		guard.spacer.hidden = ! room;
 	}
 
 	function releaseGuard() {
@@ -274,7 +311,10 @@
 			document.documentElement.style.scrollPaddingBottom = guard.inline;
 			guard.on = false;
 		}
+		guard.px = -1;
+		guard.room = -1;
 		if ( guard.spacer ) {
+			guard.spacer.style.height = '0';
 			guard.spacer.hidden = true;
 		}
 	}
@@ -289,6 +329,17 @@
 			}
 		} );
 		guard.ro.observe( b );
+	}
+
+	/** The element's nearest ancestor that scrolls vertically, or null for the window. */
+	function scroller( el ) {
+		for ( var p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement ) {
+			var o = window.getComputedStyle( p ).overflowY;
+			if ( ( o === 'auto' || o === 'scroll' ) && p.scrollHeight > p.clientHeight ) {
+				return p;
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -306,9 +357,17 @@
 		if ( r.right <= br.left || r.left >= br.right || r.bottom <= br.top || r.top >= br.bottom ) {
 			return;
 		}
-		// Clear the banner, but never push the element's own top off screen.
-		var by = Math.min( r.bottom - br.top + GAP, Math.max( 0, r.top - GAP ) );
-		if ( by > 0 ) {
+		// Clear the banner, but never push the element's top under a sticky
+		// header (the theme's scroll-padding-top) or off the window.
+		var top = Math.max( GAP, rootPadding( 'scrollPaddingTop' ) );
+		var by = Math.min( r.bottom - br.top + GAP, Math.max( 0, r.top - top ) );
+		if ( by <= 0 ) {
+			return;
+		}
+		var box = scroller( el );
+		if ( box ) {
+			box.scrollBy( { top: by, left: 0, behavior: 'instant' } );
+		} else {
 			window.scrollBy( { top: by, left: 0, behavior: 'instant' } );
 		}
 	}
@@ -414,10 +473,16 @@
 			if ( ! b || b.hidden || ! el || ! el.getBoundingClientRect || b.contains( el ) ) {
 				return;
 			}
-			// After the browser's own scroll into view.
-			window.requestAnimationFrame( function () {
-				reveal( el );
-			} );
+			// After the browser's own scroll into view; a smooth scroll takes longer.
+			if ( window.getComputedStyle( document.documentElement ).scrollBehavior === 'smooth' ) {
+				window.setTimeout( function () {
+					reveal( el );
+				}, 400 );
+			} else {
+				window.requestAnimationFrame( function () {
+					reveal( el );
+				} );
+			}
 		} );
 		window.addEventListener( 'resize', function () {
 			if ( guard.on ) {

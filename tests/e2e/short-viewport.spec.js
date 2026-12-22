@@ -1,20 +1,25 @@
 // @ts-check
 /**
- * BlueFairy Consent on short screens (WPMAP-543): 320x256 (400% zoom of 1280x1024,
- * WCAG 1.4.10) and 740x360 (a phone held sideways), in the banner position the
- * site is set to. Runs against any site with the banner (no WP-CLI needed):
+ * BlueFairy Consent on short screens (WPMAP-543), in the banner position the site is
+ * set to. Runs against any site with the banner (no WP-CLI needed):
  *   BFC_BASE=https://wp-testing.test BFC_PAGE=/a-long-page/ npx playwright test -c tests/e2e short-viewport
- * BFC_PAGE should be a page with links in its content, and the site needs a
- * privacy policy URL in its settings (the banner then has that link). The rig certifies the
- * same promises in every position, on a fixture page, in wp-testkit's
- * suites/consent (T-04).
+ * BFC_PAGE must be a page with links in its content; the names below are the
+ * default texts and need a privacy policy URL set (the banner then has that
+ * link). The rig certifies the same promises in every position, on a fixture
+ * page, in wp-testkit's suites/consent (T-04), whose helpers/short-viewport.js
+ * the probes below are copied from: keep them in step.
  */
 const { test, expect } = require( '@playwright/test' );
 
 const BASE = process.env.BFC_BASE || 'https://wp-testing.test';
 const PAGE = BASE + ( process.env.BFC_PAGE || '/' );
-const SIZES = [ { name: '320x256', width: 320, height: 256 }, { name: '740x360', width: 740, height: 360 } ];
-const MAX_SHARE = 0.5;
+const SIZES = [
+	{ name: '320x256', width: 320, height: 256 },
+	{ name: '341x165', width: 341, height: 165 },
+	{ name: '740x360', width: 740, height: 360 },
+	{ name: '1366x657', width: 1366, height: 657, buttonsInView: true },
+];
+const capFor = ( height ) => Math.max( height * 0.5, height - 240 );
 const CONTROLS = [ 'Privacy policy', 'Cookie list', 'Reject All', 'Accept All' ];
 const CUSTOMIZED = null;
 
@@ -45,6 +50,12 @@ function probeBanner() {
     bottomEdgeIsBanner: inBanner((br.left + br.right) / 2, br.bottom - 4),
     titleVisible: tr.top >= vis.top - 0.5 && tr.bottom <= vis.bottom + 0.5 && !!titleHit && title.contains(titleHit),
     messageStartVisible: mr.top + line <= vis.bottom + 0.5 && !!msgHit && msg.contains(msgHit),
+    // Every action button wholly inside the visible box (the laptop size promises this).
+    buttonsVisible: Array.prototype.every.call(b.querySelectorAll('.bfc-actions .bfc-btn:not([hidden])'), (btn) => {
+      const r = btn.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return r.top >= vis.top - 0.5 && r.bottom <= vis.bottom + 0.5 && !!hit && btn.contains(hit);
+    }),
   };
 }
 
@@ -58,11 +69,15 @@ function probeFocus() {
   if (!el || el === document.body || el === document.documentElement) return { none: true };
   const vw = document.documentElement.clientWidth;
   const vh = document.documentElement.clientHeight;
-  const r = el.getBoundingClientRect();
+  const box = el.getBoundingClientRect();
+  // Inside the banner the focus outline must show too: grow the box by it.
+  const cs = getComputedStyle(el);
+  const ring = b.contains(el) && cs.outlineStyle !== 'none' ? Math.max(0, (parseFloat(cs.outlineWidth) || 0) + (parseFloat(cs.outlineOffset) || 0)) : 0;
+  const r = { top: box.top - ring, bottom: box.bottom + ring, left: box.left - ring, right: box.right + ring, width: box.width, height: box.height };
   const lb = el.getAttribute('aria-labelledby');
   const name = (lb && document.getElementById(lb) ? document.getElementById(lb).textContent : (el.getAttribute('aria-label') || el.textContent || '')).trim().replace(/\s+/g, ' ');
-  const cx = r.left + r.width / 2;
-  const cy = r.top + r.height / 2;
+  const cx = box.left + box.width / 2;
+  const cy = box.top + box.height / 2;
   const hit = document.elementFromPoint(cx, cy);
   const centerSeen = !!hit && (hit === el || el.contains(hit));
   const inViewport = r.top >= -0.5 && r.left >= -0.5 && r.bottom <= vh + 0.5 && r.right <= vw + 0.5;
@@ -103,16 +118,19 @@ for ( const size of SIZES ) {
 	test.describe( 'short screen ' + size.name, () => {
 		test.use( { viewport: { width: size.width, height: size.height } } );
 
-		test( 'the banner takes at most half the screen; its title and message start are readable', async ( { page } ) => {
+		test( 'the banner keeps within its cap; the page shows above it; its start is readable', async ( { page } ) => {
 			await page.goto( PAGE );
 			await expect( page.locator( '#bfc-banner' ) ).toBeVisible();
 			const g = await page.evaluate( probeBanner );
-			expect( g.maxHeight ).toBeLessThanOrEqual( size.height * MAX_SHARE + 0.5 );
-			expect( g.height ).toBeLessThanOrEqual( size.height * MAX_SHARE + 0.5 );
+			expect( g.maxHeight ).toBeLessThanOrEqual( capFor( size.height ) + 0.5 );
+			expect( g.height ).toBeLessThanOrEqual( capFor( size.height ) + 0.5 );
 			expect( g.aboveIsPage ).toBe( true );
 			expect( g.scrollTop ).toBe( 0 );
 			expect( g.titleVisible ).toBe( true );
 			expect( g.messageStartVisible ).toBe( true );
+			if ( size.buttonsInView ) {
+				expect( g.buttonsVisible ).toBe( true );
+			}
 		} );
 
 		test( 'every banner control is in full view when it has keyboard focus', async ( { page } ) => {
@@ -130,10 +148,11 @@ for ( const size of SIZES ) {
 					seen.push( f.name );
 					expect.soft( f.whole && f.inViewport && f.centerSeen, f.name ).toBe( true );
 				}
-				// Names depend on the site's texts; the count and order of controls do not.
-				expect( seen.length ).toBe( expected.length );
+				expect( seen ).toEqual( expected );
 			};
 			await walk( CONTROLS );
+			if ( CUSTOMIZED ) {
+			}
 		} );
 
 		test( 'with the banner open, Tab reaches page links under it and shows each clear of it', async ( { page } ) => {
@@ -158,11 +177,15 @@ for ( const size of SIZES ) {
 			expect( reached ).toBe( true );
 		} );
 
-		test( 'Reject works and the banner closes', async ( { page } ) => {
+		test( 'Reject works, the banner closes and leaves nothing behind', async ( { page } ) => {
 			await page.goto( PAGE );
 			await page.locator( '[data-bfc-action="reject"]' ).click();
 			await expect( page.locator( '#bfc-banner' ) ).toBeHidden();
-			expect( await page.evaluate( () => document.documentElement.style.scrollPaddingBottom ) ).toBe( '' );
+			const after = await page.evaluate( () => {
+				const sp = document.querySelector( '.bfc-spacer' );
+				return { padding: document.documentElement.style.scrollPaddingBottom, spacer: !! sp && ! sp.hidden && sp.getBoundingClientRect().height > 0 };
+			} );
+			expect( after ).toEqual( { padding: '', spacer: false } );
 		} );
 	} );
 }
