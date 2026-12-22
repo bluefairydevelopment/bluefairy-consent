@@ -24,6 +24,15 @@ The banner appears on the first visit and stays until the visitor chooses. Its t
 - **Raise the policy version** in the settings to ask every visitor again, for example after you change your privacy policy.
 - **Reopen at any time** from the small floating button, the `[bluefairy_consent_settings]` shortcode, or any link to `#bfc-settings` (for example a "Cookie settings" link in your footer).
 
+## Small windows, zoom and phones
+
+The banner never covers the whole page, however small the window or however far the visitor zooms in.
+
+- **Short windows and zoom.** In a window 480px tall or less (a phone held sideways, or a desktop browser zoomed to 400%) the banner takes at most half the window's height, with smaller margins and a smaller title. In a taller window that is wider than it is tall, it always leaves at least 240px of the window's height free, so the page stays in view above it.
+- **Phones held upright.** In an upright window up to 480px wide, such as a phone, the banner is compact: smaller margins, a 16px title, and the message, the buttons and the opened Cookie list in 13px text. The buttons sit side by side while they fit, in their reading order, and are at least 36px tall. With the default message the banner is at most 320px tall on a typical phone, so all its buttons show at once. The message is never cut short: a longer one makes the banner taller. In an upright window taller than 480px it reaches no higher than 64px below the top of the screen, and stays lower still if your theme has a sticky header that sets `scroll-padding-top`, so a strip of the page always shows.
+- **What does not fit scrolls inside the banner.** While there is more to read below, a line in your accent colour runs along the banner's bottom edge, and a soft shadow shows at the edge with more to scroll to.
+- **Links are not hidden behind it.** While the banner is open, a link or form field that a keyboard user reaches with the Tab key is scrolled clear of the banner, and below your theme's sticky header if the theme declares one with `scroll-padding-top`. The page goes back to normal when the banner closes.
+
 ## Cookie list
 
 The default message tells visitors that a list of all cookies is available in Cookie settings, so keep that list complete. Under **Settings → Consent → Cookie list** enter one cookie per line:
