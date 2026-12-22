@@ -45,7 +45,7 @@ function probeBanner() {
     vw, vh,
     top: br.top, bottom: br.bottom, left: br.left, right: br.right, height: br.height,
     maxHeight: parseFloat(cs.maxHeight), overflowY: cs.overflowY, scrollTop: b.scrollTop,
-    scrollable: b.scrollHeight > b.clientHeight,
+    scrollable: b.scrollHeight > b.clientHeight + 1,
     aboveIsPage: !!above && !b.contains(above) && above !== document.documentElement,
     bottomEdgeIsBanner: inBanner((br.left + br.right) / 2, br.bottom - 4),
     titleVisible: tr.top >= vis.top - 0.5 && tr.bottom <= vis.bottom + 0.5 && !!titleHit && title.contains(titleHit),

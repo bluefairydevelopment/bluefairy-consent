@@ -264,9 +264,9 @@
 			if ( c === guard.spacer || c.id === 'bfc-banner' || ( c.classList && c.classList.contains( 'bfc-reopen' ) ) || /^(SCRIPT|STYLE|LINK|TEMPLATE|NOSCRIPT)$/.test( c.tagName ) ) {
 				return;
 			}
-			// A fixed or sticky widget (a chat button, the admin bar) is not
-			// content the page can scroll; it must not ask for room.
-			if ( /^(fixed|sticky)$/.test( window.getComputedStyle( c ).position ) ) {
+			// A fixed widget (a chat button, the admin bar) is not content the
+			// page can scroll; it must not ask for room.
+			if ( 'fixed' === window.getComputedStyle( c ).position ) {
 				return;
 			}
 			var r = c.getBoundingClientRect();
@@ -299,6 +299,17 @@
 		}
 		guard.px = px;
 		guard.room = room;
+		// A theme's sticky header (declared as scroll-padding-top) is room the
+		// banner must leave too: the portrait cap subtracts it.
+		var inset = rootPadding( 'scrollPaddingTop' );
+		var b = banner();
+		if ( b ) {
+			if ( inset > 0 ) {
+				b.style.setProperty( '--bfc-top-inset', Math.ceil( inset ) + 'px' );
+			} else {
+				b.style.removeProperty( '--bfc-top-inset' );
+			}
+		}
 		root.style.scrollPaddingBottom = Math.max( guard.base, px + GAP ) + 'px';
 		if ( ! guard.spacer ) {
 			guard.spacer = document.createElement( 'div' );
@@ -346,6 +357,13 @@
 		// The page's own content can grow or shrink while the banner is open.
 		guard.ro.observe( document.body );
 		b.addEventListener( 'scroll', markMore, { passive: true } );
+		// Opening the Cookie list or a category description changes what is
+		// below without resizing the capped banner.
+		var later = function () {
+			window.requestAnimationFrame( markMore );
+		};
+		b.addEventListener( 'toggle', later, true );
+		b.addEventListener( 'click', later );
 	}
 
 	/** The element's nearest ancestor that scrolls vertically, or null for the window. */
@@ -381,19 +399,25 @@
 		if ( by <= 0 ) {
 			return;
 		}
-		// A scrolling box around the element first, as far as it can go;
-		// then the window for whatever is still under the banner.
+		// The window first: a scrolling box around the element moves with it.
+		window.scrollBy( { top: by, left: 0, behavior: 'instant' } );
+		r = el.getBoundingClientRect();
+		br = b.getBoundingClientRect();
+		if ( r.right <= br.left || r.left >= br.right || r.bottom <= br.top || r.top >= br.bottom ) {
+			return;
+		}
+		// Still under it (the page could not scroll far enough): scroll the box
+		// for what is left, never moving the element above the box's own top.
 		var box = scroller( el );
 		if ( box ) {
+			var bb = box.getBoundingClientRect();
+			var room = r.top - Math.max( bb.top + box.clientTop, top );
 			var can = Math.max( 0, box.scrollHeight - box.clientHeight - box.scrollTop );
-			box.scrollBy( { top: Math.min( by, can ), left: 0, behavior: 'instant' } );
-			r = el.getBoundingClientRect();
-			by = Math.min( r.bottom - br.top + GAP, Math.max( 0, r.top - top ) );
-			if ( r.right <= br.left || r.left >= br.right || r.bottom <= br.top || r.top >= br.bottom || by <= 0 ) {
-				return;
+			var more = Math.min( r.bottom - br.top + GAP, room, can );
+			if ( more > 0 ) {
+				box.scrollBy( { top: more, left: 0, behavior: 'instant' } );
 			}
 		}
-		window.scrollBy( { top: by, left: 0, behavior: 'instant' } );
 	}
 
 	var api = {

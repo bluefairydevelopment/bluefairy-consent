@@ -45,10 +45,12 @@
 /* A narrow portrait window (a phone held upright) is tall enough for the
    whole banner; only keep a strip of page above it (WPMAP-543). */
 @media (orientation: portrait) and (min-height: 481px) {
-	#bfc-banner { max-height: calc(100vh - 64px); max-height: calc(100svh - 64px); }
+	/* --bfc-top-inset: the theme's scroll-padding-top (a sticky header), set by consent.js. */
+	#bfc-banner { max-height: calc(100vh - 64px - var(--bfc-top-inset, 0px)); max-height: calc(100svh - 64px - var(--bfc-top-inset, 0px)); }
 }
 /* More to scroll to below: a line in the accent colour along the bottom edge
-   (consent.js sets the class). It is drawn over the edge, not behind text. */
+   (consent.js sets the class). It is painted inside the bottom padding, under
+   any content scrolling across it. */
 #bfc-banner.bfc--more { box-shadow: 0 10px 30px rgba(0, 0, 0, .18), inset 0 -3px 0 var(--bfc-accent); }
 .bfc--bottom-left { left: 16px; }
 .bfc--bottom-right { right: 16px; }
