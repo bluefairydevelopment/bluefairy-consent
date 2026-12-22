@@ -292,6 +292,11 @@
 		var b = banner();
 		var btn = b && ! b.hidden ? null : reopenButton();
 		var room = 0;
+		// The room belongs after everything: content added to the end of the
+		// page after it was placed would otherwise sit below it.
+		if ( reserve.el && ! reserve.el.hidden && reserve.el.nextElementSibling ) {
+			document.body.appendChild( reserve.el );
+		}
 		if ( btn ) {
 			var r = btn.getBoundingClientRect();
 			var view = document.documentElement.clientHeight || window.innerHeight;
