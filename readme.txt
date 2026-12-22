@@ -4,7 +4,7 @@ Tags: cookie consent, gdpr, consent mode, global privacy control, cookies
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -57,7 +57,7 @@ That is WooCommerce's Order Attribution. Tick **Turn off WooCommerce order attri
 
 == Changelog ==
 
-= Unreleased =
+= 1.3.1 =
 * Short windows and zoom: the banner now takes at most half of a short browser window (a phone held sideways, or a browser zoomed to 400%), and on taller windows always leaves room for the page above it; the rest of the banner scrolls. While it is open, links you reach with the Tab key are scrolled clear of it.
 * Phones held upright: the banner is more compact (smaller margins and text, buttons side by side while they fit), so its buttons show without scrolling inside it. The message is never cut short.
 
@@ -77,6 +77,9 @@ That is WooCommerce's Order Attribution. Tick **Turn off WooCommerce order attri
 * First release.
 
 == Upgrade Notice ==
+
+= 1.3.1 =
+The banner fits short windows, 400% zoom and phones held upright, and links you tab to are kept clear of it.
 
 = 1.3.0 =
 Bundled German, French and Spanish translations. BlueFairy Consent Pro 1.3.0 needs this version for region rules and the cookie scanner.
