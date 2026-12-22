@@ -52,6 +52,8 @@
    (consent.js sets the class). It is painted inside the bottom padding, under
    any content scrolling across it. */
 #bfc-banner.bfc--more { box-shadow: 0 10px 30px rgba(0, 0, 0, .18), inset 0 -3px 0 var(--bfc-accent); }
+/* The positions name screen corners, so they stay physical on a
+   right-to-left site: bottom-left is at the left there too (WPMAP-589). */
 .bfc--bottom-left { left: 16px; }
 .bfc--bottom-right { right: 16px; }
 #bfc-banner.bfc--bottom { left: 50%; transform: translateX(-50%); max-width: 760px; }
@@ -112,7 +114,8 @@
 /* Inset, so the box's horizontal scrolling cannot clip the focus ring. */
 .bfc-cookies summary:focus-visible { outline: 3px solid var(--bfc-fg); outline-offset: -3px; }
 .bfc-cookies table, .bfc-cookie-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
-.bfc-cookie-table th, .bfc-cookie-table td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--bfc-line); vertical-align: top; }
+/* start, not left: on a right-to-left site the cells read from the right (WPMAP-589). */
+.bfc-cookie-table th, .bfc-cookie-table td { text-align: start; padding: 4px 6px; border-bottom: 1px solid var(--bfc-line); vertical-align: top; }
 /* Short screens: a phone held sideways, or 400% zoom of a desktop window (WPMAP-543). */
 @media (max-height: 480px) {
 	#bfc-banner { bottom: 8px; width: calc(100% - 16px); padding: 12px 14px; }

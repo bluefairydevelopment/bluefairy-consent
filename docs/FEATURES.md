@@ -24,6 +24,7 @@ The banner appears on the first visit and stays until the visitor chooses. Its t
 - **Raise the policy version** in the settings to ask every visitor again, for example after you change your privacy policy.
 - **Reopen at any time** from the small floating button, the `[bluefairy_consent_settings]` shortcode, or any link to `#bfc-settings` (for example a "Cookie settings" link in your footer).
 - **The floating button never hides a link.** A link or form field that a keyboard user reaches with the Tab key under the floating button is scrolled clear of it. If a link at the very end of the page sits in the button's corner, the plugin adds just enough empty space after it (at most 68px) for it to be scrolled above the button and clicked. Pages whose last links are clear of the corner, and pages where the button is turned off, are not changed.
+- **Right-to-left languages.** On a site in a language written right to left, such as Arabic or Hebrew, the Cookie list reads from the right: each cell's text starts at its right edge. The position you choose still names a corner of the screen: bottom-left stays at the left.
 
 ## Small windows, zoom and phones
 
