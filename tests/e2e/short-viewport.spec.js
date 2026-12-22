@@ -8,8 +8,15 @@
  * link). The rig certifies the same promises in every position, on a fixture
  * page, in wp-testkit's suites/consent (T-04), whose helpers/short-viewport.js
  * the probes below are copied from: keep them in step.
+ * The phone cases at the end set the banner message through the plugin's
+ * settings, so they need wp-cli (WP_TEST_PATH, rig only) and put the
+ * settings back afterwards.
  */
 const { test, expect } = require( '@playwright/test' );
+const { execFileSync } = require( 'child_process' );
+const fs = require( 'fs' );
+const os = require( 'os' );
+const path = require( 'path' );
 
 const BASE = process.env.BFC_BASE || 'https://wp-testing.test';
 const PAGE = BASE + ( process.env.BFC_PAGE || '/' );
@@ -101,6 +108,26 @@ function probeFocus() {
     whole = !overlaps || r.height > vh / 2;
   }
   return { none: false, tag: el.tagName.toLowerCase(), name, inside, centerSeen, inViewport, whole, top: r.top, bottom: r.bottom, bannerTop: br.top };
+}
+
+/**
+ * What a phone visitor reads and presses: the smallest text size among the
+ * title, the message, the Cookie list toggle and the buttons, the smallest
+ * button box, and the message's length as shown.
+ */
+function probeCompact() {
+  const b = document.getElementById('bfc-banner');
+  const btns = Array.prototype.slice.call(b.querySelectorAll('.bfc-actions .bfc-btn:not([hidden])'));
+  const texts = [b.querySelector('#bfc-title'), b.querySelector('.bfc-message'), b.querySelector('.bfc-cookies summary')].concat(btns).filter(Boolean);
+  const boxes = btns.map((e) => e.getBoundingClientRect());
+  return {
+    texts: texts.length,
+    minFont: Math.min.apply(null, texts.map((e) => parseFloat(getComputedStyle(e).fontSize))),
+    buttons: btns.length,
+    minButtonWidth: Math.min.apply(null, boxes.map((r) => r.width)),
+    minButtonHeight: Math.min.apply(null, boxes.map((r) => r.height)),
+    messageLength: b.querySelector('.bfc-message').textContent.length,
+  };
 }
 
 /** Mark the first page link whose centre the open banner covers when the page loads; return its text. */
@@ -230,3 +257,96 @@ for ( const size of SIZES ) {
 		} );
 	} );
 }
+
+/* Phones held upright (WPMAP-543): the compact banner. The kit's T-04 P-cases make the same promises in every position. */
+const WP_PATH = process.env.WP_TEST_PATH || '';
+const PHONES = [
+	{ name: '360x640', width: 360, height: 640 },
+	{ name: '375x667', width: 375, height: 667 },
+];
+const PHONE_CAP = 320;
+const LONG_MESSAGE = ( () => {
+	const s = 'This site uses cookies to keep it working, to remember your choices and, if you allow it, to measure how visitors use its pages. ';
+	let m = '';
+	while ( m.length < 600 ) {
+		m += s;
+	}
+	return m.slice( 0, 599 ) + '.';
+} )();
+// The action buttons: the controls other than the privacy link and the Cookie list toggle.
+const N_BUTTONS = CONTROLS.filter( ( c ) => c !== 'Privacy policy' && c !== 'Cookie list' ).length;
+
+/** Run PHP inside WordPress; `$in` is the JSON payload. */
+function wpEval( php, payload = null ) {
+	const file = path.join( os.tmpdir(), `bfc-phone-${ process.pid }-${ Date.now() }.php` );
+	fs.writeFileSync( file, `<?php\n$in = json_decode(base64_decode("${ Buffer.from( JSON.stringify( payload ) ).toString( 'base64' ) }"), true); ${ php }\n` );
+	try {
+		return execFileSync( 'wp', [ `--path=${ WP_PATH }`, 'eval-file', file ], { encoding: 'utf8' } ).trim();
+	} finally {
+		fs.unlinkSync( file );
+	}
+}
+
+/** Save the banner message through the plugin's own sanitiser (an empty one restores the default). */
+function setMessage( message ) {
+	return JSON.parse( wpEval( '$v = BlueFairy\\Consent\\Settings::sanitize( array_merge( BlueFairy\\Consent\\Settings::all(), [ "message" => $in ] ) ); update_option( "bfconsent_settings", $v ); $m = BlueFairy\\Consent\\Settings::all()["message"]; echo wp_json_encode( [ "message" => $m, "isDefault" => $m === BlueFairy\\Consent\\Settings::defaults()["message"] ] );', message ) );
+}
+
+test.describe( 'phone held upright', () => {
+	let saved;
+	test.beforeAll( () => {
+		test.skip( ! WP_PATH || process.env.BFC_LIVE === '1', 'rig only (WP_TEST_PATH): the message is set through the plugin settings' );
+		saved = wpEval( 'echo wp_json_encode( get_option( "bfconsent_settings", null ) );' );
+	} );
+	test.afterAll( () => {
+		if ( undefined === saved ) {
+			return;
+		}
+		wpEval( 'if ( null === $in ) { delete_option( "bfconsent_settings" ); } else { update_option( "bfconsent_settings", $in ); }', JSON.parse( saved ) );
+	} );
+
+	for ( const phone of PHONES ) {
+		test.describe( phone.name, () => {
+			test.use( { viewport: { width: phone.width, height: phone.height } } );
+
+			test( 'with the default message the banner is at most 320px tall and every button shows without scrolling it', async ( { page } ) => {
+				expect( setMessage( '' ).isDefault, 'the default message is in place' ).toBe( true );
+				await page.goto( PAGE );
+				await expect( page.locator( '#bfc-banner' ) ).toBeVisible();
+				const g = await page.evaluate( probeBanner );
+				expect( g.buttons, 'the action buttons were found' ).toBe( N_BUTTONS );
+				expect( g.height ).toBeLessThanOrEqual( PHONE_CAP + 0.5 );
+				expect( g.scrollTop ).toBe( 0 );
+				expect( g.buttonsVisible ).toBe( true );
+				expect( g.titleVisible ).toBe( true );
+				expect( g.messageStartVisible ).toBe( true );
+			} );
+
+			test( 'text is 13px or larger and every button at least 24 by 24 CSS px', async ( { page } ) => {
+				expect( setMessage( '' ).isDefault ).toBe( true );
+				await page.goto( PAGE );
+				await expect( page.locator( '#bfc-banner' ) ).toBeVisible();
+				const c = await page.evaluate( probeCompact );
+				expect( c.texts ).toBe( 3 + N_BUTTONS );
+				expect( c.buttons ).toBe( N_BUTTONS );
+				expect( c.minFont ).toBeGreaterThanOrEqual( 13 );
+				expect( c.minButtonWidth ).toBeGreaterThanOrEqual( 24 );
+				expect( c.minButtonHeight ).toBeGreaterThanOrEqual( 24 );
+			} );
+
+			test( 'with a 600-character message every button shows in full without scrolling the banner', async ( { page } ) => {
+				expect( setMessage( LONG_MESSAGE ).message, 'the long message saved' ).toBe( LONG_MESSAGE );
+				await page.goto( PAGE );
+				await expect( page.locator( '#bfc-banner' ) ).toBeVisible();
+				const c = await page.evaluate( probeCompact );
+				expect( c.messageLength, 'the whole long message is in the banner' ).toBeGreaterThanOrEqual( 600 );
+				const g = await page.evaluate( probeBanner );
+				expect( g.buttons ).toBe( N_BUTTONS );
+				expect( g.height ).toBeLessThanOrEqual( capFor( phone.height, phone.width ) + 0.5 );
+				expect( g.scrollTop ).toBe( 0 );
+				expect( g.buttonsVisible ).toBe( true );
+				expect( g.messageStartVisible ).toBe( true );
+			} );
+		} );
+	}
+} );
