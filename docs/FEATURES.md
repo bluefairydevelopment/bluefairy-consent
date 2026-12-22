@@ -23,6 +23,7 @@ The banner appears on the first visit and stays until the visitor chooses. Its t
 - **The choice is remembered** in a first-party cookie, `bfc_consent`, for 182 days (six months) by default (you can set 1 to 395).
 - **Raise the policy version** in the settings to ask every visitor again, for example after you change your privacy policy.
 - **Reopen at any time** from the small floating button, the `[bluefairy_consent_settings]` shortcode, or any link to `#bfc-settings` (for example a "Cookie settings" link in your footer).
+- **Right-to-left languages.** On a site in a language written right to left, such as Arabic or Hebrew, the Cookie list reads from the right: each cell's text starts at its right edge. The position you choose still names a corner of the screen: bottom-left stays at the left.
 
 ## Small windows, zoom and phones
 

@@ -11,6 +11,7 @@
 | Reopen: floating button, `[bluefairy_consent_settings]`, `#bfc-settings` | `includes/Frontend.php`, `assets/js/consent.js` |
 | Held scripts (`type="text/plain" data-bfc-category`) | `assets/js/consent.js` |
 | Cookie list (setting `cookie_list`, banner `<details class="bfc-cookies">`, `[bluefairy_consent_cookie_list]`) | `includes/Settings.php`, `includes/Frontend.php` |
+| Right-to-left sites: cookie table cells `text-align: start`; positions `bfc--bottom-left` / `bfc--bottom-right` stay physical (screen corners) (WPMAP-589) | `assets/css/consent.css` |
 | WooCommerce order attribution off-switch (setting `disable_wc_order_attribution`, filter `pre_option_woocommerce_feature_order_attribution_enabled`) | `includes/OrderAttribution.php` |
 | Translations: `languages/` (`.pot`, `de_DE`, `fr_FR`, `es_ES`), texts equal to the default not stored (`Settings::TRANSLATED`) | `includes/Plugin.php`, `includes/Settings.php`, `languages/` |
 | Add-on browser API: `BFConsent.applyDefault()`, events `bfconsent:default`, `bfconsent:first-visit` (cancelable) | `assets/js/consent.js` |
