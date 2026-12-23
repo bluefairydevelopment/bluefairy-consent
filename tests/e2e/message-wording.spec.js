@@ -67,3 +67,86 @@ test( 'the default message names the banner control that opens the cookie list, 
 	await expect( table, `clicking "${ named[ 0 ].name }" shows the cookie list` ).toBeVisible();
 	await expect( table.locator( 'tbody' ) ).toContainText( 'bfc_consent' );
 } );
+
+/*
+ * Local copy of wp-testkit suites/consent/tests/08-message-update.spec.js
+ * (T-08-1 to T-08-3, WPMAP-591 cure). Planted breaks, in includes/Settings.php:
+ * - T-08-1: in upgrade() delete `unset( $saved['message'] );`: red at "the
+ *   banner shows the new wording".
+ * - T-08-2: in upgrade() replace `in_array( $saved['message'],
+ *   self::OLD_MESSAGES, true )` with `str_starts_with( (string)
+ *   $saved['message'], 'We use cookies' )`: red at "the edited message is
+ *   shown as written".
+ * - T-08-3: put back "... is available under Cookie list, and you can change
+ *   your mind at any time.": red at "the sentence about changing your mind
+ *   names the reopen control".
+ * T-08-1 and T-08-2 need wp-cli on the rig (WP_TEST_PATH) to store the
+ * settings as 1.2.0 did.
+ */
+const OLD_EN = 'We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose Accept All to allow analytics cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available in Cookie settings, where you can change your mind at any time.';
+const WP_PATH = process.env.WP_TEST_PATH || '';
+
+/** Run PHP inside WordPress on the rig; $in is the JSON payload. */
+function wpEval( php, payload ) {
+	const { execFileSync } = require( 'child_process' );
+	const fs = require( 'fs' );
+	const os = require( 'os' );
+	const path = require( 'path' );
+	const file = path.join( os.tmpdir(), `bfc-msg-${ process.pid }-${ Date.now() }.php` );
+	fs.writeFileSync( file, `<?php\n$in = json_decode(base64_decode("${ Buffer.from( JSON.stringify( payload || null ) ).toString( 'base64' ) }"), true); ${ php }\n` );
+	try {
+		return execFileSync( 'wp', [ '--path=' + WP_PATH, 'eval-file', file ], { encoding: 'utf8' } ).trim();
+	} finally {
+		fs.unlinkSync( file );
+	}
+}
+
+/** Settings as 1.2.0 stored them on Save, and the update marker cleared. Nothing may boot WordPress before the page load. */
+function plantAs120( message ) {
+	expect( wpEval( '$s = BlueFairy\\Consent\\Settings::all(); $s["message"] = $in["m"]; update_option("bfconsent_settings", $s); delete_option("bfconsent_db_version"); echo "planted";', { m: message } ) ).toBe( 'planted' );
+}
+
+async function readMessage( page ) {
+	await page.route( /googletagmanager\.com|google-analytics\.com/, ( route ) => route.fulfill( { status: 200, contentType: 'text/javascript', body: '/* stub */' } ) );
+	await page.goto( BASE + '/' );
+	await expect( page.locator( '#bfc-banner' ) ).toBeVisible();
+	return ( await page.locator( '#bfc-banner .bfc-message' ).innerText() ).replace( /\s+/g, ' ' ).trim();
+}
+
+test.describe( 'after an update from 1.2.0 (rig only)', () => {
+	test.beforeAll( () => {
+		test.skip( ! WP_PATH || process.env.BFC_LIVE === '1', 'rig only (WP_TEST_PATH)' );
+	} );
+	test.afterAll( () => {
+		if ( WP_PATH && process.env.BFC_LIVE !== '1' ) {
+			wpEval( 'delete_option("bfconsent_settings");' );
+		}
+	} );
+
+	test( 'T-08-1 the old default stored word for word shows the new wording', async ( { page } ) => {
+		plantAs120( OLD_EN );
+		const message = await readMessage( page );
+		expect( message, `the banner shows the new wording; it reads "${ message }"` ).toContain( 'A list of all the cookies we use is available under Cookie list.' );
+		expect( message ).not.toContain( 'available in Cookie settings' );
+	} );
+
+	test( 'T-08-2 a message one character off the old default is kept', async ( { page } ) => {
+		const edited = OLD_EN.replace( /at any time\.$/, 'at any time!' );
+		plantAs120( edited );
+		expect( await readMessage( page ), 'the edited message is shown as written' ).toBe( edited );
+	} );
+} );
+
+test( 'T-08-3 the default message names the control that reopens your choices, and that control reopens them', async ( { page } ) => {
+	const message = await readMessage( page );
+	const sentence = message.split( /(?<=[.!?])\s+/ ).find( ( s ) => /change your mind/i.test( s ) ) || '';
+	expect( sentence, `the message has a sentence about changing your mind: "${ message }"` ).not.toBe( '' );
+	await page.locator( '#bfc-banner [data-bfc-action="reject"]' ).click();
+	const reopen = page.locator( '.bfc-reopen' );
+	await expect( reopen ).toBeVisible();
+	const name = ( ( await reopen.getAttribute( 'aria-label' ) ) || '' ).trim();
+	expect( name ).not.toBe( '' );
+	expect( sentence.includes( name ), `the sentence about changing your mind names the reopen control "${ name }"; it reads "${ sentence }"` ).toBe( true );
+	await reopen.click();
+	await expect( page.locator( '#bfc-banner' ) ).toBeVisible();
+} );
