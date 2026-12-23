@@ -329,7 +329,7 @@ function wpEval( php, payload = null ) {
 
 /** Save the banner message through the plugin's own sanitiser (an empty one restores the default). */
 function setMessage( message ) {
-	return JSON.parse( wpEval( '$v = BlueFairy\\Consent\\Settings::sanitize( array_merge( BlueFairy\\Consent\\Settings::all(), [ "message" => $in ] ) ); update_option( "bfconsent_settings", $v ); $m = BlueFairy\\Consent\\Settings::all()["message"]; echo wp_json_encode( [ "message" => $m, "isDefault" => $m === BlueFairy\\Consent\\Settings::defaults()["message"] ] );', message ) );
+	return JSON.parse( wpEval( '$v = BlueFairy\\Consent\\Settings::sanitize( array_merge( BlueFairy\\Consent\\Settings::all(), [ "message" => $in ] ) ); update_option( "bfconsent_settings", $v ); $m = BlueFairy\\Consent\\Settings::all()["message"]; echo wp_json_encode( [ "message" => $m, "isDefault" => ! array_key_exists( "message", (array) get_option( "bfconsent_settings", [] ) ) ] );', message ) );
 }
 
 test.describe( 'phone held upright', () => {

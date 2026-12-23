@@ -206,9 +206,9 @@ msgstr ""
 msgid "We respect your privacy"
 msgstr ""
 
-#. translators: "Cookie list" is the label of the banner control that opens the list of cookies, and "Cookie settings" the label of the button that reopens the banner: use the same translations as those two labels.
+#. translators: "Cookie list" is the label of the banner control that opens the list of cookies: use the same translation as that label. While the floating button is on, the sentence "You can change your mind at any time from %s." follows this message.
 #: includes/Settings.php:60
-msgid "We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose Accept All to allow analytics cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available under Cookie list. You can change your mind at any time from Cookie settings."
+msgid "We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose Accept All to allow analytics cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available under Cookie list."
 msgstr ""
 
 #: includes/Settings.php:61
@@ -221,4 +221,10 @@ msgstr ""
 
 #: includes/Settings.php:63
 msgid "Cookie settings"
+msgstr ""
+
+#. translators: %s: the label of the floating button that reopens the banner, as the site owner set it ("Cookie settings" by default). Keep any quotation marks you use around labels in this language.
+#: includes/Settings.php:115
+#, php-format
+msgid "You can change your mind at any time from %s."
 msgstr ""

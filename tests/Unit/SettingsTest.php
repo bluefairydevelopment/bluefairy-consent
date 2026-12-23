@@ -32,7 +32,10 @@ final class SettingsTest extends TestCase {
 
 	public function test_all_survives_a_non_array_option(): void {
 		update_option( Settings::OPTION, 'garbage' );
-		$this->assertSame( Settings::defaults(), Settings::all() );
+		$defaults = Settings::defaults();
+		// The default message is shown with the sentence naming the floating button (on by default).
+		$defaults['message'] = Settings::default_message( $defaults );
+		$this->assertSame( $defaults, Settings::all() );
 	}
 
 	public function test_get_returns_one_value_or_empty_string(): void {
@@ -109,9 +112,12 @@ final class SettingsTest extends TestCase {
 		// WPMAP-591: the sentence about the list names the banner control that opens it, not the reopen control.
 		$this->assertStringContainsString( 'A list of all the cookies we use is available under Cookie list.', (string) $d['message'] );
 		$this->assertStringNotContainsString( 'available in Cookie settings', (string) $d['message'] );
-		// It still says how to change your mind: from the reopen control (WPMAP-591 cure, a11y LOW).
-		$this->assertStringEndsWith( 'You can change your mind at any time from Cookie settings.', (string) $d['message'] );
+		// The translated message stops at the list; the sentence about the floating button is added to it (a11y N-4).
+		$this->assertStringEndsWith( 'A list of all the cookies we use is available under Cookie list.', (string) $d['message'] );
+		// It still says how to change your mind: from the reopen control, by its label (WPMAP-591 cure, a11y LOW).
+		$this->assertStringEndsWith( 'You can change your mind at any time from Cookie settings.', (string) Settings::get( 'message' ) );
 		$this->assertNotContains( $d['message'], Settings::OLD_MESSAGES );
+		$this->assertNotContains( Settings::get( 'message' ), Settings::OLD_MESSAGES );
 		$this->assertStringContainsString( '_ga|analytics|Google Analytics', (string) $d['cookie_list'] );
 		$this->assertSame( [ '_ga', '_ga_*' ], array_column( Settings::parse_cookies( (string) $d['cookie_list'] ), 'name' ) );
 	}
@@ -206,8 +212,8 @@ final class SettingsTest extends TestCase {
 		Settings::upgrade();
 		$saved = get_option( Settings::OPTION );
 		$this->assertArrayNotHasKey( 'message', $saved, 'the old default is gone' );
-		$this->assertSame( Settings::defaults()['message'], Settings::get( 'message' ) );
-		$this->assertStringContainsString( 'available under Cookie list.', (string) Settings::get( 'message' ) );
+		$this->assertSame( Settings::default_message( Settings::all() ), Settings::get( 'message' ) );
+		$this->assertStringContainsString( 'available under Cookie list. You can change your mind at any time from Cookie settings.', (string) Settings::get( 'message' ) );
 		// Nothing else in the option changed.
 		$this->assertSame( 'bottom-right', $saved['position'] );
 		$this->assertSame( 'G-ABC1234', $saved['ga4_id'] );
@@ -220,9 +226,75 @@ final class SettingsTest extends TestCase {
 		Settings::upgrade();
 		$this->assertArrayNotHasKey( 'message', get_option( Settings::OPTION ), 'the old default is gone' );
 		$new_de = 'Eine Liste aller Cookies, die wir verwenden, finden Sie unter „Cookie-Liste“.';
-		// The site is German: the default message comes back translated.
-		add_filter( 'bfconsent_test_gettext', static fn( string $t ): string => str_starts_with( $t, 'We use cookies to run this site' ) ? $new_de : $t );
-		$this->assertSame( $new_de, Settings::get( 'message' ) );
+		// The site is German: the default message comes back translated, and the
+		// sentence names the button by the label the site stored (1.2.0 stored it in English).
+		add_filter(
+			'bfconsent_test_gettext',
+			static fn( string $t ): string => match ( true ) {
+				str_starts_with( $t, 'We use cookies to run this site' ) => $new_de,
+				'You can change your mind at any time from %s.' === $t => 'Ihre Entscheidung können Sie jederzeit unter „%s“ ändern.',
+				default => $t,
+			}
+		);
+		$this->assertSame( $new_de . ' Ihre Entscheidung können Sie jederzeit unter „Cookie settings“ ändern.', Settings::get( 'message' ) );
+	}
+
+	/*
+	 * a11y N-4, Jennifer's decision "follow the real label": the default
+	 * message names the floating button by its label, and leaves the sentence
+	 * out while the button is off. Planted breaks: in
+	 * Settings::with_reopen_sentence() drop the `empty( $s['reopen_button'] )`
+	 * test and "no sentence with the button off" goes red; pass
+	 * __( 'Cookie settings' ) instead of $label to reopen_sentence() and
+	 * "names the renamed button" goes red; remove the `foreach ( [ $before,
+	 * $out ] ...` block in sanitize() and the three "not stored" assertions
+	 * in test_sanitize_does_not_store_the_default_message_as_shown go red.
+	 */
+
+	public function test_default_message_names_the_floating_button_by_its_label(): void {
+		update_option( Settings::OPTION, [ 'settings_label' => 'Privacy choices' ] );
+		$this->assertStringEndsWith( 'available under Cookie list. You can change your mind at any time from Privacy choices.', (string) Settings::get( 'message' ), 'names the renamed button' );
+		$this->assertStringNotContainsString( 'Cookie settings', (string) Settings::get( 'message' ) );
+	}
+
+	public function test_default_message_leaves_the_sentence_out_while_the_button_is_off(): void {
+		update_option( Settings::OPTION, [ 'reopen_button' => false ] );
+		$this->assertStringEndsWith( 'available under Cookie list.', (string) Settings::get( 'message' ), 'no sentence with the button off' );
+		$this->assertStringNotContainsString( 'change your mind', (string) Settings::get( 'message' ) );
+		$this->assertSame( Settings::defaults()['message'], Settings::get( 'message' ) );
+	}
+
+	public function test_a_custom_message_is_never_changed_by_the_label_or_the_button(): void {
+		$custom = 'Our own message. You can change your mind at any time from Cookie settings.';
+		update_option( Settings::OPTION, [ 'message' => $custom, 'reopen_button' => false, 'settings_label' => 'Privacy choices' ] );
+		$this->assertSame( $custom, Settings::get( 'message' ) );
+	}
+
+	public function test_sanitize_does_not_store_the_default_message_as_shown(): void {
+		// The screen showed the default with the button on and the default label; the owner saves it unchanged.
+		$shown = (string) Settings::get( 'message' );
+		$out   = Settings::sanitize( [ 'message' => $shown, 'reopen_button' => '1' ] );
+		$this->assertArrayNotHasKey( 'message', $out, 'unchanged default not stored' );
+		// Same save, but the button is turned off: still the default, so the sentence goes.
+		$out = Settings::sanitize( [ 'message' => $shown ] );
+		$this->assertArrayNotHasKey( 'message', $out, 'default not stored when the button is turned off in the same save' );
+		update_option( Settings::OPTION, $out );
+		$this->assertStringNotContainsString( 'change your mind', (string) Settings::get( 'message' ) );
+		// The owner renames the button in the same save: the message follows the new label.
+		update_option( Settings::OPTION, [] );
+		$out = Settings::sanitize( [ 'message' => $shown, 'reopen_button' => '1', 'settings_label' => 'Privacy choices' ] );
+		$this->assertArrayNotHasKey( 'message', $out, 'default not stored when the label changes in the same save' );
+		update_option( Settings::OPTION, $out );
+		$this->assertStringEndsWith( 'from Privacy choices.', (string) Settings::get( 'message' ) );
+	}
+
+	public function test_sanitize_stores_a_message_that_names_a_control_the_screen_did_not_show(): void {
+		// Button off: the screen showed the message without the sentence. The
+		// owner adds their own sentence for their own link: that is theirs.
+		update_option( Settings::OPTION, [ 'reopen_button' => false ] );
+		$own = Settings::defaults()['message'] . ' You can change your mind at any time from Cookie settings.';
+		$out = Settings::sanitize( [ 'message' => $own ] );
+		$this->assertSame( $own, $out['message'] );
 	}
 
 	public function test_upgrade_replaces_the_exact_old_french_and_spanish_defaults(): void {

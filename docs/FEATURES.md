@@ -37,7 +37,7 @@ The banner never covers the whole page, however small the window or however far 
 
 ## Cookie list
 
-The default message tells visitors that a list of all cookies is available under **Cookie list** in the banner, and that they can change their mind at any time from **Cookie settings** (the floating button, or your own Cookie settings link if you turn the button off), so keep that list complete. Under **Settings → Consent → Cookie list** enter one cookie per line:
+The default message tells visitors that a list of all cookies is available under **Cookie list** in the banner, and that they can change their mind at any time from the floating button, named by its label (**Cookie settings** unless you change **Settings link text**). If you turn the floating button off, the default message leaves that sentence out, so it never points to a button that is not there; if you add your own link instead, add a sentence naming it to the message. A message you have edited is always shown exactly as you wrote it. Keep the cookie list complete. Under **Settings → Consent → Cookie list** enter one cookie per line:
 
 ```
 name | category | provider | purpose | duration
