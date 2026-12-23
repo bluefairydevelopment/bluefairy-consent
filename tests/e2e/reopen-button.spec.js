@@ -36,7 +36,7 @@
  *   `if ( bar && view - barTop <= view / 2 ) {` with `if ( bar ) {`; red:
  *   the button stays 16px from the bottom.
  * - Lifted button, last link above the bar (T-05-9): in updateRoom() replace
- *   `var px = Math.max( 0, Math.ceil( view - r.top ) );` with
+ *   `var px = Math.max( 0, Math.ceil( view - r.top - ( reserve.lift - lift ) ) );` with
  *   `var px = Math.max( 0, Math.ceil( view - r.top - reserve.lift ) );`;
  *   red: overlaps, linkOnTop (soft) and the click's hash.
  * - Keyboard jump to the last link (T-05-10): in reveal() delete

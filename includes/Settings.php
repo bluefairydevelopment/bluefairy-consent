@@ -206,9 +206,10 @@ final class Settings {
 		$submitted                           = isset( $input['message'] ) && '' !== trim( (string) $input['message'] );
 		$bare                                = wp_kses( (string) $defaults['message'], self::allowed_html() );
 		// The owner's own message, shown as written even though it reads like
-		// the default: either the screen showed the default WITH the "change
-		// your mind" sentence (button on, a label) and the owner deleted only
-		// that sentence, or the message was already kept that way and is saved
+		// the default: either the bare default (without the "change your mind"
+		// sentence) is saved while the settings before the save would add that
+		// sentence (button on, a label), as when the owner deletes only that
+		// sentence, or the message was already kept that way and is saved
 		// unchanged. A deleted sentence stays deleted (WPMAP-543 cure 3, M-1).
 		$as_written = $submitted && (
 			( $out['message'] === $bare && self::with_reopen_sentence( (string) $defaults['message'], $before ) !== (string) $defaults['message'] )

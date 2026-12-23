@@ -288,6 +288,9 @@
 	var WALK = 50;
 	// The last input was a key, not a mouse press or a touch.
 	var lastKey = false;
+	// What had focus when the page lost it (to the browser's toolbar, another
+	// window or an embedded frame): focus coming back to it is not a move.
+	var leftAt = null;
 
 	/** The reopen button while it shows, else null. */
 	function reopenButton() {
@@ -345,7 +348,10 @@
 	 * Whether focus came from the keyboard: the last input was a key, and
 	 * the browser shows a focus ring (:focus-visible, where it has it). Both:
 	 * a text field clicked with a mouse matches :focus-visible too (it shows
-	 * a ring for typing), and must stay under the pointer.
+	 * a ring for typing), and must stay under the pointer. A key pressed
+	 * outside the page (in the browser's toolbar, or inside an embedded
+	 * frame) never reaches it, so the page losing focus counts as a key: a
+	 * mouse press or a touch that brings focus back clears it first.
 	 */
 	function byKeyboard( el ) {
 		if ( ! lastKey ) {
@@ -356,6 +362,27 @@
 		} catch ( e ) {
 			return true;
 		}
+	}
+
+	/**
+	 * Whether a block that takes up space in the page's flow follows el in
+	 * body. A fixed or absolute widget (a chat button), a hidden node or a
+	 * script after the room leaves no gap above it, so the room is not moved
+	 * for it: a widget that keeps itself last would otherwise swap places
+	 * with the room on every frame (and reload any frame inside it).
+	 */
+	function flowAfter( el ) {
+		for ( var n = el.nextElementSibling; n; n = n.nextElementSibling ) {
+			if ( /^(SCRIPT|STYLE|LINK|TEMPLATE|NOSCRIPT)$/.test( n.tagName ) ) {
+				continue;
+			}
+			var cs = window.getComputedStyle( n );
+			if ( 'none' === cs.display || 'fixed' === cs.position || 'absolute' === cs.position ) {
+				continue;
+			}
+			return true;
+		}
+		return false;
 	}
 
 	/** Start keeping page controls clear of the reopen button. */
@@ -530,6 +557,10 @@
 		}
 		if ( room ) {
 			reserve.el.style.height = room + 'px';
+			// Shown again after something was added to body below it.
+			if ( reserve.el.hidden && reserve.el.parentNode === document.body && flowAfter( reserve.el ) ) {
+				document.body.appendChild( reserve.el );
+			}
 		}
 		if ( reserve.el.hidden !== ! room ) {
 			reserve.el.hidden = ! room;
@@ -610,8 +641,10 @@
 		// Something was added to body after the room (a "load more" block, a
 		// footer a script adds): move the room back to the end, before
 		// anything is drawn, so it never shows as a gap in the middle of the
-		// page. bodyChanged() ignores the room's own move.
-		if ( reserve.el && reserve.el.nextElementSibling && reserve.el.parentNode === document.body ) {
+		// page. bodyChanged() ignores the room's own move. Only while the room
+		// shows (hidden, it leaves no gap; setRoom() moves it when it shows
+		// again), and only for a block in the page's flow (flowAfter()).
+		if ( reserve.room && reserve.el && reserve.el.parentNode === document.body && flowAfter( reserve.el ) ) {
 			document.body.appendChild( reserve.el );
 		}
 		// Far from the end of the page: look again when the visitor scrolls near it.
@@ -1004,6 +1037,9 @@
 			// The open banner, or the reopen button while the banner is closed.
 			var b = obstacle();
 			var el = e.target;
+			// Focus coming back to where it was when the page lost it.
+			var back = el === leftAt;
+			leftAt = null;
 			if ( ! b || ! el || ! el.getBoundingClientRect || b.contains( el ) ) {
 				return;
 			}
@@ -1011,7 +1047,7 @@
 				// The reopen button: only focus from the keyboard is moved. A
 				// click or tap focuses what is under the pointer, which must stay
 				// there for the click to land on it.
-				if ( ! byKeyboard( el ) ) {
+				if ( back || ! byKeyboard( el ) ) {
 					return;
 				}
 				// Look at the page end again, even if its size has not
@@ -1055,6 +1091,11 @@
 		document.addEventListener( 'keydown', function () {
 			lastKey = true;
 		}, true );
+		// Focus left the page: a key that moves it back in is not seen here.
+		window.addEventListener( 'blur', function () {
+			lastKey = true;
+			leftAt = document.activeElement;
+		} );
 		[ 'mousedown', 'touchstart' ].forEach( function ( type ) {
 			document.addEventListener( type, function () {
 				lastKey = false;
