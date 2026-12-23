@@ -164,3 +164,32 @@ test( 'T-08-3 the default message names the control that reopens your choices, a
 	await reopen.click();
 	await expect( page.locator( '#bfc-banner' ) ).toBeVisible();
 } );
+
+/*
+ * Local copy of wp-testkit suites/consent/tests/11-message-as-written.spec.js
+ * (T-11-1, WPMAP-543 cure 3). The kit saves through the real settings form;
+ * this copy has no admin login, so it hands the plugin's own
+ * Settings::sanitize() what the form posts: every setting as the screen
+ * shows it, the message with only the "change your mind" sentence deleted.
+ * Planted break: in includes/Settings.php, Settings::all(), drop
+ * `&& empty( $saved[ self::MESSAGE_AS_WRITTEN ] )`: red at "no
+ * change-your-mind sentence".
+ */
+test.describe( 'a deleted change-your-mind sentence (rig only)', () => {
+	test.beforeAll( () => {
+		test.skip( ! WP_PATH || process.env.BFC_LIVE === '1', 'rig only (WP_TEST_PATH)' );
+	} );
+	test.afterAll( () => {
+		if ( WP_PATH && process.env.BFC_LIVE !== '1' ) {
+			wpEval( 'delete_option("bfconsent_settings");' );
+		}
+	} );
+
+	test( 'T-11-1 the owner deletes only the change-your-mind sentence and saves; the visitor reads the message without it', async ( { page } ) => {
+		const saved = wpEval( 'delete_option("bfconsent_settings"); $s = BlueFairy\\Consent\\Settings::all(); $sentence = " " . BlueFairy\\Consent\\Settings::reopen_sentence( (string) $s["settings_label"] ); if ( ! str_ends_with( (string) $s["message"], $sentence ) ) { echo "NO SENTENCE ON THE SCREEN"; return; } $s["message"] = substr( (string) $s["message"], 0, -strlen( $sentence ) ); update_option( "bfconsent_settings", BlueFairy\\Consent\\Settings::sanitize( $s ) ); echo $s["message"];' );
+		expect( saved, 'the screen showed the sentence' ).not.toBe( 'NO SENTENCE ON THE SCREEN' );
+		const message = await readMessage( page );
+		expect( message, 'no change-your-mind sentence' ).not.toContain( 'change your mind' );
+		expect( message, 'the message is shown exactly as saved' ).toBe( saved.replace( /\s+/g, ' ' ).trim() );
+	} );
+} );
