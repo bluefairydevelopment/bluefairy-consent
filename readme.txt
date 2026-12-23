@@ -62,7 +62,7 @@ That is WooCommerce's Order Attribution. Tick **Turn off WooCommerce order attri
 * Phones held upright: the banner is more compact (smaller margins and text, buttons side by side while they fit), so its buttons show without scrolling inside it. The message is never cut short.
 * The floating settings button keeps page links clear: a link you tab to under it is scrolled clear, a link at the very end of the page gets just enough room to be scrolled above it, and the button moves up above a bar pinned to the bottom of the screen.
 * Right-to-left sites (Arabic, Hebrew and others): the Cookie list reads from the right. The position you choose still names a screen corner.
-* The default message now points to Cookie list for the list of cookies (it said Cookie settings) and says you can change your mind from Cookie settings, in all four languages. A saved message that is word for word the old default is updated once; one you edited is kept.
+* The default message now points to Cookie list for the list of cookies (it said Cookie settings) and says you can change your mind from the floating button, by its label, in all four languages; with the floating button off that sentence is left out. A saved message that is word for word the old default is updated once; one you edited is kept.
 * Checked in Safari's engine (WebKit) as well as Chrome's before release.
 
 = 1.3.0 =
