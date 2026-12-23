@@ -15,6 +15,7 @@
 | Right-to-left sites: cookie table cells `text-align: start`; positions `bfc--bottom-left` / `bfc--bottom-right` stay physical (screen corners) (WPMAP-589) | `assets/css/consent.css` |
 | WooCommerce order attribution off-switch (setting `disable_wc_order_attribution`, filter `pre_option_woocommerce_feature_order_attribution_enabled`) | `includes/OrderAttribution.php` |
 | Translations: `languages/` (`.pot`, `de_DE`, `fr_FR`, `es_ES`), texts equal to the default not stored (`Settings::TRANSLATED`) | `includes/Plugin.php`, `includes/Settings.php`, `languages/` |
+| Update to 1.3.1: a stored message exactly equal to the old default (`Settings::OLD_MESSAGES`, English and the 1.3.0 de/fr/es) is removed once per site, version in option `bfconsent_db_version` (WPMAP-591) | `includes/Settings.php` (`upgrade`), `includes/Plugin.php` (`boot`), `uninstall.php` |
 | Add-on browser API: `BFConsent.applyDefault()`, events `bfconsent:default`, `bfconsent:first-visit` (cancelable) | `assets/js/consent.js` |
 | Settings > Consent | `includes/Admin.php`, `includes/Settings.php` |
 | Hooks for add-ons: `bfconsent_loaded`, `bfconsent_categories`, `bfconsent_config`, `bfconsent_banner_body`, `bfconsent_banner_actions`, `bfconsent_settings_rows`; JS `window.BFConsent`, events `bfconsent:change`, `bfconsent:open`, `bfconsent:default`, `bfconsent:first-visit` | |
