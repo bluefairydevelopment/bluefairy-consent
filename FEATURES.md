@@ -9,7 +9,7 @@
 | GA4 / GTM requested only after consent | `assets/js/consent.js` |
 | Analytics cookies deleted on withdrawal | `assets/js/consent.js` |
 | Reopen: floating button, `[bluefairy_consent_settings]`, `#bfc-settings` | `includes/Frontend.php`, `assets/js/consent.js` |
-| Page controls kept clear of the floating button: a focused control under it is scrolled clear (`reveal()`), and `.bfc-reopen-room` at the end of the page adds the room a last control in its column lacks (WPMAP-588) | `assets/js/consent.js` (`obstacle`, `updateReserve`, `shortfall`), `assets/css/consent.css` |
+| Page controls kept clear of the floating button: a control focused from the keyboard under it is scrolled clear (`reveal()`, `byKeyboard`); the button is lifted 8px above a bar pinned in its corner, never for a box taller than half the window (`updateLift`); `.bfc-reopen-room` at the end of the page adds the room a last visible control in its column lacks, at most 68px, kept only if that control stays put (`updateRoom`); once a frame, nothing watched while the button is hidden (WPMAP-588) | `assets/js/consent.js` (`obstacle`, `startReserve`, `stopReserve`, `updateLift`, `updateRoom`, `lastControl`), `assets/css/consent.css` |
 | Held scripts (`type="text/plain" data-bfc-category`) | `assets/js/consent.js` |
 | Cookie list (setting `cookie_list`, banner `<details class="bfc-cookies">`, `[bluefairy_consent_cookie_list]`) | `includes/Settings.php`, `includes/Frontend.php` |
 | Right-to-left sites: cookie table cells `text-align: start`; positions `bfc--bottom-left` / `bfc--bottom-right` stay physical (screen corners) (WPMAP-589) | `assets/css/consent.css` |
