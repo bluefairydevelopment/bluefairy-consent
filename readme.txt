@@ -60,7 +60,10 @@ That is WooCommerce's Order Attribution. Tick **Turn off WooCommerce order attri
 = 1.3.1 =
 * Short windows and zoom: the banner now takes at most half of a short browser window (a phone held sideways, or a browser zoomed to 400%), and on taller windows always leaves room for the page above it; the rest of the banner scrolls. While it is open, links you reach with the Tab key are scrolled clear of it.
 * Phones held upright: the banner is more compact (smaller margins and text, buttons side by side while they fit), so its buttons show without scrolling inside it. The message is never cut short.
-* The floating settings button no longer hides a link in its corner: a link you tab to under it is scrolled clear, and a link at the very end of the page gets just enough room to be scrolled above it and clicked.
+* The floating settings button keeps page links clear: a link you tab to under it is scrolled clear, a link at the very end of the page gets just enough room to be scrolled above it, and the button moves up above a bar pinned to the bottom of the screen.
+* Right-to-left sites (Arabic, Hebrew and others): the Cookie list reads from the right. The position you choose still names a screen corner.
+* The default message now points to Cookie list for the list of cookies (it said Cookie settings) and says you can change your mind from Cookie settings, in all four languages. A saved message that is word for word the old default is updated once; one you edited is kept.
+* Checked in Safari's engine (WebKit) as well as Chrome's before release.
 
 = 1.3.0 =
 * Translations: German, French and Spanish for what visitors see (banner, buttons, categories, cookie table headings; the lines of your Cookie list are shown as you wrote them), plus a `.pot` template for other languages. On a new install, or once you save the settings with a default text unchanged, that text follows the site language; texts you have customised are kept as you wrote them.
@@ -80,7 +83,7 @@ That is WooCommerce's Order Attribution. Tick **Turn off WooCommerce order attri
 == Upgrade Notice ==
 
 = 1.3.1 =
-The banner fits short windows, 400% zoom and phones held upright, and links you tab to are kept clear of it.
+The banner fits short windows, 400% zoom and phones held upright, and links you tab to are kept clear of it. The default message now points to the Cookie list; a saved copy of the old default message is updated.
 
 = 1.3.0 =
 Bundled German, French and Spanish translations. BlueFairy Consent Pro 1.3.0 needs this version for region rules and the cookie scanner.
