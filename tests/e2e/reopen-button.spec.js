@@ -72,7 +72,8 @@ function probeLink( sel ) {
 		buttonOnTop: !! hit && btn.contains( hit ),
 		onTop: hit ? hit.tagName.toLowerCase() + ( hit.id ? '#' + hit.id : '' ) : 'nothing',
 		overlaps: ! ( r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom ),
-		wouldBeUnder: Math.hypot( cx - ( b.left + b.width / 2 ), cy + roomPx - ( b.top + b.height / 2 ) ) <= b.width / 2 - 2,
+		// The link's centre scrolled to the very end without the room, wherever the page is now.
+		wouldBeUnder: Math.hypot( cx - ( b.left + b.width / 2 ), cy - ( document.documentElement.scrollHeight - roomPx - vh - window.pageYOffset ) - ( b.top + b.height / 2 ) ) <= b.width / 2 - 2,
 		room: roomPx,
 		scrollY: window.pageYOffset,
 		cx, cy, top: r.top, bottom: r.bottom, buttonTop: b.top,

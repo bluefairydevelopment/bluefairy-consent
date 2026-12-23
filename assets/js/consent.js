@@ -270,7 +270,9 @@
 	// after the room and the lift are brought up to date (reveal() runs the
 	// update itself), so a jump to the page's last link scrolls it clear.
 	// A pinned bar or widget added to the page later (a direct child of body)
-	// is looked for in the next frame.
+	// is looked for in the next frame, and a block a script adds after the
+	// room moves the room back to the end. A keyboard focus counts the room
+	// again even if the page's size has not changed (a control shown later).
 	// The work runs at most once a frame. The room is only looked for while
 	// the end of the page is within two window heights of the window's
 	// bottom: it sits below everything, so adding it then moves nothing the
@@ -284,7 +286,7 @@
 	// Walking back from the end of the document, the walk stops after this
 	// many controls in a row that lie above the end of the page.
 	var WALK = 50;
-	// The last input was a key (for browsers without :focus-visible).
+	// The last input was a key, not a mouse press or a touch.
 	var lastKey = false;
 
 	/** The reopen button while it shows, else null. */
@@ -339,12 +341,20 @@
 		return null;
 	}
 
-	/** Whether focus came from the keyboard: :focus-visible, or where a browser lacks it, the last input was a key. */
+	/**
+	 * Whether focus came from the keyboard: the last input was a key, and
+	 * the browser shows a focus ring (:focus-visible, where it has it). Both:
+	 * a text field clicked with a mouse matches :focus-visible too (it shows
+	 * a ring for typing), and must stay under the pointer.
+	 */
 	function byKeyboard( el ) {
+		if ( ! lastKey ) {
+			return false;
+		}
 		try {
 			return el.matches( ':focus-visible' );
 		} catch ( e ) {
-			return lastKey;
+			return true;
 		}
 	}
 
@@ -597,13 +607,27 @@
 		var full = root.scrollHeight;
 		// The page's own height, without the room.
 		var natural = full - ( reserve.room ? reserve.grew : 0 );
+		// Something was added to body after the room (a "load more" block, a
+		// footer a script adds): move the room back to the end, before
+		// anything is drawn, so it never shows as a gap in the middle of the
+		// page. bodyChanged() ignores the room's own move.
+		if ( reserve.el && reserve.el.nextElementSibling && reserve.el.parentNode === document.body ) {
+			document.body.appendChild( reserve.el );
+		}
 		// Far from the end of the page: look again when the visitor scrolls near it.
 		if ( natural - ( y + view ) > 2 * view ) {
 			return;
 		}
+		// The lift the room may count: only above a bar fixed to the window. A
+		// bar sticky to the bottom is held in the theme's page wrapper, which
+		// ends above the room: scrolled into the room, the bar rises with the
+		// page and the lift with it, so counting the lift would make the room
+		// grow on every scroll and the page end run away (a11y R3-1). Above
+		// such a bar the room counts the button where it sits unlifted.
+		var lift = reserve.bar && window.getComputedStyle( reserve.bar ).position === 'fixed' ? reserve.lift : 0;
 		// Nothing changed since the last look. The lift is part of it: a
 		// button lifted above a bar covers a higher band of the page.
-		var shape = natural + ' ' + width + ' ' + reserve.lift;
+		var shape = natural + ' ' + width + ' ' + lift;
 		var sig = shape + ' ' + view;
 		if ( sig === reserve.sig ) {
 			return;
@@ -615,8 +639,9 @@
 		}
 		var r = btn.getBoundingClientRect();
 		// The button's footprint from the bottom of the window, where it
-		// actually sits: lifted above a pinned bar, it reaches higher.
-		var px = Math.max( 0, Math.ceil( view - r.top ) );
+		// actually sits: lifted above a bar fixed to the window, it reaches
+		// higher (not above a sticky bar: see lift above).
+		var px = Math.max( 0, Math.ceil( view - r.top - ( reserve.lift - lift ) ) );
 		var last = lastControl( r, y, natural - 2 * view );
 		var need = 0;
 		if ( last ) {
@@ -625,7 +650,8 @@
 			// while the button is lifted (never above the window's middle).
 			need = Math.min( Math.max( 0, need ), px + GAP );
 		}
-		// Content placed after the room: the room is above the control and cannot help it.
+		// Content placed after the room (only possible now if a script moved
+		// the room out of body): the room is above the control and cannot help it.
 		var after = last && reserve.room && ( reserve.el.compareDocumentPosition( last.el ) & 4 );
 		if ( ! after && Math.abs( need - reserve.room ) <= 1 && ( need > 0 ) === ( reserve.room > 0 ) ) {
 			return;
@@ -636,7 +662,7 @@
 		if ( ! reserve.room ) {
 			reserve.grew = 0;
 			if ( after ) {
-				reserve.stuck = root.scrollHeight + ' ' + width + ' ' + reserve.lift;
+				reserve.stuck = root.scrollHeight + ' ' + width + ' ' + lift;
 				reserve.sig = reserve.stuck + ' ' + view;
 			}
 			return;
@@ -652,7 +678,7 @@
 			// further for it: take it away and leave this layout alone.
 			setRoom( 0 );
 			reserve.grew = 0;
-			reserve.stuck = root.scrollHeight + ' ' + width + ' ' + reserve.lift;
+			reserve.stuck = root.scrollHeight + ' ' + width + ' ' + lift;
 			reserve.sig = reserve.stuck + ' ' + view;
 			return;
 		}
@@ -988,6 +1014,10 @@
 				if ( ! byKeyboard( el ) ) {
 					return;
 				}
+				// Look at the page end again, even if its size has not
+				// changed: this control may have just been shown or made
+				// tabbable without changing the page's height or width.
+				reserve.sig = '';
 				// A pinned bar in the button's corner is cleared by lifting the
 				// button: look now, before the reveal below.
 				if ( pinned( el ) ) {
@@ -1021,7 +1051,7 @@
 			}
 			queueReserve();
 		} );
-		// For browsers without :focus-visible: was the last input a key?
+		// Was the last input a key? (byKeyboard)
 		document.addEventListener( 'keydown', function () {
 			lastKey = true;
 		}, true );
