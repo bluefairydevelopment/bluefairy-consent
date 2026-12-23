@@ -157,7 +157,11 @@ final class SettingsTest extends TestCase {
 		foreach ( Settings::TRANSLATED as $key ) {
 			$input[ $key ] = $defaults[ $key ];
 		}
-		$out = Settings::sanitize( $input );
+		// The message as the screen shows it: with the button on (its default)
+		// that is the default WITH the "change your mind" sentence.
+		$input['message']       = Settings::default_message( Settings::all() );
+		$input['reopen_button'] = '1';
+		$out                    = Settings::sanitize( $input );
 		foreach ( Settings::TRANSLATED as $key ) {
 			$this->assertArrayNotHasKey( $key, $out, $key );
 		}
@@ -295,6 +299,103 @@ final class SettingsTest extends TestCase {
 		$own = Settings::defaults()['message'] . ' You can change your mind at any time from Cookie settings.';
 		$out = Settings::sanitize( [ 'message' => $own ] );
 		$this->assertSame( $own, $out['message'] );
+	}
+
+	/*
+	 * WPMAP-543 cure 3, M-1, Jennifer's decision "a deleted sentence stays
+	 * deleted". With the button on, the screen shows the default message plus
+	 * "You can change your mind at any time from <label>." An owner who
+	 * deletes only that sentence and saves has written their own message: it
+	 * is stored (with the MESSAGE_AS_WRITTEN mark) and shown exactly as
+	 * written. Planted breaks, each named in the test it turns red:
+	 * - in Settings::all() drop `&& empty( $saved[ self::MESSAGE_AS_WRITTEN ] )`:
+	 *   "shown as written" goes red (the sentence comes back);
+	 * - in Settings::sanitize() replace the first clause of the `$as_written`
+	 *   condition (`( $out['message'] === $bare && ... )`) with `false`:
+	 *   "stored as the owner's own" goes red in the delete, rename and
+	 *   button-off tests;
+	 * - in that clause drop `&& self::with_reopen_sentence( ... $before ) !== ...`:
+	 *   "not stored when the screen showed no sentence" goes red;
+	 * - replace the second clause (`( ! empty( $stored[ self::MESSAGE_AS_WRITTEN ] ) ... )`)
+	 *   with `false`: "still the owner's own after an unchanged save" goes
+	 *   red in the button-off test (with the button on the first clause
+	 *   still holds, by design);
+	 * - delete the `if ( 'message' === $key && $as_written ) { continue; }`
+	 *   block: "kept in the language it was written in" goes red;
+	 * - drop `$submitted &&` from the `$as_written` condition: "no message
+	 *   submitted" goes red (a save without a message field, e.g. from code,
+	 *   would mark the default as the owner's own).
+	 */
+
+	public function test_deleting_only_the_change_your_mind_sentence_keeps_it_deleted(): void {
+		$bare = (string) Settings::defaults()['message'];
+		$this->assertStringEndsWith( 'from Cookie settings.', (string) Settings::get( 'message' ), 'the screen shows the sentence' );
+		$out = Settings::sanitize( [ 'message' => $bare, 'reopen_button' => '1' ] );
+		$this->assertSame( $bare, $out['message'] ?? null, 'stored as the owner\'s own' );
+		$this->assertTrue( $out[ Settings::MESSAGE_AS_WRITTEN ] ?? false );
+		update_option( Settings::OPTION, $out );
+		$this->assertSame( $bare, Settings::get( 'message' ), 'shown as written' );
+		$this->assertStringNotContainsString( 'change your mind', (string) Settings::get( 'message' ) );
+		// The next save, with the screen now showing the message without the
+		// sentence and nothing changed, keeps it the owner's own.
+		$out = Settings::sanitize( [ 'message' => (string) Settings::get( 'message' ), 'reopen_button' => '1' ] );
+		$this->assertTrue( $out[ Settings::MESSAGE_AS_WRITTEN ] ?? false, 'still the owner\'s own after an unchanged save' );
+		update_option( Settings::OPTION, $out );
+		$this->assertSame( $bare, Settings::get( 'message' ) );
+	}
+
+	public function test_a_message_kept_as_written_stays_in_the_language_it_was_written_in(): void {
+		$bare = (string) Settings::defaults()['message'];
+		update_option( Settings::OPTION, Settings::sanitize( [ 'message' => $bare, 'reopen_button' => '1' ] ) );
+		// The site language changes later: the owner's own message is shown as written, in English.
+		add_filter( 'bfconsent_test_gettext', static fn( string $t ): string => str_starts_with( $t, 'We use cookies to run this site' ) ? 'Wir verwenden Cookies.' : $t );
+		$this->assertSame( $bare, Settings::get( 'message' ), 'kept in the language it was written in' );
+	}
+
+	public function test_renaming_the_button_and_deleting_the_sentence_in_one_save_keeps_it_deleted(): void {
+		$bare = (string) Settings::defaults()['message'];
+		$out  = Settings::sanitize( [ 'message' => $bare, 'reopen_button' => '1', 'settings_label' => 'Privacy choices' ] );
+		$this->assertSame( $bare, $out['message'] ?? null, 'stored as the owner\'s own' );
+		update_option( Settings::OPTION, $out );
+		$this->assertSame( $bare, Settings::get( 'message' ) );
+		$this->assertStringNotContainsString( 'Privacy choices', (string) Settings::get( 'message' ) );
+	}
+
+	public function test_turning_the_button_off_and_deleting_the_sentence_in_one_save_keeps_it_deleted(): void {
+		$bare = (string) Settings::defaults()['message'];
+		$out  = Settings::sanitize( [ 'message' => $bare ] );
+		$this->assertSame( $bare, $out['message'] ?? null, 'stored as the owner\'s own' );
+		$this->assertFalse( $out['reopen_button'] );
+		update_option( Settings::OPTION, $out );
+		$this->assertSame( $bare, Settings::get( 'message' ) );
+		// Turned back on later: the deleted sentence does not come back.
+		update_option( Settings::OPTION, array_merge( $out, [ 'reopen_button' => true ] ) );
+		$this->assertSame( $bare, Settings::get( 'message' ) );
+	}
+
+	public function test_the_bare_default_saved_while_the_button_was_off_stays_the_default(): void {
+		// Button off: the screen showed the default without the sentence. Saved unchanged, it is still the default.
+		update_option( Settings::OPTION, [ 'reopen_button' => false ] );
+		$out = Settings::sanitize( [ 'message' => (string) Settings::get( 'message' ) ] );
+		$this->assertArrayNotHasKey( 'message', $out, 'not stored when the screen showed no sentence' );
+		$this->assertArrayNotHasKey( Settings::MESSAGE_AS_WRITTEN, $out );
+		// Turned on later, the default follows the button again.
+		update_option( Settings::OPTION, array_merge( $out, [ 'reopen_button' => true ] ) );
+		$this->assertStringEndsWith( 'from Cookie settings.', (string) Settings::get( 'message' ) );
+	}
+
+	public function test_a_message_kept_as_written_survives_an_unchanged_save_with_the_button_off(): void {
+		$bare = (string) Settings::defaults()['message'];
+		update_option( Settings::OPTION, [ 'message' => $bare, Settings::MESSAGE_AS_WRITTEN => true, 'reopen_button' => false ] );
+		$out = Settings::sanitize( [ 'message' => $bare ] );
+		$this->assertTrue( $out[ Settings::MESSAGE_AS_WRITTEN ] ?? false, 'still the owner\'s own after an unchanged save' );
+		update_option( Settings::OPTION, array_merge( $out, [ 'reopen_button' => true ] ) );
+		$this->assertSame( $bare, Settings::get( 'message' ) );
+	}
+
+	public function test_the_as_written_mark_is_not_stored_with_any_other_message(): void {
+		$this->assertArrayNotHasKey( Settings::MESSAGE_AS_WRITTEN, Settings::sanitize( [ 'message' => 'Our own words.', 'reopen_button' => '1' ] ) );
+		$this->assertArrayNotHasKey( Settings::MESSAGE_AS_WRITTEN, Settings::sanitize( [ 'reopen_button' => '1' ] ), 'no message submitted' );
 	}
 
 	public function test_upgrade_replaces_the_exact_old_french_and_spanish_defaults(): void {

@@ -35,6 +35,14 @@ final class Settings {
 	public const DB_VERSION = '1.3.1';
 
 	/**
+	 * Stored with a message the owner saved as their own although it reads
+	 * like the default without the "change your mind" sentence: they deleted
+	 * that sentence. all() then shows the message exactly as written instead
+	 * of adding the sentence back.
+	 */
+	public const MESSAGE_AS_WRITTEN = 'message_as_written';
+
+	/**
 	 * The default message of 1.1.0 to 1.3.0, word for word, in English and in
 	 * the German, French and Spanish shipped with 1.3.0. It sent visitors to
 	 * Cookie settings for the list of cookies. 1.1.0 to 1.2.x stored every
@@ -87,7 +95,7 @@ final class Settings {
 		}
 		$defaults = self::defaults();
 		$all      = array_merge( $defaults, array_intersect_key( $saved, $defaults ) );
-		if ( $all['message'] === $defaults['message'] ) {
+		if ( $all['message'] === $defaults['message'] && empty( $saved[ self::MESSAGE_AS_WRITTEN ] ) ) {
 			$all['message'] = self::with_reopen_sentence( (string) $defaults['message'], $all );
 		}
 		return $all;
@@ -170,6 +178,8 @@ final class Settings {
 		$input = is_array( $input ) ? $input : [];
 		// What the settings screen showed before this save, for the default message check below.
 		$before = self::all();
+		$stored = get_option( self::OPTION, [] );
+		$stored = is_array( $stored ) ? $stored : [];
 		$out    = self::defaults();
 		foreach ( [ 'title', 'accept_label', 'reject_label', 'settings_label' ] as $key ) {
 			if ( isset( $input[ $key ] ) && '' !== trim( (string) $input[ $key ] ) ) {
@@ -193,15 +203,33 @@ final class Settings {
 
 		$out['disable_wc_order_attribution'] = ! empty( $input['disable_wc_order_attribution'] );
 		$defaults                            = self::defaults();
-		// The default message as the screen showed it, or as it reads with the
-		// button and label just saved, is still the default: not stored, so it
-		// keeps following the site language, the label and the button.
-		foreach ( [ $before, $out ] as $shown ) {
-			if ( $out['message'] === wp_kses( self::with_reopen_sentence( (string) $defaults['message'], $shown ), self::allowed_html() ) ) {
-				$out['message'] = $defaults['message'];
+		$submitted                           = isset( $input['message'] ) && '' !== trim( (string) $input['message'] );
+		$bare                                = wp_kses( (string) $defaults['message'], self::allowed_html() );
+		// The owner's own message, shown as written even though it reads like
+		// the default: either the screen showed the default WITH the "change
+		// your mind" sentence (button on, a label) and the owner deleted only
+		// that sentence, or the message was already kept that way and is saved
+		// unchanged. A deleted sentence stays deleted (WPMAP-543 cure 3, M-1).
+		$as_written = $submitted && (
+			( $out['message'] === $bare && self::with_reopen_sentence( (string) $defaults['message'], $before ) !== (string) $defaults['message'] )
+			|| ( ! empty( $stored[ self::MESSAGE_AS_WRITTEN ] ) && isset( $stored['message'] ) && $out['message'] === wp_kses( (string) $stored['message'], self::allowed_html() ) )
+		);
+		if ( $as_written ) {
+			$out[ self::MESSAGE_AS_WRITTEN ] = true;
+		} else {
+			// The default message as the screen showed it, or as it reads with the
+			// button and label just saved, is still the default: not stored, so it
+			// keeps following the site language, the label and the button.
+			foreach ( [ $before, $out ] as $shown ) {
+				if ( $out['message'] === wp_kses( self::with_reopen_sentence( (string) $defaults['message'], $shown ), self::allowed_html() ) ) {
+					$out['message'] = $defaults['message'];
+				}
 			}
 		}
 		foreach ( self::TRANSLATED as $key ) {
+			if ( 'message' === $key && $as_written ) {
+				continue;
+			}
 			if ( $out[ $key ] === $defaults[ $key ] ) {
 				unset( $out[ $key ] );
 			}
