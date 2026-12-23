@@ -618,9 +618,16 @@
 		if ( natural - ( y + view ) > 2 * view ) {
 			return;
 		}
+		// The lift the room may count: only above a bar fixed to the window. A
+		// bar sticky to the bottom is held in the theme's page wrapper, which
+		// ends above the room: scrolled into the room, the bar rises with the
+		// page and the lift with it, so counting the lift would make the room
+		// grow on every scroll and the page end run away (a11y R3-1). Above
+		// such a bar the room counts the button where it sits unlifted.
+		var lift = reserve.bar && window.getComputedStyle( reserve.bar ).position === 'fixed' ? reserve.lift : 0;
 		// Nothing changed since the last look. The lift is part of it: a
 		// button lifted above a bar covers a higher band of the page.
-		var shape = natural + ' ' + width + ' ' + reserve.lift;
+		var shape = natural + ' ' + width + ' ' + lift;
 		var sig = shape + ' ' + view;
 		if ( sig === reserve.sig ) {
 			return;
@@ -632,8 +639,9 @@
 		}
 		var r = btn.getBoundingClientRect();
 		// The button's footprint from the bottom of the window, where it
-		// actually sits: lifted above a pinned bar, it reaches higher.
-		var px = Math.max( 0, Math.ceil( view - r.top ) );
+		// actually sits: lifted above a bar fixed to the window, it reaches
+		// higher (not above a sticky bar: see lift above).
+		var px = Math.max( 0, Math.ceil( view - r.top - ( reserve.lift - lift ) ) );
 		var last = lastControl( r, y, natural - 2 * view );
 		var need = 0;
 		if ( last ) {
@@ -654,7 +662,7 @@
 		if ( ! reserve.room ) {
 			reserve.grew = 0;
 			if ( after ) {
-				reserve.stuck = root.scrollHeight + ' ' + width + ' ' + reserve.lift;
+				reserve.stuck = root.scrollHeight + ' ' + width + ' ' + lift;
 				reserve.sig = reserve.stuck + ' ' + view;
 			}
 			return;
@@ -670,7 +678,7 @@
 			// further for it: take it away and leave this layout alone.
 			setRoom( 0 );
 			reserve.grew = 0;
-			reserve.stuck = root.scrollHeight + ' ' + width + ' ' + reserve.lift;
+			reserve.stuck = root.scrollHeight + ' ' + width + ' ' + lift;
 			reserve.sig = reserve.stuck + ' ' + view;
 			return;
 		}
