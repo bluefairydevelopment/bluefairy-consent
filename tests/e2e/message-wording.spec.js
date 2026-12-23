@@ -101,7 +101,7 @@ function wpEval( php, payload ) {
 	}
 }
 
-/** Settings as 1.2.0 stored them on Save, and the update marker cleared. Nothing may boot WordPress before the page load. */
+/** Settings as 1.2.0 stored them on Save, and the update marker cleared. Nothing with plugins loaded may boot WordPress before the page load: the first such request runs the update. */
 function plantAs120( message ) {
 	expect( wpEval( '$s = BlueFairy\\Consent\\Settings::all(); $s["message"] = $in["m"]; update_option("bfconsent_settings", $s); delete_option("bfconsent_db_version"); echo "planted";', { m: message } ) ).toBe( 'planted' );
 }
@@ -128,6 +128,20 @@ test.describe( 'after an update from 1.2.0 (rig only)', () => {
 		const message = await readMessage( page );
 		expect( message, `the banner shows the new wording; it reads "${ message }"` ).toContain( 'A list of all the cookies we use is available under Cookie list.' );
 		expect( message ).not.toContain( 'available in Cookie settings' );
+		// It stays done. Read with plugins skipped so this read cannot run the
+		// update itself (kit T-08-1, cure 2). Planted break: delete the last line
+		// of Settings::upgrade(); red at "the update recorded 1.3.1".
+		const { execFileSync } = require( 'child_process' );
+		const cli = ( ...a ) => {
+			try {
+				return execFileSync( 'wp', [ '--path=' + WP_PATH, '--skip-plugins', ...a ], { encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'pipe' ] } ).trim();
+			} catch ( e ) {
+				return '';
+			}
+		};
+		const raw = JSON.parse( cli( 'option', 'get', 'bfconsent_settings', '--format=json' ) || '{}' );
+		expect( Object.prototype.hasOwnProperty.call( raw, 'message' ), 'the stored option no longer holds a message' ).toBe( false );
+		expect( cli( 'option', 'get', 'bfconsent_db_version' ), 'the update recorded 1.3.1' ).toBe( '1.3.1' );
 	} );
 
 	test( 'T-08-2 a message one character off the old default is kept', async ( { page } ) => {

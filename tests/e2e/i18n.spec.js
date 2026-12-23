@@ -28,7 +28,9 @@ test.afterAll( () => {
 } );
 
 // The default message per locale, word for word from languages/*.po (WPMAP-591
-// cure: wordpress H1, a11y M-3, tests M4). It names the Cookie list and the
+// cure: wordpress H1, a11y M-3, tests M4): the translated message, then the
+// translated "You can change your mind at any time from %s." with the floating
+// button's translated label (a11y N-4). It names the Cookie list and the
 // Cookie settings control by their translated labels.
 // Planted break: leave the 1.3.0 compiled .mo and .l10n.php in languages/
 // (today's state until the coordinator regenerates them on the rig): their key
@@ -56,13 +58,25 @@ for ( const [ locale, title, accept, reject, list, purpose ] of CASES ) {
 		await expect( page.locator( '#bfc-title' ) ).toHaveText( title );
 		await expect( page.locator( '[data-bfc-action="accept"]' ) ).toHaveText( accept );
 		await expect( page.locator( '[data-bfc-action="reject"]' ) ).toHaveText( reject );
-		await expect( page.locator( '.bfc-cookies summary' ) ).toHaveText( list );
+		// Soft, so the page-to-page checks below still run and show their own red.
+		await expect.soft( page.locator( '.bfc-cookies summary' ) ).toHaveText( list );
 		await expect( page.locator( '.bfc-cookie-table' ) ).toContainText( purpose );
 		const message = page.locator( '#bfc-banner .bfc-message' );
-		await expect( message, `message in ${ locale }` ).toContainText( MESSAGES[ locale ] );
+		await expect.soft( message, `message in ${ locale }` ).toContainText( MESSAGES[ locale ] );
+		// Absence check: no break of its own (an English fallback is caught above).
 		await expect( message, 'not the old clause' ).not.toContainText( OLD_CLAUSE );
-		// The message names the summary the visitor sees, by the same word.
-		expect( MESSAGES[ locale ] ).toContain( list );
+		// What the visitor reads: the message names the summary they see, and the
+		// floating button by the name it really has (a11y N-4), by the same words.
+		// Planted breaks: in Frontend::banner_html() make the summary
+		// esc_html__( 'Cookie table', ... ) (no translation, so it reads "Cookie
+		// table"): "names the summary" goes red (with the soft summary check). In
+		// Settings::reopen_sentence() put the literal 'Cookie settings' in place
+		// of $label: the German, French and Spanish button is not called that,
+		// so "names the floating button" goes red in each locale (with the soft
+		// "message in <locale>").
+		const shown = await message.innerText();
+		expect( shown, 'names the summary' ).toContain( await page.locator( '.bfc-cookies summary' ).innerText() );
+		expect( shown, 'names the floating button' ).toContain( String( await page.locator( '.bfc-reopen' ).getAttribute( 'aria-label' ) ) );
 	} );
 }
 
