@@ -18,6 +18,7 @@ final class Plugin {
 	 * Register hooks. Fires bfconsent_loaded so add-ons can attach.
 	 */
 	public static function boot(): void {
+		Settings::upgrade();
 		Frontend::register();
 		Admin::register();
 		OrderAttribution::register();

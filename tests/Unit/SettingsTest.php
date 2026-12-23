@@ -106,9 +106,12 @@ final class SettingsTest extends TestCase {
 		$this->assertSame( 182, $d['cookie_days'] );
 		$this->assertStringContainsString( 'Google Consent Mode', (string) $d['message'] );
 		$this->assertStringContainsString( 'list of all the cookies', (string) $d['message'] );
-		// WPMAP-591: the message names the banner control that opens the list, not the reopen control.
-		$this->assertStringContainsString( 'available under Cookie list', (string) $d['message'] );
-		$this->assertStringNotContainsString( 'Cookie settings', (string) $d['message'] );
+		// WPMAP-591: the sentence about the list names the banner control that opens it, not the reopen control.
+		$this->assertStringContainsString( 'A list of all the cookies we use is available under Cookie list.', (string) $d['message'] );
+		$this->assertStringNotContainsString( 'available in Cookie settings', (string) $d['message'] );
+		// It still says how to change your mind: from the reopen control (WPMAP-591 cure, a11y LOW).
+		$this->assertStringEndsWith( 'You can change your mind at any time from Cookie settings.', (string) $d['message'] );
+		$this->assertNotContains( $d['message'], Settings::OLD_MESSAGES );
 		$this->assertStringContainsString( '_ga|analytics|Google Analytics', (string) $d['cookie_list'] );
 		$this->assertSame( [ '_ga', '_ga_*' ], array_column( Settings::parse_cookies( (string) $d['cookie_list'] ), 'name' ) );
 	}
@@ -164,5 +167,152 @@ final class SettingsTest extends TestCase {
 		$this->assertSame( 'Custom <b>message</b>', $out['message'] );
 		$this->assertSame( 'Privacy choices', $out['settings_label'] );
 		$this->assertArrayNotHasKey( 'accept_label', $out );
+	}
+
+	/*
+	 * WPMAP-591 cure (wordpress M1): on update to 1.3.1 a stored message that
+	 * is exactly the old default, in English or a shipped translation, is
+	 * removed so the new default shows; anything else is kept. Planted
+	 * breaks: delete the `unset( $saved['message'] );` line in
+	 * Settings::upgrade() and the English and German tests go red at "the old
+	 * default is gone"; drop the version check at the top of upgrade() and the
+	 * runs-once test goes red at "a later save is not touched".
+	 */
+
+	/** An option as 1.1.0 to 1.2.x stored it on Save: every field, the message included. */
+	private function stored_by_120( string $message ): array {
+		return [
+			'title'          => 'We respect your privacy',
+			'message'        => $message,
+			'accept_label'   => 'Accept All',
+			'reject_label'   => 'Reject All',
+			'settings_label' => 'Cookie settings',
+			'position'       => 'bottom-right',
+			'ga4_id'         => 'G-ABC1234',
+			'cookie_days'    => 182,
+		];
+	}
+
+	public function test_old_messages_are_the_shipped_1_3_0_defaults_word_for_word(): void {
+		$this->assertCount( 4, Settings::OLD_MESSAGES );
+		$this->assertStringEndsWith( 'A list of all the cookies we use is available in Cookie settings, where you can change your mind at any time.', Settings::OLD_MESSAGES[0] );
+		$this->assertStringEndsWith( 'finden Sie in den Cookie-Einstellungen, wo Sie Ihre Entscheidung jederzeit ändern können.', Settings::OLD_MESSAGES[1] );
+		$this->assertStringEndsWith( 'est disponible dans les Paramètres des cookies, où vous pouvez changer d’avis à tout moment.', Settings::OLD_MESSAGES[2] );
+		$this->assertStringEndsWith( 'y allí puedes cambiar de opinión en cualquier momento.', Settings::OLD_MESSAGES[3] );
+	}
+
+	public function test_upgrade_replaces_the_exact_old_english_default_with_the_new_default(): void {
+		update_option( Settings::OPTION, $this->stored_by_120( Settings::OLD_MESSAGES[0] ) );
+		Settings::upgrade();
+		$saved = get_option( Settings::OPTION );
+		$this->assertArrayNotHasKey( 'message', $saved, 'the old default is gone' );
+		$this->assertSame( Settings::defaults()['message'], Settings::get( 'message' ) );
+		$this->assertStringContainsString( 'available under Cookie list.', (string) Settings::get( 'message' ) );
+		// Nothing else in the option changed.
+		$this->assertSame( 'bottom-right', $saved['position'] );
+		$this->assertSame( 'G-ABC1234', $saved['ga4_id'] );
+		$this->assertSame( 'We respect your privacy', $saved['title'] );
+		$this->assertSame( Settings::DB_VERSION, get_option( Settings::DB_VERSION_OPTION ) );
+	}
+
+	public function test_upgrade_replaces_the_exact_old_german_default_so_the_new_german_one_shows(): void {
+		update_option( Settings::OPTION, $this->stored_by_120( Settings::OLD_MESSAGES[1] ) );
+		Settings::upgrade();
+		$this->assertArrayNotHasKey( 'message', get_option( Settings::OPTION ), 'the old default is gone' );
+		$new_de = 'Eine Liste aller Cookies, die wir verwenden, finden Sie unter „Cookie-Liste“.';
+		// The site is German: the default message comes back translated.
+		add_filter( 'bfconsent_test_gettext', static fn( string $t ): string => str_starts_with( $t, 'We use cookies to run this site' ) ? $new_de : $t );
+		$this->assertSame( $new_de, Settings::get( 'message' ) );
+	}
+
+	public function test_upgrade_replaces_the_exact_old_french_and_spanish_defaults(): void {
+		foreach ( [ 2, 3 ] as $i ) {
+			bfconsent_test_reset();
+			update_option( Settings::OPTION, $this->stored_by_120( Settings::OLD_MESSAGES[ $i ] ) );
+			Settings::upgrade();
+			$this->assertArrayNotHasKey( 'message', get_option( Settings::OPTION ), 'old default ' . $i );
+		}
+	}
+
+	public function test_upgrade_keeps_a_message_edited_by_one_character(): void {
+		$edited = [
+			Settings::OLD_MESSAGES[0] . ' ',
+			substr( Settings::OLD_MESSAGES[0], 0, -1 ),
+			str_replace( 'We use cookies', 'We use Cookies', Settings::OLD_MESSAGES[0] ),
+			str_replace( 'Cookie-Einstellungen', 'Cookie-Einstellung', Settings::OLD_MESSAGES[1] ),
+		];
+		foreach ( $edited as $i => $message ) {
+			bfconsent_test_reset();
+			update_option( Settings::OPTION, $this->stored_by_120( $message ) );
+			Settings::upgrade();
+			$this->assertSame( $message, get_option( Settings::OPTION )['message'], 'edited message ' . $i . ' kept as written' );
+			$this->assertSame( Settings::DB_VERSION, get_option( Settings::DB_VERSION_OPTION ) );
+		}
+	}
+
+	public function test_upgrade_leaves_the_new_default_and_a_custom_message_alone(): void {
+		$new = Settings::defaults()['message'];
+		update_option( Settings::OPTION, $this->stored_by_120( $new ) );
+		Settings::upgrade();
+		$this->assertSame( $new, get_option( Settings::OPTION )['message'] );
+
+		bfconsent_test_reset();
+		update_option( Settings::OPTION, $this->stored_by_120( 'Our own <b>message</b>.' ) );
+		Settings::upgrade();
+		$this->assertSame( 'Our own <b>message</b>.', get_option( Settings::OPTION )['message'] );
+	}
+
+	public function test_upgrade_on_a_site_with_no_settings_or_no_message_writes_only_the_version(): void {
+		Settings::upgrade();
+		$this->assertFalse( get_option( Settings::OPTION ), 'no settings option is created' );
+		$this->assertSame( Settings::DB_VERSION, get_option( Settings::DB_VERSION_OPTION ) );
+
+		bfconsent_test_reset();
+		update_option( Settings::OPTION, [ 'position' => 'bottom' ] );
+		Settings::upgrade();
+		$this->assertSame( [ 'position' => 'bottom' ], get_option( Settings::OPTION ) );
+
+		bfconsent_test_reset();
+		update_option( Settings::OPTION, 'garbage' );
+		Settings::upgrade();
+		$this->assertSame( 'garbage', get_option( Settings::OPTION ) );
+	}
+
+	public function test_upgrade_runs_once(): void {
+		update_option( Settings::OPTION, $this->stored_by_120( Settings::OLD_MESSAGES[0] ) );
+		Settings::upgrade();
+		$this->assertArrayNotHasKey( 'message', get_option( Settings::OPTION ) );
+		// The owner later pastes the old text back on purpose: it is theirs now.
+		update_option( Settings::OPTION, $this->stored_by_120( Settings::OLD_MESSAGES[0] ) );
+		Settings::upgrade();
+		$this->assertSame( Settings::OLD_MESSAGES[0], get_option( Settings::OPTION )['message'], 'a later save is not touched' );
+		// A newer recorded version is not run either.
+		update_option( Settings::DB_VERSION_OPTION, '9.0.0' );
+		Settings::upgrade();
+		$this->assertSame( '9.0.0', get_option( Settings::DB_VERSION_OPTION ) );
+	}
+
+	public function test_upgrade_runs_per_site_on_a_network(): void {
+		$GLOBALS['bfct']['multisite'] = true;
+		$GLOBALS['bfct']['sites']     = [
+			1 => [ Settings::OPTION => $this->stored_by_120( Settings::OLD_MESSAGES[0] ) ],
+			2 => [ Settings::OPTION => $this->stored_by_120( Settings::OLD_MESSAGES[0] ) ],
+		];
+		$GLOBALS['bfct']['options']   = $GLOBALS['bfct']['sites'][1];
+		// The first request to site 1 upgrades site 1 only.
+		Settings::upgrade();
+		$this->assertArrayNotHasKey( 'message', get_option( Settings::OPTION ) );
+		switch_to_blog( 2 );
+		$this->assertSame( Settings::OLD_MESSAGES[0], get_option( Settings::OPTION )['message'], 'site 2 not touched by site 1' );
+		$this->assertFalse( get_option( Settings::DB_VERSION_OPTION ), 'site 2 has its own version' );
+		// Site 2's own first request upgrades it.
+		Settings::upgrade();
+		$this->assertArrayNotHasKey( 'message', get_option( Settings::OPTION ) );
+		restore_current_blog();
+	}
+
+	public function test_upgrade_writes_no_output(): void {
+		update_option( Settings::OPTION, $this->stored_by_120( Settings::OLD_MESSAGES[0] ) );
+		$this->assertSame( '', $this->capture( static fn() => Settings::upgrade() ) );
 	}
 }

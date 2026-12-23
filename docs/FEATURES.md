@@ -37,7 +37,7 @@ The banner never covers the whole page, however small the window or however far 
 
 ## Cookie list
 
-The default message tells visitors that a list of all cookies is available under **Cookie list** in the banner, so keep that list complete. Under **Settings → Consent → Cookie list** enter one cookie per line:
+The default message tells visitors that a list of all cookies is available under **Cookie list** in the banner, and that they can change their mind at any time from **Cookie settings** (the floating button, or your own Cookie settings link if you turn the button off), so keep that list complete. Under **Settings → Consent → Cookie list** enter one cookie per line:
 
 ```
 name | category | provider | purpose | duration
@@ -71,7 +71,7 @@ The row appears only while WooCommerce is active, and is off by default. If you 
 
 ## Languages
 
-Everything visitors see (the banner title and message, the buttons, the category names and descriptions, the cookie table headings and the consent cookie's row) is translated into **German, French and Spanish** and appears in the language set under **Settings → General → Site Language**. A default text follows that language on a new install, or once you save **Settings → Consent** with it unchanged (a site that saved its settings before 1.3.0 keeps the English text until then); a text you have changed is shown exactly as you wrote it. The settings screens are in English.
+Everything visitors see (the banner title and message, the buttons, the category names and descriptions, the cookie table headings and the consent cookie's row) is translated into **German, French and Spanish** and appears in the language set under **Settings → General → Site Language**. A default text follows that language on a new install, or once you save **Settings → Consent** with it unchanged (a site that saved its settings before 1.3.0 keeps the English text until then); a text you have changed is shown exactly as you wrote it. The one exception is the message: when you update to 1.3.1, a stored message that is word for word the old default (the one that sent visitors to Cookie settings for the list of cookies, in English, German, French or Spanish) is replaced by the new default in the site language. A message you edited, even by one character, is kept. The settings screens are in English.
 
 For another language, translate `languages/bluefairy-consent.pot` (for example with Poedit) and save the result as `wp-content/languages/plugins/bluefairy-consent-<locale>.mo`. A translation placed there takes precedence over the bundled one.
 
