@@ -836,11 +836,23 @@
 		if ( guard.ro || ! window.ResizeObserver ) {
 			return;
 		}
+		// Measured in the next frame, not inside the observer's callback: the
+		// spacer and the banner's cap change sizes this observer watches, and
+		// a change made inside the callback makes the browser report "ResizeObserver
+		// loop completed with undelivered notifications" as a page error.
+		var queued = false;
 		guard.ro = new window.ResizeObserver( function () {
-			if ( ! b.hidden ) {
-				updateGuard();
-				markMore();
+			if ( queued ) {
+				return;
 			}
+			queued = true;
+			window.requestAnimationFrame( function () {
+				queued = false;
+				if ( ! b.hidden ) {
+					updateGuard();
+					markMore();
+				}
+			} );
 		} );
 		guard.ro.observe( b );
 		// The page's own content can grow or shrink while the banner is open.
