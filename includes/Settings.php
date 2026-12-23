@@ -56,8 +56,8 @@ final class Settings {
 	public static function defaults(): array {
 		return [
 			'title'                        => __( 'We respect your privacy', 'bluefairy-consent' ),
-			/* translators: "Cookie list" is the label of the banner control that opens the list of cookies, and "Cookie settings" the label of the button that reopens the banner: use the same translations as those two labels. */
-			'message'                      => __( 'We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose Accept All to allow analytics cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available under Cookie list. You can change your mind at any time from Cookie settings.', 'bluefairy-consent' ),
+			/* translators: "Cookie list" is the label of the banner control that opens the list of cookies: use the same translation as that label. While the floating button is on, the sentence "You can change your mind at any time from %s." follows this message. */
+			'message'                      => __( 'We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose Accept All to allow analytics cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available under Cookie list.', 'bluefairy-consent' ),
 			'accept_label'                 => __( 'Accept All', 'bluefairy-consent' ),
 			'reject_label'                 => __( 'Reject All', 'bluefairy-consent' ),
 			'settings_label'               => __( 'Cookie settings', 'bluefairy-consent' ),
@@ -85,7 +85,48 @@ final class Settings {
 		if ( ! is_array( $saved ) ) {
 			$saved = [];
 		}
-		return array_merge( self::defaults(), array_intersect_key( $saved, self::defaults() ) );
+		$defaults = self::defaults();
+		$all      = array_merge( $defaults, array_intersect_key( $saved, $defaults ) );
+		if ( $all['message'] === $defaults['message'] ) {
+			$all['message'] = self::with_reopen_sentence( (string) $defaults['message'], $all );
+		}
+		return $all;
+	}
+
+	/**
+	 * The default message as these settings show it: the translated message,
+	 * then, while the floating button is on, a sentence naming the button by
+	 * its label. With the button off the sentence is left out, so the message
+	 * never names a control that is not there.
+	 *
+	 * @param array<string, mixed> $s Settings (reopen_button, settings_label).
+	 */
+	public static function default_message( array $s ): string {
+		return self::with_reopen_sentence( (string) self::defaults()['message'], $s );
+	}
+
+	/**
+	 * The sentence that names the floating button by its label.
+	 *
+	 * @param string $label The button's label (settings_label).
+	 */
+	public static function reopen_sentence( string $label ): string {
+		/* translators: %s: the label of the floating button that reopens the banner, as the site owner set it ("Cookie settings" by default). Keep any quotation marks you use around labels in this language. */
+		return sprintf( __( 'You can change your mind at any time from %s.', 'bluefairy-consent' ), $label );
+	}
+
+	/**
+	 * A message followed by the reopen sentence when the button is on.
+	 *
+	 * @param string               $message The message without the sentence.
+	 * @param array<string, mixed> $s       Settings (reopen_button, settings_label).
+	 */
+	private static function with_reopen_sentence( string $message, array $s ): string {
+		$label = trim( (string) ( $s['settings_label'] ?? '' ) );
+		if ( empty( $s['reopen_button'] ) || '' === $label ) {
+			return $message;
+		}
+		return $message . ' ' . self::reopen_sentence( $label );
 	}
 
 	/**
@@ -127,7 +168,9 @@ final class Settings {
 	 */
 	public static function sanitize( mixed $input ): array {
 		$input = is_array( $input ) ? $input : [];
-		$out   = self::defaults();
+		// What the settings screen showed before this save, for the default message check below.
+		$before = self::all();
+		$out    = self::defaults();
 		foreach ( [ 'title', 'accept_label', 'reject_label', 'settings_label' ] as $key ) {
 			if ( isset( $input[ $key ] ) && '' !== trim( (string) $input[ $key ] ) ) {
 				$out[ $key ] = sanitize_text_field( (string) $input[ $key ] );
@@ -150,6 +193,14 @@ final class Settings {
 
 		$out['disable_wc_order_attribution'] = ! empty( $input['disable_wc_order_attribution'] );
 		$defaults                            = self::defaults();
+		// The default message as the screen showed it, or as it reads with the
+		// button and label just saved, is still the default: not stored, so it
+		// keeps following the site language, the label and the button.
+		foreach ( [ $before, $out ] as $shown ) {
+			if ( $out['message'] === wp_kses( self::with_reopen_sentence( (string) $defaults['message'], $shown ), self::allowed_html() ) ) {
+				$out['message'] = $defaults['message'];
+			}
+		}
 		foreach ( self::TRANSLATED as $key ) {
 			if ( $out[ $key ] === $defaults[ $key ] ) {
 				unset( $out[ $key ] );
