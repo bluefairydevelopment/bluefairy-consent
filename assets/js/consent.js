@@ -226,9 +226,10 @@
 		} );
 		// While it shows, keep page controls clear of it (WPMAP-588).
 		if ( show && reopenButton() ) {
-			watchPage();
+			startReserve();
+		} else {
+			stopReserve();
 		}
-		updateReserve();
 	}
 
 	// ---- Keep the page usable around the open banner (WPMAP-543) ------------
@@ -246,18 +247,38 @@
 	// ---- Keep page controls clear of the reopen button (WPMAP-588) ----------
 	// The reopen button is fixed in a bottom corner, above the page. While it
 	// shows (and the banner is closed):
-	// - a page control that takes keyboard focus under it is scrolled clear by
-	//   reveal(), the banner's own mechanism (WCAG 2.4.11);
+	// - a page control a keyboard user tabs to under it is scrolled clear by
+	//   reveal(), the banner's own mechanism (WCAG 2.4.11). A control the
+	//   visitor clicks or taps stays where it is, under the pointer;
+	// - a bar or control pinned to the window in its corner (position fixed,
+	//   or sticky to the bottom) cannot be scrolled clear, so the button is
+	//   lifted to sit GAP above it, and comes back down when it goes. Never
+	//   for a box taller than half the window (a drawer, an overlay): the
+	//   button stays where it is;
 	// - when a control near the end of the page sits in the button's column
 	//   and the page cannot scroll it above the button, an empty block at the
-	//   end of the page adds just the room missing (at most the button's
-	//   footprint and GAP), so a mouse can reach it too.
-	// No scroll-padding here: it spans the whole width of the window and would
-	// move controls nowhere near the corner. Nothing is added while the button
-	// is hidden or the banner is open.
-	var reserve = { el: null, room: -1 };
+	//   end of the page adds the room missing, at most the button's footprint
+	//   and GAP, so a mouse can reach it too. The block is kept only if adding
+	//   it leaves that control where it is and lets the page scroll it further.
+	//   A footer the theme attaches to the bottom of the page (position
+	//   absolute, or margin-top: auto in a flex column) moves with it: the
+	//   block is then taken away again in the same frame, before anything is
+	//   drawn, and not tried again until the page's height or width changes.
+	// The work runs at most once a frame. The room is only looked for while
+	// the end of the page is within two window heights of the window's
+	// bottom: it sits below everything, so adding it then moves nothing the
+	// visitor sees. No scroll-padding here: it spans the whole width of the
+	// window and would move controls nowhere near the corner. Nothing is
+	// added, and nothing is watched, while the button is hidden or the banner
+	// is open.
+	var reserve = { on: false, el: null, room: 0, grew: 0, lift: 0, bar: null, ro: null, frame: 0, sig: '', stuck: '' };
 	// What a visitor can press or tab to.
 	var CONTROLS = 'a[href],button,input:not([type="hidden"]),select,textarea,summary,[tabindex]:not([tabindex="-1"])';
+	// Walking back from the end of the document, the walk stops after this
+	// many controls in a row that lie above the end of the page.
+	var WALK = 50;
+	// The last input was a key (for browsers without :focus-visible).
+	var lastKey = false;
 
 	/** The reopen button while it shows, else null. */
 	function reopenButton() {
@@ -287,38 +308,310 @@
 		return false;
 	}
 
-	/** Add (or remove) the room the page lacks to scroll its last control in the button's column above it. */
+	/** The box around el pinned to the window (position fixed, or sticky to the bottom), else null. */
+	function pinBox( el ) {
+		for ( var p = el; p && p !== document.body && p !== document.documentElement; p = p.parentElement ) {
+			var cs = window.getComputedStyle( p );
+			if ( cs.position === 'fixed' || ( cs.position === 'sticky' && cs.bottom !== 'auto' ) ) {
+				return p;
+			}
+		}
+		return null;
+	}
+
+	/** The page element on top at a point of the window (the plugin's own boxes left out), else null. */
+	function topAt( x, y ) {
+		var list = document.elementsFromPoint ? document.elementsFromPoint( x, y ) : [];
+		for ( var i = 0; i < list.length; i++ ) {
+			var el = list[ i ];
+			if ( el.closest( '.bfc-reopen, #bfc-banner' ) ) {
+				continue;
+			}
+			return el === document.body || el === document.documentElement ? null : el;
+		}
+		return null;
+	}
+
+	/** Whether focus came from the keyboard: :focus-visible, or where a browser lacks it, the last input was a key. */
+	function byKeyboard( el ) {
+		try {
+			return el.matches( ':focus-visible' );
+		} catch ( e ) {
+			return lastKey;
+		}
+	}
+
+	/** Start keeping page controls clear of the reopen button. */
+	function startReserve() {
+		if ( reserve.on ) {
+			return;
+		}
+		reserve.on = true;
+		reserve.sig = '';
+		if ( window.ResizeObserver ) {
+			// The page's height changes as content loads, grows or shrinks.
+			reserve.ro = new window.ResizeObserver( queueReserve );
+			reserve.ro.observe( document.body );
+		}
+		window.addEventListener( 'scroll', queueReserve, { passive: true } );
+		queueReserve();
+	}
+
+	/** Stop, take the room away and put the button back down. */
+	function stopReserve() {
+		if ( ! reserve.on ) {
+			return;
+		}
+		reserve.on = false;
+		if ( reserve.ro ) {
+			reserve.ro.disconnect();
+			reserve.ro = null;
+		}
+		reserve.bar = null;
+		window.removeEventListener( 'scroll', queueReserve, { passive: true } );
+		if ( reserve.frame ) {
+			window.cancelAnimationFrame( reserve.frame );
+			reserve.frame = 0;
+		}
+		setRoom( 0 );
+		setLift( 0 );
+	}
+
+	/** Update in the next frame, once however many changes come before it. */
+	function queueReserve() {
+		if ( reserve.on && ! reserve.frame ) {
+			reserve.frame = window.requestAnimationFrame( function () {
+				reserve.frame = 0;
+				updateReserve();
+			} );
+		}
+	}
+
 	function updateReserve() {
-		var b = banner();
-		var btn = b && ! b.hidden ? null : reopenButton();
-		var room = 0;
-		// The room belongs after everything: content added to the end of the
-		// page after it was placed would otherwise sit below it.
-		if ( reserve.el && ! reserve.el.hidden && reserve.el.nextElementSibling ) {
-			document.body.appendChild( reserve.el );
+		var btn = reopenButton();
+		if ( ! reserve.on || ! btn ) {
+			return;
 		}
-		if ( btn ) {
-			var r = btn.getBoundingClientRect();
-			var view = document.documentElement.clientHeight || window.innerHeight;
-			var px = Math.max( 0, Math.ceil( view - r.top ) );
-			room = px ? shortfall( px, r ) : 0;
+		updateLift( btn );
+		updateRoom( btn );
+	}
+
+	function setLift( lift ) {
+		if ( lift === reserve.lift ) {
+			return;
 		}
-		// Only on a real change: the block itself resizes the page.
-		if ( Math.abs( room - reserve.room ) <= 1 && ( room > 0 ) === ( reserve.room > 0 ) ) {
+		reserve.lift = lift;
+		Array.prototype.forEach.call( document.querySelectorAll( '.bfc-reopen' ), function ( b ) {
+			b.style.transform = lift ? 'translateY(' + ( -lift ) + 'px)' : '';
+		} );
+	}
+
+	/** Lift the button GAP above a bar or control pinned in its corner, or put it back down. */
+	function updateLift( btn ) {
+		var view = document.documentElement.clientHeight;
+		var r = btn.getBoundingClientRect();
+		// Where the button sits when it is not lifted.
+		var top = r.top + reserve.lift;
+		var bottom = r.bottom + reserve.lift;
+		var bar = null;
+		var barTop = bottom;
+		// Six points over the button's place. Only what is on top at a point
+		// counts: a pinned box under page content is not seen. Each element
+		// found is walked up once.
+		var tops = [];
+		var boxes = [];
+		[ r.left + 4, ( r.left + r.right ) / 2, r.right - 4 ].forEach( function ( x ) {
+			[ top + 2, bottom - 2 ].forEach( function ( y ) {
+				var el = topAt( x, y );
+				if ( ! el ) {
+					return;
+				}
+				var k = tops.indexOf( el );
+				if ( k < 0 ) {
+					var found = pinBox( el );
+					tops.push( el );
+					boxes.push( found && window.getComputedStyle( found ).opacity !== '0' ? found : null );
+					k = tops.length - 1;
+				}
+				var box = boxes[ k ];
+				var t = box ? box.getBoundingClientRect().top : bottom;
+				if ( box && t < barTop ) {
+					bar = box;
+					barTop = t;
+				}
+			} );
+		} );
+		var lift = 0;
+		// Never above the middle of the window: a box taller than half of it
+		// keeps the button where it is.
+		if ( bar && view - barTop <= view / 2 ) {
+			lift = Math.max( 0, Math.ceil( bottom - barTop + GAP ) );
+		} else {
+			bar = null;
+		}
+		// Follow the bar: when it is hidden or resized the button comes back down or moves.
+		if ( bar !== reserve.bar && reserve.ro ) {
+			if ( reserve.bar ) {
+				reserve.ro.unobserve( reserve.bar );
+			}
+			if ( bar ) {
+				reserve.ro.observe( bar );
+			}
+		}
+		reserve.bar = bar;
+		setLift( lift );
+	}
+
+	function setRoom( room ) {
+		if ( room === reserve.room ) {
 			return;
 		}
 		reserve.room = room;
-		if ( ! reserve.el ) {
-			if ( ! room ) {
-				return;
-			}
+		if ( room && ! reserve.el ) {
 			reserve.el = document.createElement( 'div' );
 			reserve.el.className = 'bfc-reopen-room';
 			reserve.el.setAttribute( 'aria-hidden', 'true' );
+			reserve.el.hidden = true;
 			document.body.appendChild( reserve.el );
 		}
-		reserve.el.style.height = room + 'px';
-		reserve.el.hidden = ! room;
+		if ( ! reserve.el ) {
+			return;
+		}
+		if ( room ) {
+			reserve.el.style.height = room + 'px';
+		}
+		if ( reserve.el.hidden !== ! room ) {
+			reserve.el.hidden = ! room;
+		}
+	}
+
+	/** Whether a visitor can see the control: not hidden, not see-through, not in an inert or hidden part. */
+	function seen( c ) {
+		if ( c.checkVisibility ) {
+			if ( ! c.checkVisibility( { visibilityProperty: true, checkVisibilityCSS: true, opacityProperty: true, checkOpacity: true } ) ) {
+				return false;
+			}
+		} else if ( window.getComputedStyle( c ).visibility !== 'visible' ) {
+			return false;
+		}
+		if ( c.closest( '[inert]' ) ) {
+			return false;
+		}
+		return ! ( c.tabIndex < 0 && c.closest( '[aria-hidden="true"]' ) );
+	}
+
+	/** The lowest bottom (in the window) of the element's boxes in the column of r, each line of a wrapped link on its own; -1 if none is. */
+	function columnBottom( el, r ) {
+		var list = el.getClientRects();
+		var low = -1;
+		for ( var i = 0; i < list.length; i++ ) {
+			var c = list[ i ];
+			if ( c.width >= 2 && c.height >= 2 && c.right > r.left && c.left < r.right ) {
+				low = Math.max( low, c.bottom );
+			}
+		}
+		return low;
+	}
+
+	/**
+	 * The lowest control the visitor can see and the page can scroll, in the
+	 * column of r, ending below from (page coordinates), else null. Walks back
+	 * from the end of the document and stops after WALK controls in a row
+	 * that end above from, so a long page is not measured whole.
+	 */
+	function lastControl( r, y, from ) {
+		var list = document.querySelectorAll( CONTROLS );
+		var best = null;
+		var above = 0;
+		for ( var i = list.length - 1; i >= 0 && above < WALK; i-- ) {
+			var c = list[ i ];
+			var box = c.getBoundingClientRect();
+			if ( ! box.width || ! box.height ) {
+				continue;
+			}
+			if ( box.bottom + y < from ) {
+				above++;
+				continue;
+			}
+			above = 0;
+			// Only a control in the button's column can be under it.
+			var low = columnBottom( c, r );
+			if ( low < 0 ) {
+				continue;
+			}
+			if ( ( best && low + y <= best.bottom ) || c.closest( '#bfc-banner, .bfc-reopen' ) || ! seen( c ) || pinned( c ) ) {
+				continue;
+			}
+			best = { el: c, bottom: low + y };
+		}
+		return best;
+	}
+
+	/** Add, resize or take away the room at the end of the page for its last control in the button's column. */
+	function updateRoom( btn ) {
+		var root = document.documentElement;
+		var view = root.clientHeight;
+		var width = root.clientWidth;
+		var y = window.pageYOffset || 0;
+		var full = root.scrollHeight;
+		// The page's own height, without the room.
+		var natural = full - ( reserve.room ? reserve.grew : 0 );
+		// Far from the end of the page: look again when the visitor scrolls near it.
+		if ( natural - ( y + view ) > 2 * view ) {
+			return;
+		}
+		// Nothing changed since the last look.
+		var sig = natural + ' ' + width + ' ' + view;
+		if ( sig === reserve.sig ) {
+			return;
+		}
+		reserve.sig = sig;
+		// A room that did not help is not tried again until the page's height or width changes.
+		if ( ! reserve.room && reserve.stuck === natural + ' ' + width ) {
+			return;
+		}
+		var r = btn.getBoundingClientRect();
+		// The button's footprint from the bottom of the window, where it sits when not lifted.
+		var px = Math.max( 0, Math.ceil( view - r.top - reserve.lift ) );
+		var last = lastControl( r, y, natural - 2 * view );
+		var need = 0;
+		if ( last ) {
+			need = Math.ceil( last.bottom - ( view - px - GAP ) - Math.max( 0, natural - view ) );
+			// At most the button's footprint and GAP.
+			need = Math.min( Math.max( 0, need ), px + GAP );
+		}
+		// Content placed after the room: the room is above the control and cannot help it.
+		var after = last && reserve.room && ( reserve.el.compareDocumentPosition( last.el ) & 4 );
+		if ( ! after && Math.abs( need - reserve.room ) <= 1 && ( need > 0 ) === ( reserve.room > 0 ) ) {
+			return;
+		}
+		var was = reserve.room;
+		var before = last ? last.bottom - Math.max( 0, full - view ) : 0;
+		setRoom( after ? 0 : need );
+		if ( ! reserve.room ) {
+			reserve.grew = 0;
+			if ( after ) {
+				reserve.stuck = root.scrollHeight + ' ' + width;
+				reserve.sig = reserve.stuck + ' ' + view;
+			}
+			return;
+		}
+		// Measured in the same frame, before anything is drawn.
+		var y2 = window.pageYOffset || 0;
+		var tall = root.scrollHeight;
+		var low = columnBottom( last.el, r ) + y2;
+		var moved = Math.abs( low - last.bottom ) > 1;
+		var gained = before - ( low - Math.max( 0, tall - view ) );
+		if ( moved || ( need > was && gained < 1 ) ) {
+			// The control moved with the room, or the page cannot scroll any
+			// further for it: take it away and leave this layout alone.
+			setRoom( 0 );
+			reserve.grew = 0;
+			reserve.stuck = root.scrollHeight + ' ' + width;
+			reserve.sig = reserve.stuck + ' ' + view;
+			return;
+		}
+		reserve.grew = tall - natural;
 	}
 
 	function covered() {
@@ -339,54 +632,33 @@
 
 	/**
 	 * How much room the page lacks to scroll its last content above the
-	 * bottom px of the window: the open banner, or (given span, the reopen
-	 * button's box) the last control in the button's column.
+	 * banner, at most the banner's px and GAP. In the page's normal flow it
+	 * never needs more; the cap stops a footer the theme attaches to the
+	 * bottom of the page (position absolute), which the spacer pushes down
+	 * with it, from asking for more on every resize.
 	 */
-	function shortfall( px, span ) {
+	function shortfall( px ) {
 		var root = document.documentElement;
 		var view = root.clientHeight;
 		var y = window.pageYOffset || 0;
 		var end = 0;
-		if ( span ) {
-			// The reopen button covers only its own column: only a control in
-			// that column needs room, and only one the page can scroll.
-			var inColumn = [];
-			Array.prototype.forEach.call( document.querySelectorAll( CONTROLS ), function ( c ) {
-				var r = c.getBoundingClientRect();
-				if ( r.width && r.height && r.right > span.left && r.left < span.right && ! c.closest( '#bfc-banner, .bfc-reopen' ) ) {
-					inColumn.push( { el: c, bottom: r.bottom + y } );
-				}
-			} );
-			// Lowest first; the first one the page can scroll sets the end.
-			inColumn.sort( function ( a, b ) {
-				return b.bottom - a.bottom;
-			} );
-			for ( var i = 0; i < inColumn.length; i++ ) {
-				if ( ! pinned( inColumn[ i ].el ) ) {
-					end = inColumn[ i ].bottom;
-					break;
-				}
+		Array.prototype.forEach.call( document.body.children, function ( c ) {
+			if ( c === guard.spacer || c === reserve.el || c.id === 'bfc-banner' || ( c.classList && c.classList.contains( 'bfc-reopen' ) ) || /^(SCRIPT|STYLE|LINK|TEMPLATE|NOSCRIPT)$/.test( c.tagName ) ) {
+				return;
 			}
-		} else {
-			Array.prototype.forEach.call( document.body.children, function ( c ) {
-				if ( c === guard.spacer || c === reserve.el || c.id === 'bfc-banner' || ( c.classList && c.classList.contains( 'bfc-reopen' ) ) || /^(SCRIPT|STYLE|LINK|TEMPLATE|NOSCRIPT)$/.test( c.tagName ) ) {
-					return;
-				}
-				// A fixed widget (a chat button, the admin bar) is not content the
-				// page can scroll; it must not ask for room.
-				if ( 'fixed' === window.getComputedStyle( c ).position ) {
-					return;
-				}
-				var r = c.getBoundingClientRect();
-				if ( r.height ) {
-					end = Math.max( end, r.bottom + y );
-				}
-			} );
-		}
-		var spacer = ( guard.spacer && ! guard.spacer.hidden ? guard.spacer.offsetHeight : 0 ) +
-			( reserve.el && ! reserve.el.hidden ? reserve.el.offsetHeight : 0 );
+			// A fixed widget (a chat button, the admin bar) is not content the
+			// page can scroll; it must not ask for room.
+			if ( 'fixed' === window.getComputedStyle( c ).position ) {
+				return;
+			}
+			var r = c.getBoundingClientRect();
+			if ( r.height ) {
+				end = Math.max( end, r.bottom + y );
+			}
+		} );
+		var spacer = guard.spacer && ! guard.spacer.hidden ? guard.spacer.offsetHeight : 0;
 		var maxScroll = Math.max( 0, root.scrollHeight - spacer - view );
-		return Math.max( 0, Math.ceil( end - ( view - px - GAP ) - maxScroll ) );
+		return Math.min( px + GAP, Math.max( 0, Math.ceil( end - ( view - px - GAP ) - maxScroll ) ) );
 	}
 
 	function updateGuard() {
@@ -455,27 +727,20 @@
 		}
 	}
 
-	/** Follow size changes of the banner and the page while the banner or the reopen button shows. */
-	function watchPage() {
-		var b = banner();
+	/** Follow size changes of the banner and the page while the banner is open (the reopen button has its own, startReserve()). */
+	function watchBanner( b ) {
 		if ( guard.ro || ! window.ResizeObserver ) {
 			return;
 		}
 		guard.ro = new window.ResizeObserver( function () {
-			if ( b && ! b.hidden ) {
+			if ( ! b.hidden ) {
 				updateGuard();
 				markMore();
-			} else {
-				updateReserve();
 			}
 		} );
-		// The page's own content can grow or shrink while the banner is open
-		// or the reopen button shows.
-		guard.ro.observe( document.body );
-		if ( ! b ) {
-			return;
-		}
 		guard.ro.observe( b );
+		// The page's own content can grow or shrink while the banner is open.
+		guard.ro.observe( document.body );
 		b.addEventListener( 'scroll', markMore, { passive: true } );
 		// Opening the Cookie list or a category description changes what is
 		// below without resizing the capped banner.
@@ -497,6 +762,18 @@
 		return null;
 	}
 
+	/** Whether the element's box (or, with lines, any one of its line boxes) overlaps br. */
+	function overlaps( el, r, br, lines ) {
+		var list = lines ? el.getClientRects() : [ r ];
+		for ( var i = 0; i < list.length; i++ ) {
+			var c = list[ i ];
+			if ( c.right > br.left && c.left < br.right && c.bottom > br.top && c.top < br.bottom ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/**
 	 * Scroll a focused page element out from under the open banner, or from
 	 * under the reopen button while the banner is closed (WPMAP-588).
@@ -508,9 +785,12 @@
 		if ( ! b || b.contains( el ) || document.activeElement !== el ) {
 			return;
 		}
+		// The reopen button covers only its corner: each line of a wrapped
+		// link is tested on its own, not the box around all its lines.
+		var lines = b !== banner();
 		var r = el.getBoundingClientRect();
 		var br = b.getBoundingClientRect();
-		if ( r.right <= br.left || r.left >= br.right || r.bottom <= br.top || r.top >= br.bottom ) {
+		if ( ! overlaps( el, r, br, lines ) ) {
 			return;
 		}
 		// Clear the banner, but never push the element's top under a sticky
@@ -521,11 +801,14 @@
 			return;
 		}
 		// The window first: a scrolling box around the element moves with it.
-		window.scrollBy( { top: by, left: 0, behavior: 'instant' } );
-		r = el.getBoundingClientRect();
-		br = b.getBoundingClientRect();
-		if ( r.right <= br.left || r.left >= br.right || r.bottom <= br.top || r.top >= br.bottom ) {
-			return;
+		// Not for an element pinned to the window, which scrolling cannot move.
+		if ( ! pinned( el ) ) {
+			window.scrollBy( { top: by, left: 0, behavior: 'instant' } );
+			r = el.getBoundingClientRect();
+			br = b.getBoundingClientRect();
+			if ( ! overlaps( el, r, br, lines ) ) {
+				return;
+			}
 		}
 		// Still under it (the page could not scroll far enough): scroll the box
 		// for what is left, never moving the element above the box's own top.
@@ -601,7 +884,7 @@
 			}
 			b.hidden = false;
 			showReopen( false );
-			watchPage();
+			watchBanner( b );
 			updateGuard();
 			markMore();
 			document.dispatchEvent( new CustomEvent( 'bfconsent:open' ) );
@@ -644,6 +927,19 @@
 			if ( ! b || ! el || ! el.getBoundingClientRect || b.contains( el ) ) {
 				return;
 			}
+			if ( b !== banner() ) {
+				// The reopen button: only focus from the keyboard is moved. A
+				// click or tap focuses what is under the pointer, which must stay
+				// there for the click to land on it.
+				if ( ! byKeyboard( el ) ) {
+					return;
+				}
+				// A pinned bar in the button's corner is cleared by lifting the
+				// button: look now, before the reveal below.
+				if ( pinned( el ) ) {
+					updateReserve();
+				}
+			}
 			// After the browser's own scroll into view. A smooth scroll is
 			// waited out: at its scrollend where the browser has one, else 600 ms.
 			if ( window.getComputedStyle( document.documentElement ).scrollBehavior === 'smooth' ) {
@@ -669,7 +965,16 @@
 			if ( guard.on ) {
 				updateGuard();
 			}
-			updateReserve();
+			queueReserve();
+		} );
+		// For browsers without :focus-visible: was the last input a key?
+		document.addEventListener( 'keydown', function () {
+			lastKey = true;
+		}, true );
+		[ 'mousedown', 'touchstart' ].forEach( function ( type ) {
+			document.addEventListener( type, function () {
+				lastKey = false;
+			}, { capture: true, passive: true } );
 		} );
 		document.addEventListener( 'keydown', function ( e ) {
 			var b = banner();
