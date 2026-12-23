@@ -30,10 +30,17 @@
  *   footer keeps its place through the resizes.
  * - Mouse click (T-05-7): in the focusin listener replace
  *   `if ( ! byKeyboard( el ) ) {` with `if ( false ) {`; red in Chromium:
- *   no scroll between mousedown and mouseup, the click lands.
+ *   no scroll between mousedown and mouseup, the click lands. Shown in
+ *   Chromium only: WebKit does not focus a button on mousedown.
  * - Tall box (T-05-8): in updateLift() replace
  *   `if ( bar && view - barTop <= view / 2 ) {` with `if ( bar ) {`; red:
  *   the button stays 16px from the bottom.
+ * - Lifted button, last link above the bar (T-05-9): in updateRoom() replace
+ *   `var px = Math.max( 0, Math.ceil( view - r.top ) );` with
+ *   `var px = Math.max( 0, Math.ceil( view - r.top - reserve.lift ) );`;
+ *   red: overlaps, linkOnTop (soft) and the click's hash.
+ * - Keyboard jump to the last link (T-05-10): in reveal() delete
+ *   `flushReserve();`; red: overlaps and linkOnTop.
  */
 const { test, expect } = require( '@playwright/test' );
 
@@ -168,6 +175,52 @@ function addFlexFooter() {
 		foot.style.cssText = 'margin-top:auto;position:relative;height:56px;padding:0';
 		foot.innerHTML = '<a id="e2e-flex-link" href="#e2e-flex-clicked" style="position:absolute;' + side + ':5px;top:4px;display:inline-block;line-height:24px;height:24px;white-space:nowrap">Contact</a>';
 		document.body.append( main, foot );
+	} );
+}
+
+/** The page end for a theme with a 56px bar fixed at the bottom (use with addBottomBar( 56 )): body padded 56px, a last 40px block with "Before" mid-window and the last link centred on the button's corner, 4px from its top. */
+function addLiftedEnd() {
+	document.addEventListener( 'DOMContentLoaded', () => {
+		const btn = document.querySelector( '.bfc-reopen' );
+		const right = btn && /bfc--bottom-right/.test( btn.className );
+		const st = document.createElement( 'style' );
+		st.textContent = 'body{padding-bottom:56px!important}';
+		document.head.appendChild( st );
+		const wrap = document.createElement( 'div' );
+		wrap.id = 'e2e-lift-wrap';
+		wrap.style.cssText = 'position:relative;margin:0;padding:0;height:40px';
+		const style = 'position:absolute;top:4px;display:inline-block;line-height:24px;height:24px;white-space:nowrap';
+		wrap.innerHTML = '<a id="e2e-lift-before" href="#e2e-lift-before-clicked" style="' + style + '">Before</a><a id="e2e-lift-last" href="#e2e-lift-clicked" style="' + style + '">Privacy policy</a>';
+		document.body.appendChild( wrap );
+		const vw = document.documentElement.clientWidth;
+		const left = wrap.getBoundingClientRect().left;
+		const before = document.getElementById( 'e2e-lift-before' );
+		const last = document.getElementById( 'e2e-lift-last' );
+		before.style.left = ( vw / 2 - before.getBoundingClientRect().width / 2 - left ) + 'px';
+		last.style.left = ( ( right ? vw - 38 : 38 ) - last.getBoundingClientRect().width / 2 - left ) + 'px';
+	} );
+}
+
+/** 3000px of empty space and a last 56px block with one link centred on the button's corner, both just before the reopen button in the document. */
+function addFarLastLink() {
+	document.addEventListener( 'DOMContentLoaded', () => {
+		const btn = document.querySelector( '.bfc-reopen' );
+		const right = btn && /bfc--bottom-right/.test( btn.className );
+		const tall = document.createElement( 'div' );
+		tall.id = 'e2e-far-tall';
+		tall.style.cssText = 'height:3000px;margin:0;padding:0';
+		const wrap = document.createElement( 'div' );
+		wrap.id = 'e2e-far-wrap';
+		wrap.style.cssText = 'position:relative;margin:0;padding:0;height:56px';
+		wrap.innerHTML = '<a id="e2e-far-last" href="#e2e-far-clicked" style="position:absolute;top:4px;display:inline-block;line-height:24px;height:24px;white-space:nowrap">Last link</a>';
+		if ( btn ) {
+			btn.before( tall, wrap );
+		} else {
+			document.body.append( tall, wrap );
+		}
+		const a = wrap.querySelector( 'a' );
+		const vw = document.documentElement.clientWidth;
+		a.style.left = ( ( right ? vw - 38 : 38 ) - a.getBoundingClientRect().width / 2 - wrap.getBoundingClientRect().left ) + 'px';
 	} );
 }
 
@@ -425,4 +478,69 @@ test( 'a box pinned in the button\'s corner taller than half the window does not
 	expect( g.barInCorner ).toBe( true );
 	expect( g.vh - g.barTop ).toBeGreaterThan( g.vh / 2 );
 	expect( Math.abs( g.buttonBottom - ( g.vh - 16 ) ), `button bottom ${ g.buttonBottom }, window ${ g.vh }` ).toBeLessThanOrEqual( 1 );
+} );
+
+test( 'with the button lifted above a pinned bar, the page\'s last link just above the bar can be reached by keyboard and by mouse', async ( { page } ) => {
+	await page.addInitScript( addBottomBar, 56 );
+	await page.addInitScript( addLiftedEnd );
+	await choose( page );
+	await scrollToEnd( page );
+	await page.waitForFunction( () => {
+		const r = document.querySelector( '.bfc-reopen-room' );
+		return !! r && ! r.hidden && r.getBoundingClientRect().height > 0;
+	}, null, { timeout: 2000 } ).catch( () => {} );
+	await scrollToEnd( page );
+	const g = await settled( page, probeBar, undefined, barKey );
+	const pre = await settled( page, probeLink, '#e2e-lift-last', linkKey );
+	expect( g.barInCorner, 'the bar is under the button\'s usual place' ).toBe( true );
+	expect( Math.abs( g.buttonBottom - ( g.barTop - 8 ) ), `the button is lifted 8px above the bar (button bottom ${ g.buttonBottom }, bar top ${ g.barTop })` ).toBeLessThanOrEqual( 1 );
+	expect( pre.sameColumn ).toBe( true );
+	expect( pre.wouldBeUnder, `without the room the link's centre would be under the lifted button (room ${ pre.room })` ).toBe( true );
+	const homeTop = g.vh - 16 - ( g.buttonBottom - g.buttonTop );
+	expect( pre.bottom + pre.room, `without the room the link would end above the button's usual place (usual top ${ homeTop })` ).toBeLessThanOrEqual( homeTop + 0.5 );
+	await page.locator( '#e2e-lift-before' ).focus();
+	await page.keyboard.press( 'Tab' );
+	const f = await settled( page, probeLink, '#e2e-lift-last', linkKey );
+	expect( f.focused ).toBe( true );
+	expect( f.inViewport ).toBe( true );
+	expect.soft( f.overlaps, `link bottom ${ f.bottom }, button top ${ f.buttonTop }, room ${ f.room }` ).toBe( false );
+	expect.soft( f.linkOnTop, `on top at its centre: ${ f.onTop }` ).toBe( true );
+	await page.mouse.click( f.cx, f.cy );
+	await expect.poll( () => page.evaluate( () => location.hash ) ).toBe( '#e2e-lift-clicked' );
+	await expect( page.locator( '#bfc-banner' ) ).toBeHidden();
+} );
+
+test( 'a keyboard jump from the top of a long page to its last link in the button\'s corner leaves it wholly clear and on top', async ( { page } ) => {
+	await page.addInitScript( addFarLastLink );
+	await choose( page );
+	// A returning visitor: nothing clicked on this page view, so Shift+Tab starts from the end.
+	await page.goto( PAGE );
+	await expect( page.locator( '.bfc-reopen' ) ).toBeVisible();
+	await page.evaluate( () => window.scrollTo( { top: 0, left: 0, behavior: 'instant' } ) );
+	await frames( page );
+	const top = await page.evaluate( () => {
+		const root = document.documentElement;
+		const room = document.querySelector( '.bfc-reopen-room' );
+		return {
+			far: root.scrollHeight - window.pageYOffset - root.clientHeight > 2 * root.clientHeight,
+			roomShown: !! room && ! room.hidden && room.getBoundingClientRect().height > 0,
+		};
+	} );
+	expect( top.far, 'the end is more than two window heights away' ).toBe( true );
+	expect( top.roomShown, 'no room yet' ).toBe( false );
+	await page.keyboard.press( 'Shift+Tab' );
+	const onButton = await page.evaluate( () => ( {
+		focused: !! document.activeElement && document.activeElement.classList.contains( 'bfc-reopen' ),
+		scrollY: window.pageYOffset,
+	} ) );
+	expect( onButton.focused, 'the first Shift+Tab focuses the reopen button' ).toBe( true );
+	expect( onButton.scrollY, 'the page does not scroll' ).toBe( 0 );
+	await page.keyboard.press( 'Shift+Tab' );
+	const f = await settled( page, probeLink, '#e2e-far-last', linkKey );
+	expect( f.focused ).toBe( true );
+	expect( f.sameColumn ).toBe( true );
+	expect( f.wouldBeUnder, `without the room the link's centre would be under the button (room ${ f.room })` ).toBe( true );
+	expect( f.inViewport ).toBe( true );
+	expect( f.overlaps, `link bottom ${ f.bottom }, button top ${ f.buttonTop }, room ${ f.room }` ).toBe( false );
+	expect( f.linkOnTop, `on top at its centre: ${ f.onTop }` ).toBe( true );
 } );

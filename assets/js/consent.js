@@ -258,12 +258,19 @@
 	// - when a control near the end of the page sits in the button's column
 	//   and the page cannot scroll it above the button, an empty block at the
 	//   end of the page adds the room missing, at most the button's footprint
-	//   and GAP, so a mouse can reach it too. The block is kept only if adding
+	//   (where it actually sits, so a lifted button counts its lift) and GAP,
+	//   so a mouse can reach it too. The block is kept only if adding
 	//   it leaves that control where it is and lets the page scroll it further.
 	//   A footer the theme attaches to the bottom of the page (position
 	//   absolute, or margin-top: auto in a flex column) moves with it: the
 	//   block is then taken away again in the same frame, before anything is
-	//   drawn, and not tried again until the page's height or width changes.
+	//   drawn, and not tried again until the page's height or width, or the
+	//   lift, changes.
+	// A control a keyboard user focuses under the button is revealed only
+	// after the room and the lift are brought up to date (reveal() runs the
+	// update itself), so a jump to the page's last link scrolls it clear.
+	// A pinned bar or widget added to the page later (a direct child of body)
+	// is looked for in the next frame.
 	// The work runs at most once a frame. The room is only looked for while
 	// the end of the page is within two window heights of the window's
 	// bottom: it sits below everything, so adding it then moves nothing the
@@ -271,7 +278,7 @@
 	// window and would move controls nowhere near the corner. Nothing is
 	// added, and nothing is watched, while the button is hidden or the banner
 	// is open.
-	var reserve = { on: false, el: null, room: 0, grew: 0, lift: 0, bar: null, ro: null, frame: 0, sig: '', stuck: '' };
+	var reserve = { on: false, el: null, room: 0, grew: 0, lift: 0, bar: null, ro: null, mo: null, frame: 0, sig: '', stuck: '' };
 	// What a visitor can press or tab to.
 	var CONTROLS = 'a[href],button,input:not([type="hidden"]),select,textarea,summary,[tabindex]:not([tabindex="-1"])';
 	// Walking back from the end of the document, the walk stops after this
@@ -353,8 +360,29 @@
 			reserve.ro = new window.ResizeObserver( queueReserve );
 			reserve.ro.observe( document.body );
 		}
+		if ( window.MutationObserver ) {
+			// A bar or widget pinned to the window is out of the page's flow, so
+			// adding one does not resize body: watch body's own children (not
+			// the whole tree). Called only when a child is added or removed, so
+			// it costs nothing in a frame where nothing changes.
+			reserve.mo = new window.MutationObserver( bodyChanged );
+			reserve.mo.observe( document.body, { childList: true } );
+		}
 		window.addEventListener( 'scroll', queueReserve, { passive: true } );
 		queueReserve();
+	}
+
+	/** A child of body was added or removed: look again in the next frame, unless it was only the room itself. */
+	function bodyChanged( list ) {
+		for ( var i = 0; i < list.length; i++ ) {
+			var nodes = Array.prototype.slice.call( list[ i ].addedNodes ).concat( Array.prototype.slice.call( list[ i ].removedNodes ) );
+			for ( var k = 0; k < nodes.length; k++ ) {
+				if ( 1 === nodes[ k ].nodeType && nodes[ k ] !== reserve.el ) {
+					queueReserve();
+					return;
+				}
+			}
+		}
 	}
 
 	/** Stop, take the room away and put the button back down. */
@@ -366,6 +394,10 @@
 		if ( reserve.ro ) {
 			reserve.ro.disconnect();
 			reserve.ro = null;
+		}
+		if ( reserve.mo ) {
+			reserve.mo.disconnect();
+			reserve.mo = null;
 		}
 		reserve.bar = null;
 		window.removeEventListener( 'scroll', queueReserve, { passive: true } );
@@ -385,6 +417,15 @@
 				updateReserve();
 			} );
 		}
+	}
+
+	/** Update now, in place of a queued frame: before a focused control is measured against the button. */
+	function flushReserve() {
+		if ( reserve.frame ) {
+			window.cancelAnimationFrame( reserve.frame );
+			reserve.frame = 0;
+		}
+		updateReserve();
 	}
 
 	function updateReserve() {
@@ -560,24 +601,28 @@
 		if ( natural - ( y + view ) > 2 * view ) {
 			return;
 		}
-		// Nothing changed since the last look.
-		var sig = natural + ' ' + width + ' ' + view;
+		// Nothing changed since the last look. The lift is part of it: a
+		// button lifted above a bar covers a higher band of the page.
+		var shape = natural + ' ' + width + ' ' + reserve.lift;
+		var sig = shape + ' ' + view;
 		if ( sig === reserve.sig ) {
 			return;
 		}
 		reserve.sig = sig;
-		// A room that did not help is not tried again until the page's height or width changes.
-		if ( ! reserve.room && reserve.stuck === natural + ' ' + width ) {
+		// A room that did not help is not tried again until the page's height or width, or the lift, changes.
+		if ( ! reserve.room && reserve.stuck === shape ) {
 			return;
 		}
 		var r = btn.getBoundingClientRect();
-		// The button's footprint from the bottom of the window, where it sits when not lifted.
-		var px = Math.max( 0, Math.ceil( view - r.top - reserve.lift ) );
+		// The button's footprint from the bottom of the window, where it
+		// actually sits: lifted above a pinned bar, it reaches higher.
+		var px = Math.max( 0, Math.ceil( view - r.top ) );
 		var last = lastControl( r, y, natural - 2 * view );
 		var need = 0;
 		if ( last ) {
 			need = Math.ceil( last.bottom - ( view - px - GAP ) - Math.max( 0, natural - view ) );
-			// At most the button's footprint and GAP.
+			// At most the button's footprint and GAP: 68px, plus the lift
+			// while the button is lifted (never above the window's middle).
 			need = Math.min( Math.max( 0, need ), px + GAP );
 		}
 		// Content placed after the room: the room is above the control and cannot help it.
@@ -591,7 +636,7 @@
 		if ( ! reserve.room ) {
 			reserve.grew = 0;
 			if ( after ) {
-				reserve.stuck = root.scrollHeight + ' ' + width;
+				reserve.stuck = root.scrollHeight + ' ' + width + ' ' + reserve.lift;
 				reserve.sig = reserve.stuck + ' ' + view;
 			}
 			return;
@@ -607,7 +652,7 @@
 			// further for it: take it away and leave this layout alone.
 			setRoom( 0 );
 			reserve.grew = 0;
-			reserve.stuck = root.scrollHeight + ' ' + width;
+			reserve.stuck = root.scrollHeight + ' ' + width + ' ' + reserve.lift;
 			reserve.sig = reserve.stuck + ' ' + view;
 			return;
 		}
@@ -788,6 +833,15 @@
 		// The reopen button covers only its corner: each line of a wrapped
 		// link is tested on its own, not the box around all its lines.
 		var lines = b !== banner();
+		if ( lines ) {
+			// Bring the lift and the page-end room up to date first. A jump
+			// to the page's last link scrolls the page to an end the room has
+			// not been added to yet (it is only looked for near the end), and
+			// the frame queued by that scroll would run after this one: with
+			// no room the page cannot scroll the link clear, and nothing would
+			// reveal it again.
+			flushReserve();
+		}
 		var r = el.getBoundingClientRect();
 		var br = b.getBoundingClientRect();
 		if ( ! overlaps( el, r, br, lines ) ) {
@@ -937,7 +991,7 @@
 				// A pinned bar in the button's corner is cleared by lifting the
 				// button: look now, before the reveal below.
 				if ( pinned( el ) ) {
-					updateReserve();
+					flushReserve();
 				}
 			}
 			// After the browser's own scroll into view. A smooth scroll is
