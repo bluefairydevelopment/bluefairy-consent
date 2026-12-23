@@ -319,20 +319,15 @@
 		return null;
 	}
 
-	/** The pinned box on top at a point of the window (the plugin's own boxes left out), else null. */
-	function pinnedAt( x, y ) {
+	/** The page element on top at a point of the window (the plugin's own boxes left out), else null. */
+	function topAt( x, y ) {
 		var list = document.elementsFromPoint ? document.elementsFromPoint( x, y ) : [];
 		for ( var i = 0; i < list.length; i++ ) {
 			var el = list[ i ];
 			if ( el.closest( '.bfc-reopen, #bfc-banner' ) ) {
 				continue;
 			}
-			if ( el === document.body || el === document.documentElement ) {
-				return null;
-			}
-			// Only what is on top counts: a pinned box under page content is not seen.
-			var box = pinBox( el );
-			return box && window.getComputedStyle( box ).opacity !== '0' ? box : null;
+			return el === document.body || el === document.documentElement ? null : el;
 		}
 		return null;
 	}
@@ -420,9 +415,25 @@
 		var bottom = r.bottom + reserve.lift;
 		var bar = null;
 		var barTop = bottom;
+		// Six points over the button's place. Only what is on top at a point
+		// counts: a pinned box under page content is not seen. Each element
+		// found is walked up once.
+		var tops = [];
+		var boxes = [];
 		[ r.left + 4, ( r.left + r.right ) / 2, r.right - 4 ].forEach( function ( x ) {
 			[ top + 2, bottom - 2 ].forEach( function ( y ) {
-				var box = pinnedAt( x, y );
+				var el = topAt( x, y );
+				if ( ! el ) {
+					return;
+				}
+				var k = tops.indexOf( el );
+				if ( k < 0 ) {
+					var found = pinBox( el );
+					tops.push( el );
+					boxes.push( found && window.getComputedStyle( found ).opacity !== '0' ? found : null );
+					k = tops.length - 1;
+				}
+				var box = boxes[ k ];
 				var t = box ? box.getBoundingClientRect().top : bottom;
 				if ( box && t < barTop ) {
 					bar = box;
