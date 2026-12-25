@@ -962,11 +962,16 @@
 			return true;
 		}
 		var press = /^(checkbox|button|submit|reset|image|file)$/;
+		// A theme's own controls take these keys, as the browser's do.
+		var widget = /^(button|checkbox|combobox|listbox|menuitem|menuitemcheckbox|menuitemradio|option|radio|slider|spinbutton|switch|tab|textbox)$/;
+		if ( widget.test( el.getAttribute( 'role' ) ) ) {
+			return false;
+		}
 		if ( el.isContentEditable || ( el.matches( 'input,textarea,select' ) && ! press.test( el.type ) ) ) {
 			return false;
 		}
 		if ( key === ' ' ) {
-			return ! el.matches( 'input,button,summary,[role="button"]' );
+			return ! el.matches( 'input,button,summary' );
 		}
 		return /^(Arrow(Up|Down|Left|Right)|Home|End)$/.test( key );
 	}
