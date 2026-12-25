@@ -213,7 +213,7 @@ final class Settings {
 		// unchanged. A deleted sentence stays deleted (WPMAP-543 cure 3, M-1).
 		$as_written = $submitted && (
 			( $out['message'] === $bare && self::with_reopen_sentence( (string) $defaults['message'], $before ) !== (string) $defaults['message'] )
-			|| ( ! empty( $stored[ self::MESSAGE_AS_WRITTEN ] ) && isset( $stored['message'] ) && $out['message'] === wp_kses( (string) $stored['message'], self::allowed_html() ) )
+			|| ( ! empty( $stored[ self::MESSAGE_AS_WRITTEN ] ) && isset( $stored['message'] ) && wp_kses( (string) $stored['message'], self::allowed_html() ) === $out['message'] )
 		);
 		if ( $as_written ) {
 			$out[ self::MESSAGE_AS_WRITTEN ] = true;
@@ -222,7 +222,7 @@ final class Settings {
 			// button and label just saved, is still the default: not stored, so it
 			// keeps following the site language, the label and the button.
 			foreach ( [ $before, $out ] as $shown ) {
-				if ( $out['message'] === wp_kses( self::with_reopen_sentence( (string) $defaults['message'], $shown ), self::allowed_html() ) ) {
+				if ( wp_kses( self::with_reopen_sentence( (string) $defaults['message'], $shown ), self::allowed_html() ) === $out['message'] ) {
 					$out['message'] = $defaults['message'];
 				}
 			}
