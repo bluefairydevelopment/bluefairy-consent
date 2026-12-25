@@ -1091,6 +1091,16 @@
 				window.requestAnimationFrame( function () {
 					reveal( el );
 				} );
+				// Safari's engine can scroll to the focused element after that
+				// frame, when the check above found nothing covered: look again
+				// after any scroll that comes shortly after the focus.
+				var late = function () {
+					reveal( el );
+				};
+				window.addEventListener( 'scroll', late, { capture: true, passive: true } );
+				window.setTimeout( function () {
+					window.removeEventListener( 'scroll', late, true );
+				}, 300 );
 			}
 		} );
 		window.addEventListener( 'resize', function () {
