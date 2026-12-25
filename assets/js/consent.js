@@ -1093,14 +1093,23 @@
 				} );
 				// Safari's engine can scroll to the focused element after that
 				// frame, when the check above found nothing covered: look again
-				// after any scroll that comes shortly after the focus.
+				// after any scroll that comes shortly after the focus, until the
+				// visitor does something: their own scrolling is never undone.
 				var late = function () {
 					reveal( el );
 				};
-				window.addEventListener( 'scroll', late, { capture: true, passive: true } );
-				window.setTimeout( function () {
+				var inputs = [ 'wheel', 'touchstart', 'mousedown', 'keydown' ];
+				var stop = function () {
 					window.removeEventListener( 'scroll', late, true );
-				}, 300 );
+					inputs.forEach( function ( type ) {
+						window.removeEventListener( type, stop, true );
+					} );
+				};
+				window.addEventListener( 'scroll', late, { capture: true, passive: true } );
+				inputs.forEach( function ( type ) {
+					window.addEventListener( type, stop, { capture: true, passive: true } );
+				} );
+				window.setTimeout( stop, 300 );
 			}
 		} );
 		window.addEventListener( 'resize', function () {
