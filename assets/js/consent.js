@@ -949,6 +949,127 @@
 		}
 	}
 
+	// Ends the watch on the control focused last, while there is one.
+	var endWatch = null;
+
+	/**
+	 * Whether a key pressed in the focused control can scroll the page. Typing,
+	 * Enter, Ctrl and the like cannot; nor can an arrow or Space that the
+	 * control uses itself.
+	 */
+	function scrolls( key, el ) {
+		if ( /^Page(Up|Down)$/.test( key ) ) {
+			return true;
+		}
+		var press = /^(checkbox|button|submit|reset|image|file)$/;
+		// A theme's own controls take the keys the browser's own take: these all
+		// of them, a button, checkbox or switch only Space.
+		var role = el.getAttribute( 'role' );
+		if ( /^(combobox|listbox|menuitem|menuitemcheckbox|menuitemradio|option|radio|slider|spinbutton|tab|textbox)$/.test( role ) ) {
+			return false;
+		}
+		if ( el.isContentEditable || ( el.matches( 'input,textarea,select' ) && ! press.test( el.type ) ) ) {
+			return false;
+		}
+		if ( key === ' ' ) {
+			return ! el.matches( 'input,button,summary' ) && ! /^(button|checkbox|switch)$/.test( role );
+		}
+		return /^(Arrow(Up|Down|Left|Right)|Home|End)$/.test( key );
+	}
+
+	/**
+	 * Keep a control that has just been focused clear while the browser
+	 * scrolls to it, until the visitor scrolls the page themselves (wheel,
+	 * touch, mouse press or a key that scrolls): that is not undone.
+	 *
+	 * Without smooth scrolling: look after any scroll that comes shortly after
+	 * the focus (Safari's engine can scroll a frame or more late).
+	 *
+	 * With it: look each time scrolling ends (scrollend, or no scroll event
+	 * for 150 ms, for a browser without it), not only the first time. That
+	 * may be the end of an earlier scroll, with the one to this control still
+	 * running. If nothing scrolls, look once after 600 ms, and once more when
+	 * the time is up. Scrolling of a box that does not hold the control (a
+	 * carousel) says nothing about it and is ignored. reveal() does
+	 * nothing when the control is clear or the page can scroll no further, so
+	 * its own scroll does not start another.
+	 *
+	 * @param {Element} el     Focused element.
+	 * @param {boolean} smooth Whether the page scrolls smoothly.
+	 */
+	function watchFocus( el, smooth ) {
+		var inputs = [ 'wheel', 'touchstart', 'mousedown', 'keydown' ];
+		var passive = { capture: true, passive: true };
+		var quiet = 0;
+		var limit = 0;
+		var look = function () {
+			if ( document.activeElement !== el ) {
+				// Focus was dropped, or the control was taken out of the page.
+				stop();
+				return;
+			}
+			reveal( el );
+		};
+		// Whether what scrolled (the page, or a box in it) holds the control.
+		var moved = function ( e ) {
+			return ! e.target.contains || e.target.contains( el );
+		};
+		var scrolled = function ( e ) {
+			if ( ! moved( e ) ) {
+				return;
+			}
+			if ( ! smooth ) {
+				look();
+				return;
+			}
+			window.clearTimeout( quiet );
+			quiet = window.setTimeout( look, 150 );
+		};
+		var ended = function ( e ) {
+			if ( moved( e ) ) {
+				look();
+			}
+		};
+		var acted = function ( e ) {
+			// A key that scrolls nothing does not stop the browser's own scroll.
+			if ( ! smooth || e.type !== 'keydown' || scrolls( e.key, el ) ) {
+				stop();
+			}
+		};
+		var last = function () {
+			if ( smooth ) {
+				look();
+			}
+			stop();
+		};
+		var stop = function () {
+			window.clearTimeout( quiet );
+			window.clearTimeout( limit );
+			window.removeEventListener( 'scroll', scrolled, true );
+			window.removeEventListener( 'scrollend', ended, true );
+			inputs.forEach( function ( type ) {
+				window.removeEventListener( type, acted, true );
+			} );
+			if ( endWatch === stop ) {
+				endWatch = null;
+			}
+		};
+		if ( endWatch ) {
+			endWatch();
+		}
+		endWatch = stop;
+		window.addEventListener( 'scroll', scrolled, passive );
+		if ( smooth ) {
+			window.addEventListener( 'scrollend', ended, passive );
+			quiet = window.setTimeout( look, 600 );
+		}
+		inputs.forEach( function ( type ) {
+			window.addEventListener( type, acted, passive );
+		} );
+		// Smooth: longer than any browser's scroll takes, page growth included.
+		limit = window.setTimeout( last, smooth ? 3000 : 300 );
+	}
+
 	var api = {
 		get: current,
 		granted: function ( slug ) {
@@ -1052,6 +1173,9 @@
 			// Focus coming back to where it was when the page lost it.
 			var back = el === leftAt;
 			leftAt = null;
+			if ( ! back && endWatch ) {
+				endWatch();
+			}
 			if ( ! b || ! el || ! el.getBoundingClientRect || b.contains( el ) ) {
 				return;
 			}
@@ -1072,45 +1196,14 @@
 					flushReserve();
 				}
 			}
-			// After the browser's own scroll into view. A smooth scroll is
-			// waited out: at its scrollend where the browser has one, else 600 ms.
-			if ( window.getComputedStyle( document.documentElement ).scrollBehavior === 'smooth' ) {
-				var done = false;
-				var once = function () {
-					if ( ! done ) {
-						done = true;
-						window.removeEventListener( 'scrollend', once );
-						reveal( el );
-					}
-				};
-				if ( 'onscrollend' in window ) {
-					window.addEventListener( 'scrollend', once );
-				}
-				window.setTimeout( once, 600 );
-			} else {
+			// After the browser's own scroll into view.
+			var smooth = window.getComputedStyle( document.documentElement ).scrollBehavior === 'smooth';
+			if ( ! smooth ) {
 				window.requestAnimationFrame( function () {
 					reveal( el );
 				} );
-				// Safari's engine can scroll to the focused element after that
-				// frame, when the check above found nothing covered: look again
-				// after any scroll that comes shortly after the focus, until the
-				// visitor does something: their own scrolling is never undone.
-				var late = function () {
-					reveal( el );
-				};
-				var inputs = [ 'wheel', 'touchstart', 'mousedown', 'keydown' ];
-				var stop = function () {
-					window.removeEventListener( 'scroll', late, true );
-					inputs.forEach( function ( type ) {
-						window.removeEventListener( type, stop, true );
-					} );
-				};
-				window.addEventListener( 'scroll', late, { capture: true, passive: true } );
-				inputs.forEach( function ( type ) {
-					window.addEventListener( type, stop, { capture: true, passive: true } );
-				} );
-				window.setTimeout( stop, 300 );
 			}
+			watchFocus( el, smooth );
 		} );
 		window.addEventListener( 'resize', function () {
 			if ( guard.on ) {
