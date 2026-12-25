@@ -28,6 +28,13 @@ final class FrontendTest extends TestCase {
 		$this->assertNotFalse( has_action( 'init', [ Plugin::class, 'load_textdomain' ] ) );
 	}
 
+	public function test_boot_runs_the_settings_upgrade_first(): void {
+		update_option( Settings::OPTION, [ 'message' => Settings::OLD_MESSAGES[0] ] );
+		Plugin::boot();
+		$this->assertSame( Settings::DB_VERSION, get_option( Settings::DB_VERSION_OPTION ) );
+		$this->assertSame( [], get_option( Settings::OPTION ) );
+	}
+
 	public function test_load_textdomain_points_at_the_bundled_languages_folder(): void {
 		Plugin::load_textdomain();
 		$this->assertSame( basename( BFCONSENT_DIR ) . '/languages', $GLOBALS['bfct']['textdomains']['bluefairy-consent'] );
@@ -135,19 +142,21 @@ final class FrontendTest extends TestCase {
 
 	public function test_uninstall_deletes_the_option(): void {
 		update_option( Settings::OPTION, [ 'title' => 'x' ] );
+		update_option( Settings::DB_VERSION_OPTION, Settings::DB_VERSION );
 		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 			define( 'WP_UNINSTALL_PLUGIN', true );
 		}
 		require dirname( __DIR__, 2 ) . '/uninstall.php';
 		$this->assertFalse( get_option( Settings::OPTION ) );
+		$this->assertFalse( get_option( Settings::DB_VERSION_OPTION ) );
 	}
 
 	public function test_uninstall_on_multisite_cleans_every_site(): void {
 		$GLOBALS['bfct']['multisite'] = true;
 		$GLOBALS['bfct']['sites']     = [
-			1 => [ Settings::OPTION => [ 'title' => 'one' ], 'other' => 'keep' ],
-			2 => [ Settings::OPTION => [ 'title' => 'two' ] ],
-			3 => [ Settings::OPTION => [ 'title' => 'three' ] ],
+			1 => [ Settings::OPTION => [ 'title' => 'one' ], Settings::DB_VERSION_OPTION => '1.3.1', 'other' => 'keep' ],
+			2 => [ Settings::OPTION => [ 'title' => 'two' ], Settings::DB_VERSION_OPTION => '1.3.1' ],
+			3 => [ Settings::OPTION => [ 'title' => 'three' ], Settings::DB_VERSION_OPTION => '1.3.1' ],
 		];
 		$GLOBALS['bfct']['options'] = $GLOBALS['bfct']['sites'][1];
 		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
@@ -157,6 +166,7 @@ final class FrontendTest extends TestCase {
 		bfconsent_test_select_blog( 1 ); // Flush site 1's live store into the per-site map.
 		foreach ( [ 1, 2, 3 ] as $id ) {
 			$this->assertArrayNotHasKey( Settings::OPTION, $GLOBALS['bfct']['sites'][ $id ], 'site ' . $id );
+			$this->assertArrayNotHasKey( Settings::DB_VERSION_OPTION, $GLOBALS['bfct']['sites'][ $id ], 'site ' . $id . ' version' );
 		}
 		$this->assertSame( 'keep', $GLOBALS['bfct']['sites'][1]['other'] );
 		$this->assertSame( 0, $GLOBALS['bfct']['get_sites_args']['number'] );
@@ -176,8 +186,8 @@ final class FrontendTest extends TestCase {
 
 	public function test_entry_file_defines_constants_and_hooks_boot(): void {
 		$src = (string) file_get_contents( dirname( __DIR__, 2 ) . '/bluefairy-consent.php' );
-		$this->assertStringContainsString( "define( 'BFCONSENT_VERSION', '1.3.0' );", $src );
-		$this->assertStringContainsString( 'Version:           1.3.0', $src );
+		$this->assertStringContainsString( "define( 'BFCONSENT_VERSION', '1.3.1' );", $src );
+		$this->assertStringContainsString( 'Version:           1.3.1', $src );
 		$this->assertStringContainsString( "add_action( 'plugins_loaded', [ BlueFairy\\Consent\\Plugin::class, 'boot' ] );", $src );
 	}
 

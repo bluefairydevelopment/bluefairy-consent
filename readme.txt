@@ -4,7 +4,7 @@ Tags: cookie consent, gdpr, consent mode, global privacy control, cookies
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,7 +15,7 @@ A cookie consent banner with Accept and Reject given equal weight, Google Consen
 BlueFairy Consent shows a small banner the first time someone visits. **Accept All** and **Reject All** look the same and sit side by side, so neither is pushed.
 
 * **The choice is remembered** in a first-party cookie, `bfc_consent`, for 182 days (six months) by default (1 to 395). Raise the policy version in the settings to ask everyone again.
-* **Reopen at any time** from the small floating button, the `[bluefairy_consent_settings]` shortcode, or any link to `#bfc-settings`.
+* **Reopen at any time** from the small floating button, the `[bluefairy_consent_settings]` shortcode, or any link to `#bfc-settings`. The floating button keeps page links clear: a link a keyboard user tabs to under it is scrolled clear, it moves up above a bar pinned to the bottom of the screen in its corner (not above a box taller than half the screen), and a link at the very end of the page in its corner gets the room it needs to be scrolled above it (up to 68px, more while the button is moved up above a bar).
 * **Google Consent Mode v2.** Every signal starts `denied` (only `security_storage` is granted) before any tag runs, and is updated the moment the visitor chooses. A returning visitor's stored choice is applied in the same first script.
 * **Global Privacy Control.** A browser that sends GPC is treated as Reject All, without showing the banner, including for a visitor who had accepted before turning GPC on. The visitor can still opt in from Cookie settings while GPC is on, and that explicit choice is kept. You can switch this off.
 * **Analytics only after consent.** Enter your Google Analytics 4 ID and/or Tag Manager ID in the settings: neither is requested until the visitor allows Analytics (Tag Manager: any optional category).
@@ -57,6 +57,14 @@ That is WooCommerce's Order Attribution. Tick **Turn off WooCommerce order attri
 
 == Changelog ==
 
+= 1.3.1 =
+* Short windows and zoom: the banner now takes at most half of a short browser window (a phone held sideways, or a browser zoomed to 400%), and on taller windows always leaves room for the page above it; the rest of the banner scrolls. While it is open, links you reach with the Tab key are scrolled clear of it.
+* Phones held upright: the banner is more compact (smaller margins and text, buttons side by side while they fit), so its buttons show without scrolling inside it. The message is never cut short.
+* The floating settings button keeps page links clear: a link you tab to under it is scrolled clear, a link at the very end of the page gets just enough room to be scrolled above it, and the button moves up above a bar pinned to the bottom of the screen.
+* Right-to-left sites (Arabic, Hebrew and others): the Cookie list reads from the right. The position you choose still names a screen corner.
+* The default message now points to Cookie list for the list of cookies (it said Cookie settings) and says you can change your mind from the floating button, by its label, in all four languages; with the floating button off that sentence is left out. A saved message that is word for word the old default is updated once; one you edited is kept.
+* Checked in Safari's engine (WebKit) as well as Chrome's before release.
+
 = 1.3.0 =
 * Translations: German, French and Spanish for what visitors see (banner, buttons, categories, cookie table headings; the lines of your Cookie list are shown as you wrote them), plus a `.pot` template for other languages. On a new install, or once you save the settings with a default text unchanged, that text follows the site language; texts you have customised are kept as you wrote them.
 * For add-ons (BlueFairy Consent Pro 1.3.0 region rules and cookie scanner): `BFConsent.applyDefault()` and a cancelable `bfconsent:first-visit` browser event.
@@ -73,6 +81,9 @@ That is WooCommerce's Order Attribution. Tick **Turn off WooCommerce order attri
 * First release.
 
 == Upgrade Notice ==
+
+= 1.3.1 =
+The banner fits short windows, 400% zoom and phones held upright, and links you tab to are kept clear of it. The default message now points to the Cookie list; a saved copy of the old default message is updated.
 
 = 1.3.0 =
 Bundled German, French and Spanish translations. BlueFairy Consent Pro 1.3.0 needs this version for region rules and the cookie scanner.

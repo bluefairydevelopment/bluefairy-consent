@@ -32,7 +32,10 @@ final class SettingsTest extends TestCase {
 
 	public function test_all_survives_a_non_array_option(): void {
 		update_option( Settings::OPTION, 'garbage' );
-		$this->assertSame( Settings::defaults(), Settings::all() );
+		$defaults = Settings::defaults();
+		// The default message is shown with the sentence naming the floating button (on by default).
+		$defaults['message'] = Settings::default_message( $defaults );
+		$this->assertSame( $defaults, Settings::all() );
 	}
 
 	public function test_get_returns_one_value_or_empty_string(): void {
@@ -106,6 +109,15 @@ final class SettingsTest extends TestCase {
 		$this->assertSame( 182, $d['cookie_days'] );
 		$this->assertStringContainsString( 'Google Consent Mode', (string) $d['message'] );
 		$this->assertStringContainsString( 'list of all the cookies', (string) $d['message'] );
+		// WPMAP-591: the sentence about the list names the banner control that opens it, not the reopen control.
+		$this->assertStringContainsString( 'A list of all the cookies we use is available under Cookie list.', (string) $d['message'] );
+		$this->assertStringNotContainsString( 'available in Cookie settings', (string) $d['message'] );
+		// The translated message stops at the list; the sentence about the floating button is added to it (a11y N-4).
+		$this->assertStringEndsWith( 'A list of all the cookies we use is available under Cookie list.', (string) $d['message'] );
+		// It still says how to change your mind: from the reopen control, by its label (WPMAP-591 cure, a11y LOW).
+		$this->assertStringEndsWith( 'You can change your mind at any time from Cookie settings.', (string) Settings::get( 'message' ) );
+		$this->assertNotContains( $d['message'], Settings::OLD_MESSAGES );
+		$this->assertNotContains( Settings::get( 'message' ), Settings::OLD_MESSAGES );
 		$this->assertStringContainsString( '_ga|analytics|Google Analytics', (string) $d['cookie_list'] );
 		$this->assertSame( [ '_ga', '_ga_*' ], array_column( Settings::parse_cookies( (string) $d['cookie_list'] ), 'name' ) );
 	}
@@ -145,7 +157,11 @@ final class SettingsTest extends TestCase {
 		foreach ( Settings::TRANSLATED as $key ) {
 			$input[ $key ] = $defaults[ $key ];
 		}
-		$out = Settings::sanitize( $input );
+		// The message as the screen shows it: with the button on (its default)
+		// that is the default WITH the "change your mind" sentence.
+		$input['message']       = Settings::default_message( Settings::all() );
+		$input['reopen_button'] = '1';
+		$out                    = Settings::sanitize( $input );
 		foreach ( Settings::TRANSLATED as $key ) {
 			$this->assertArrayNotHasKey( $key, $out, $key );
 		}
@@ -161,5 +177,315 @@ final class SettingsTest extends TestCase {
 		$this->assertSame( 'Custom <b>message</b>', $out['message'] );
 		$this->assertSame( 'Privacy choices', $out['settings_label'] );
 		$this->assertArrayNotHasKey( 'accept_label', $out );
+	}
+
+	/*
+	 * WPMAP-591 cure (wordpress M1): on update to 1.3.1 a stored message that
+	 * is exactly the old default, in English or a shipped translation, is
+	 * removed so the new default shows; anything else is kept. Planted
+	 * breaks: delete the `unset( $saved['message'] );` line in
+	 * Settings::upgrade() and the English and German tests go red at "the old
+	 * default is gone"; drop the version check at the top of upgrade() and the
+	 * runs-once test goes red at "a later save is not touched".
+	 */
+
+	/** An option as 1.1.0 to 1.2.x stored it on Save: every field, the message included. */
+	private function stored_by_120( string $message ): array {
+		return [
+			'title'          => 'We respect your privacy',
+			'message'        => $message,
+			'accept_label'   => 'Accept All',
+			'reject_label'   => 'Reject All',
+			'settings_label' => 'Cookie settings',
+			'position'       => 'bottom-right',
+			'ga4_id'         => 'G-ABC1234',
+			'cookie_days'    => 182,
+		];
+	}
+
+	public function test_old_messages_are_the_shipped_1_3_0_defaults_word_for_word(): void {
+		$this->assertCount( 4, Settings::OLD_MESSAGES );
+		$this->assertStringEndsWith( 'A list of all the cookies we use is available in Cookie settings, where you can change your mind at any time.', Settings::OLD_MESSAGES[0] );
+		$this->assertStringEndsWith( 'finden Sie in den Cookie-Einstellungen, wo Sie Ihre Entscheidung jederzeit ändern können.', Settings::OLD_MESSAGES[1] );
+		$this->assertStringEndsWith( 'est disponible dans les Paramètres des cookies, où vous pouvez changer d’avis à tout moment.', Settings::OLD_MESSAGES[2] );
+		$this->assertStringEndsWith( 'y allí puedes cambiar de opinión en cualquier momento.', Settings::OLD_MESSAGES[3] );
+	}
+
+	public function test_upgrade_replaces_the_exact_old_english_default_with_the_new_default(): void {
+		update_option( Settings::OPTION, $this->stored_by_120( Settings::OLD_MESSAGES[0] ) );
+		Settings::upgrade();
+		$saved = get_option( Settings::OPTION );
+		$this->assertArrayNotHasKey( 'message', $saved, 'the old default is gone' );
+		$this->assertSame( Settings::default_message( Settings::all() ), Settings::get( 'message' ) );
+		$this->assertStringContainsString( 'available under Cookie list. You can change your mind at any time from Cookie settings.', (string) Settings::get( 'message' ) );
+		// Nothing else in the option changed.
+		$this->assertSame( 'bottom-right', $saved['position'] );
+		$this->assertSame( 'G-ABC1234', $saved['ga4_id'] );
+		$this->assertSame( 'We respect your privacy', $saved['title'] );
+		$this->assertSame( Settings::DB_VERSION, get_option( Settings::DB_VERSION_OPTION ) );
+	}
+
+	public function test_upgrade_replaces_the_exact_old_german_default_so_the_new_german_one_shows(): void {
+		update_option( Settings::OPTION, $this->stored_by_120( Settings::OLD_MESSAGES[1] ) );
+		Settings::upgrade();
+		$this->assertArrayNotHasKey( 'message', get_option( Settings::OPTION ), 'the old default is gone' );
+		$new_de = 'Eine Liste aller Cookies, die wir verwenden, finden Sie unter „Cookie-Liste“.';
+		// The site is German: the default message comes back translated, and the
+		// sentence names the button by the label the site stored (1.2.0 stored it in English).
+		add_filter(
+			'bfconsent_test_gettext',
+			static fn( string $t ): string => match ( true ) {
+				str_starts_with( $t, 'We use cookies to run this site' ) => $new_de,
+				'You can change your mind at any time from %s.' === $t => 'Ihre Entscheidung können Sie jederzeit unter „%s“ ändern.',
+				default => $t,
+			}
+		);
+		$this->assertSame( $new_de . ' Ihre Entscheidung können Sie jederzeit unter „Cookie settings“ ändern.', Settings::get( 'message' ) );
+	}
+
+	/*
+	 * a11y N-4, Jennifer's decision "follow the real label": the default
+	 * message names the floating button by its label, and leaves the sentence
+	 * out while the button is off. Planted breaks: in
+	 * Settings::with_reopen_sentence() drop the `empty( $s['reopen_button'] )`
+	 * test and "no sentence with the button off" goes red; pass
+	 * __( 'Cookie settings' ) instead of $label to reopen_sentence() and
+	 * "names the renamed button" goes red; remove the `foreach ( [ $before,
+	 * $out ] ...` block in sanitize() and the three "not stored" assertions
+	 * in test_sanitize_does_not_store_the_default_message_as_shown go red.
+	 */
+
+	public function test_default_message_names_the_floating_button_by_its_label(): void {
+		update_option( Settings::OPTION, [ 'settings_label' => 'Privacy choices' ] );
+		$this->assertStringEndsWith( 'available under Cookie list. You can change your mind at any time from Privacy choices.', (string) Settings::get( 'message' ), 'names the renamed button' );
+		$this->assertStringNotContainsString( 'Cookie settings', (string) Settings::get( 'message' ) );
+	}
+
+	public function test_default_message_leaves_the_sentence_out_while_the_button_is_off(): void {
+		update_option( Settings::OPTION, [ 'reopen_button' => false ] );
+		$this->assertStringEndsWith( 'available under Cookie list.', (string) Settings::get( 'message' ), 'no sentence with the button off' );
+		$this->assertStringNotContainsString( 'change your mind', (string) Settings::get( 'message' ) );
+		$this->assertSame( Settings::defaults()['message'], Settings::get( 'message' ) );
+	}
+
+	public function test_a_custom_message_is_never_changed_by_the_label_or_the_button(): void {
+		$custom = 'Our own message. You can change your mind at any time from Cookie settings.';
+		update_option( Settings::OPTION, [ 'message' => $custom, 'reopen_button' => false, 'settings_label' => 'Privacy choices' ] );
+		$this->assertSame( $custom, Settings::get( 'message' ) );
+	}
+
+	public function test_sanitize_does_not_store_the_default_message_as_shown(): void {
+		// The screen showed the default with the button on and the default label; the owner saves it unchanged.
+		$shown = (string) Settings::get( 'message' );
+		$out   = Settings::sanitize( [ 'message' => $shown, 'reopen_button' => '1' ] );
+		$this->assertArrayNotHasKey( 'message', $out, 'unchanged default not stored' );
+		// Same save, but the button is turned off: still the default, so the sentence goes.
+		$out = Settings::sanitize( [ 'message' => $shown ] );
+		$this->assertArrayNotHasKey( 'message', $out, 'default not stored when the button is turned off in the same save' );
+		update_option( Settings::OPTION, $out );
+		$this->assertStringNotContainsString( 'change your mind', (string) Settings::get( 'message' ) );
+		// The owner renames the button in the same save: the message follows the new label.
+		update_option( Settings::OPTION, [] );
+		$out = Settings::sanitize( [ 'message' => $shown, 'reopen_button' => '1', 'settings_label' => 'Privacy choices' ] );
+		$this->assertArrayNotHasKey( 'message', $out, 'default not stored when the label changes in the same save' );
+		update_option( Settings::OPTION, $out );
+		$this->assertStringEndsWith( 'from Privacy choices.', (string) Settings::get( 'message' ) );
+	}
+
+	public function test_sanitize_stores_a_message_that_names_a_control_the_screen_did_not_show(): void {
+		// Button off: the screen showed the message without the sentence. The
+		// owner adds their own sentence for their own link: that is theirs.
+		update_option( Settings::OPTION, [ 'reopen_button' => false ] );
+		$own = Settings::defaults()['message'] . ' You can change your mind at any time from Cookie settings.';
+		$out = Settings::sanitize( [ 'message' => $own ] );
+		$this->assertSame( $own, $out['message'] );
+	}
+
+	/*
+	 * WPMAP-543 cure 3, M-1, Jennifer's decision "a deleted sentence stays
+	 * deleted". With the button on, the screen shows the default message plus
+	 * "You can change your mind at any time from <label>." An owner who
+	 * deletes only that sentence and saves has written their own message: it
+	 * is stored (with the MESSAGE_AS_WRITTEN mark) and shown exactly as
+	 * written. Planted breaks, each named in the test it turns red:
+	 * - in Settings::all() drop `&& empty( $saved[ self::MESSAGE_AS_WRITTEN ] )`:
+	 *   "shown as written" goes red (the sentence comes back);
+	 * - in Settings::sanitize() replace the first clause of the `$as_written`
+	 *   condition (`( $out['message'] === $bare && ... )`) with `false`:
+	 *   "stored as the owner's own" goes red in the delete, rename and
+	 *   button-off tests;
+	 * - in that clause drop `&& self::with_reopen_sentence( ... $before ) !== ...`:
+	 *   "not stored when the screen showed no sentence" goes red;
+	 * - replace the second clause (`( ! empty( $stored[ self::MESSAGE_AS_WRITTEN ] ) ... )`)
+	 *   with `false`: "still the owner's own after an unchanged save" goes
+	 *   red in the button-off test (with the button on the first clause
+	 *   still holds, by design);
+	 * - delete the `if ( 'message' === $key && $as_written ) { continue; }`
+	 *   block: "kept in the language it was written in" goes red;
+	 * - drop `$submitted &&` from the `$as_written` condition: "no message
+	 *   submitted" goes red (a save without a message field, e.g. from code,
+	 *   would mark the default as the owner's own).
+	 */
+
+	public function test_deleting_only_the_change_your_mind_sentence_keeps_it_deleted(): void {
+		$bare = (string) Settings::defaults()['message'];
+		$this->assertStringEndsWith( 'from Cookie settings.', (string) Settings::get( 'message' ), 'the screen shows the sentence' );
+		$out = Settings::sanitize( [ 'message' => $bare, 'reopen_button' => '1' ] );
+		$this->assertSame( $bare, $out['message'] ?? null, 'stored as the owner\'s own' );
+		$this->assertTrue( $out[ Settings::MESSAGE_AS_WRITTEN ] ?? false );
+		update_option( Settings::OPTION, $out );
+		$this->assertSame( $bare, Settings::get( 'message' ), 'shown as written' );
+		$this->assertStringNotContainsString( 'change your mind', (string) Settings::get( 'message' ) );
+		// The next save, with the screen now showing the message without the
+		// sentence and nothing changed, keeps it the owner's own.
+		$out = Settings::sanitize( [ 'message' => (string) Settings::get( 'message' ), 'reopen_button' => '1' ] );
+		$this->assertTrue( $out[ Settings::MESSAGE_AS_WRITTEN ] ?? false, 'still the owner\'s own after an unchanged save' );
+		update_option( Settings::OPTION, $out );
+		$this->assertSame( $bare, Settings::get( 'message' ) );
+	}
+
+	public function test_a_message_kept_as_written_stays_in_the_language_it_was_written_in(): void {
+		$bare = (string) Settings::defaults()['message'];
+		update_option( Settings::OPTION, Settings::sanitize( [ 'message' => $bare, 'reopen_button' => '1' ] ) );
+		// The site language changes later: the owner's own message is shown as written, in English.
+		add_filter( 'bfconsent_test_gettext', static fn( string $t ): string => str_starts_with( $t, 'We use cookies to run this site' ) ? 'Wir verwenden Cookies.' : $t );
+		$this->assertSame( $bare, Settings::get( 'message' ), 'kept in the language it was written in' );
+	}
+
+	public function test_renaming_the_button_and_deleting_the_sentence_in_one_save_keeps_it_deleted(): void {
+		$bare = (string) Settings::defaults()['message'];
+		$out  = Settings::sanitize( [ 'message' => $bare, 'reopen_button' => '1', 'settings_label' => 'Privacy choices' ] );
+		$this->assertSame( $bare, $out['message'] ?? null, 'stored as the owner\'s own' );
+		update_option( Settings::OPTION, $out );
+		$this->assertSame( $bare, Settings::get( 'message' ) );
+		$this->assertStringNotContainsString( 'Privacy choices', (string) Settings::get( 'message' ) );
+	}
+
+	public function test_turning_the_button_off_and_deleting_the_sentence_in_one_save_keeps_it_deleted(): void {
+		$bare = (string) Settings::defaults()['message'];
+		$out  = Settings::sanitize( [ 'message' => $bare ] );
+		$this->assertSame( $bare, $out['message'] ?? null, 'stored as the owner\'s own' );
+		$this->assertFalse( $out['reopen_button'] );
+		update_option( Settings::OPTION, $out );
+		$this->assertSame( $bare, Settings::get( 'message' ) );
+		// Turned back on later: the deleted sentence does not come back.
+		update_option( Settings::OPTION, array_merge( $out, [ 'reopen_button' => true ] ) );
+		$this->assertSame( $bare, Settings::get( 'message' ) );
+	}
+
+	public function test_the_bare_default_saved_while_the_button_was_off_stays_the_default(): void {
+		// Button off: the screen showed the default without the sentence. Saved unchanged, it is still the default.
+		update_option( Settings::OPTION, [ 'reopen_button' => false ] );
+		$out = Settings::sanitize( [ 'message' => (string) Settings::get( 'message' ) ] );
+		$this->assertArrayNotHasKey( 'message', $out, 'not stored when the screen showed no sentence' );
+		$this->assertArrayNotHasKey( Settings::MESSAGE_AS_WRITTEN, $out );
+		// Turned on later, the default follows the button again.
+		update_option( Settings::OPTION, array_merge( $out, [ 'reopen_button' => true ] ) );
+		$this->assertStringEndsWith( 'from Cookie settings.', (string) Settings::get( 'message' ) );
+	}
+
+	public function test_a_message_kept_as_written_survives_an_unchanged_save_with_the_button_off(): void {
+		$bare = (string) Settings::defaults()['message'];
+		update_option( Settings::OPTION, [ 'message' => $bare, Settings::MESSAGE_AS_WRITTEN => true, 'reopen_button' => false ] );
+		$out = Settings::sanitize( [ 'message' => $bare ] );
+		$this->assertTrue( $out[ Settings::MESSAGE_AS_WRITTEN ] ?? false, 'still the owner\'s own after an unchanged save' );
+		update_option( Settings::OPTION, array_merge( $out, [ 'reopen_button' => true ] ) );
+		$this->assertSame( $bare, Settings::get( 'message' ) );
+	}
+
+	public function test_the_as_written_mark_is_not_stored_with_any_other_message(): void {
+		$this->assertArrayNotHasKey( Settings::MESSAGE_AS_WRITTEN, Settings::sanitize( [ 'message' => 'Our own words.', 'reopen_button' => '1' ] ) );
+		$this->assertArrayNotHasKey( Settings::MESSAGE_AS_WRITTEN, Settings::sanitize( [ 'reopen_button' => '1' ] ), 'no message submitted' );
+	}
+
+	public function test_upgrade_replaces_the_exact_old_french_and_spanish_defaults(): void {
+		foreach ( [ 2, 3 ] as $i ) {
+			bfconsent_test_reset();
+			update_option( Settings::OPTION, $this->stored_by_120( Settings::OLD_MESSAGES[ $i ] ) );
+			Settings::upgrade();
+			$this->assertArrayNotHasKey( 'message', get_option( Settings::OPTION ), 'old default ' . $i );
+		}
+	}
+
+	public function test_upgrade_keeps_a_message_edited_by_one_character(): void {
+		$edited = [
+			Settings::OLD_MESSAGES[0] . ' ',
+			substr( Settings::OLD_MESSAGES[0], 0, -1 ),
+			str_replace( 'We use cookies', 'We use Cookies', Settings::OLD_MESSAGES[0] ),
+			str_replace( 'Cookie-Einstellungen', 'Cookie-Einstellung', Settings::OLD_MESSAGES[1] ),
+		];
+		foreach ( $edited as $i => $message ) {
+			bfconsent_test_reset();
+			update_option( Settings::OPTION, $this->stored_by_120( $message ) );
+			Settings::upgrade();
+			$this->assertSame( $message, get_option( Settings::OPTION )['message'], 'edited message ' . $i . ' kept as written' );
+			$this->assertSame( Settings::DB_VERSION, get_option( Settings::DB_VERSION_OPTION ) );
+		}
+	}
+
+	public function test_upgrade_leaves_the_new_default_and_a_custom_message_alone(): void {
+		$new = Settings::defaults()['message'];
+		update_option( Settings::OPTION, $this->stored_by_120( $new ) );
+		Settings::upgrade();
+		$this->assertSame( $new, get_option( Settings::OPTION )['message'] );
+
+		bfconsent_test_reset();
+		update_option( Settings::OPTION, $this->stored_by_120( 'Our own <b>message</b>.' ) );
+		Settings::upgrade();
+		$this->assertSame( 'Our own <b>message</b>.', get_option( Settings::OPTION )['message'] );
+	}
+
+	public function test_upgrade_on_a_site_with_no_settings_or_no_message_writes_only_the_version(): void {
+		Settings::upgrade();
+		$this->assertFalse( get_option( Settings::OPTION ), 'no settings option is created' );
+		$this->assertSame( Settings::DB_VERSION, get_option( Settings::DB_VERSION_OPTION ) );
+
+		bfconsent_test_reset();
+		update_option( Settings::OPTION, [ 'position' => 'bottom' ] );
+		Settings::upgrade();
+		$this->assertSame( [ 'position' => 'bottom' ], get_option( Settings::OPTION ) );
+
+		bfconsent_test_reset();
+		update_option( Settings::OPTION, 'garbage' );
+		Settings::upgrade();
+		$this->assertSame( 'garbage', get_option( Settings::OPTION ) );
+	}
+
+	public function test_upgrade_runs_once(): void {
+		update_option( Settings::OPTION, $this->stored_by_120( Settings::OLD_MESSAGES[0] ) );
+		Settings::upgrade();
+		$this->assertArrayNotHasKey( 'message', get_option( Settings::OPTION ) );
+		// The owner later pastes the old text back on purpose: it is theirs now.
+		update_option( Settings::OPTION, $this->stored_by_120( Settings::OLD_MESSAGES[0] ) );
+		Settings::upgrade();
+		$this->assertSame( Settings::OLD_MESSAGES[0], get_option( Settings::OPTION )['message'], 'a later save is not touched' );
+		// A newer recorded version is not run either.
+		update_option( Settings::DB_VERSION_OPTION, '9.0.0' );
+		Settings::upgrade();
+		$this->assertSame( '9.0.0', get_option( Settings::DB_VERSION_OPTION ) );
+	}
+
+	public function test_upgrade_runs_per_site_on_a_network(): void {
+		$GLOBALS['bfct']['multisite'] = true;
+		$GLOBALS['bfct']['sites']     = [
+			1 => [ Settings::OPTION => $this->stored_by_120( Settings::OLD_MESSAGES[0] ) ],
+			2 => [ Settings::OPTION => $this->stored_by_120( Settings::OLD_MESSAGES[0] ) ],
+		];
+		$GLOBALS['bfct']['options']   = $GLOBALS['bfct']['sites'][1];
+		// The first request to site 1 upgrades site 1 only.
+		Settings::upgrade();
+		$this->assertArrayNotHasKey( 'message', get_option( Settings::OPTION ) );
+		switch_to_blog( 2 );
+		$this->assertSame( Settings::OLD_MESSAGES[0], get_option( Settings::OPTION )['message'], 'site 2 not touched by site 1' );
+		$this->assertFalse( get_option( Settings::DB_VERSION_OPTION ), 'site 2 has its own version' );
+		// Site 2's own first request upgrades it.
+		Settings::upgrade();
+		$this->assertArrayNotHasKey( 'message', get_option( Settings::OPTION ) );
+		restore_current_blog();
+	}
+
+	public function test_upgrade_writes_no_output(): void {
+		update_option( Settings::OPTION, $this->stored_by_120( Settings::OLD_MESSAGES[0] ) );
+		$this->assertSame( '', $this->capture( static fn() => Settings::upgrade() ) );
 	}
 }

@@ -2,7 +2,7 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: BlueFairy Consent 1.3.0\n"
+"Project-Id-Version: BlueFairy Consent 1.3.1\n"
 "Report-Msgid-Bugs-To: https://bluefairydevelopment.com/contact/\n"
 "Last-Translator: Blue Fairy Development\n"
 "Language-Team: Spanish (Spain)\n"
@@ -11,8 +11,8 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Language: es_ES\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
-"POT-Creation-Date: 2026-11-10T06:28:48+00:00\n"
-"PO-Revision-Date: 2026-11-10 00:00+0000\n"
+"POT-Creation-Date: 2026-12-22T00:00:00+00:00\n"
+"PO-Revision-Date: 2026-12-22 00:00+0000\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: bluefairy-consent\n"
 
@@ -204,22 +204,29 @@ msgstr "Finalidad"
 msgid "Duration"
 msgstr "Duración"
 
-#: includes/Settings.php:34
+#: includes/Settings.php:58
 msgid "We respect your privacy"
 msgstr "Respetamos tu privacidad"
 
-#: includes/Settings.php:35
-msgid "We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose Accept All to allow analytics cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available in Cookie settings, where you can change your mind at any time."
-msgstr "Usamos cookies para que este sitio funcione y, con tu permiso, para medir cómo se usa. Usamos Google Consent Mode, que comunica a las etiquetas de Google lo que has elegido. Elige «Aceptar todo» para permitir las cookies de análisis o «Rechazar todo» para rechazar todo lo que no sea esencial. En la Configuración de cookies tienes una lista de todas las cookies que usamos, y allí puedes cambiar de opinión en cualquier momento."
+#. translators: "Cookie list" is the label of the banner control that opens the list of cookies: use the same translation as that label. While the floating button is on, the sentence "You can change your mind at any time from %s." follows this message.
+#: includes/Settings.php:60
+msgid "We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose Accept All to allow analytics cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available under Cookie list."
+msgstr "Usamos cookies para que este sitio funcione y, con tu permiso, para medir cómo se usa. Usamos Google Consent Mode, que comunica a las etiquetas de Google lo que has elegido. Elige «Aceptar todo» para permitir las cookies de análisis o «Rechazar todo» para rechazar todo lo que no sea esencial. En «Lista de cookies» tienes una lista de todas las cookies que usamos."
 
-#: includes/Settings.php:36
+#: includes/Settings.php:61
 msgid "Accept All"
 msgstr "Aceptar todo"
 
-#: includes/Settings.php:37
+#: includes/Settings.php:62
 msgid "Reject All"
 msgstr "Rechazar todo"
 
-#: includes/Settings.php:38
+#: includes/Settings.php:63
 msgid "Cookie settings"
 msgstr "Configuración de cookies"
+
+#. translators: %s: the label of the floating button that reopens the banner, as the site owner set it ("Cookie settings" by default). Keep any quotation marks you use around labels in this language.
+#: includes/Settings.php:115
+#, php-format
+msgid "You can change your mind at any time from %s."
+msgstr "Puedes cambiar de opinión en cualquier momento desde «%s»."

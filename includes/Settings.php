@@ -24,6 +24,38 @@ final class Settings {
 	public const TRANSLATED = [ 'title', 'message', 'accept_label', 'reject_label', 'settings_label' ];
 
 	/**
+	 * Option holding the settings layout this site has been brought up to.
+	 * Each site of a network has its own.
+	 */
+	public const DB_VERSION_OPTION = 'bfconsent_db_version';
+
+	/**
+	 * The layout upgrade() brings a site up to.
+	 */
+	public const DB_VERSION = '1.3.1';
+
+	/**
+	 * Stored with a message the owner saved as their own although it reads
+	 * like the default without the "change your mind" sentence: they deleted
+	 * that sentence. all() then shows the message exactly as written instead
+	 * of adding the sentence back.
+	 */
+	public const MESSAGE_AS_WRITTEN = 'message_as_written';
+
+	/**
+	 * The default message of 1.1.0 to 1.3.0, word for word, in English and in
+	 * the German, French and Spanish shipped with 1.3.0. It sent visitors to
+	 * Cookie settings for the list of cookies. 1.1.0 to 1.2.x stored every
+	 * text on save, so a site that saved its settings then holds it unedited.
+	 */
+	public const OLD_MESSAGES = [
+		'We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose Accept All to allow analytics cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available in Cookie settings, where you can change your mind at any time.',
+		'Wir verwenden Cookies, um diese Website zu betreiben und, mit Ihrer Erlaubnis, um zu messen, wie sie genutzt wird. Wir verwenden den Google Consent Mode, der Google-Tags mitteilt, was Sie gewählt haben. Wählen Sie „Alle akzeptieren“, um Analyse-Cookies zu erlauben, oder „Alle ablehnen“, um alles abzulehnen, was nicht unbedingt erforderlich ist. Eine Liste aller Cookies, die wir verwenden, finden Sie in den Cookie-Einstellungen, wo Sie Ihre Entscheidung jederzeit ändern können.',
+		'Nous utilisons des cookies pour faire fonctionner ce site et, avec votre permission, pour mesurer son utilisation. Nous utilisons Google Consent Mode, qui indique aux balises Google ce que vous avez choisi. Choisissez « Tout accepter » pour autoriser les cookies d’analyse ou « Tout refuser » pour refuser tout ce qui n’est pas essentiel. La liste de tous les cookies que nous utilisons est disponible dans les Paramètres des cookies, où vous pouvez changer d’avis à tout moment.',
+		'Usamos cookies para que este sitio funcione y, con tu permiso, para medir cómo se usa. Usamos Google Consent Mode, que comunica a las etiquetas de Google lo que has elegido. Elige «Aceptar todo» para permitir las cookies de análisis o «Rechazar todo» para rechazar todo lo que no sea esencial. En la Configuración de cookies tienes una lista de todas las cookies que usamos, y allí puedes cambiar de opinión en cualquier momento.',
+	];
+
+	/**
 	 * Default settings. Wording is a template for the site owner to review with
 	 * their own legal adviser; it is not legal advice.
 	 *
@@ -32,7 +64,8 @@ final class Settings {
 	public static function defaults(): array {
 		return [
 			'title'                        => __( 'We respect your privacy', 'bluefairy-consent' ),
-			'message'                      => __( 'We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose Accept All to allow analytics cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available in Cookie settings, where you can change your mind at any time.', 'bluefairy-consent' ),
+			/* translators: "Cookie list" is the label of the banner control that opens the list of cookies: use the same translation as that label. While the floating button is on, the sentence "You can change your mind at any time from %s." follows this message. */
+			'message'                      => __( 'We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose Accept All to allow analytics cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available under Cookie list.', 'bluefairy-consent' ),
 			'accept_label'                 => __( 'Accept All', 'bluefairy-consent' ),
 			'reject_label'                 => __( 'Reject All', 'bluefairy-consent' ),
 			'settings_label'               => __( 'Cookie settings', 'bluefairy-consent' ),
@@ -60,7 +93,69 @@ final class Settings {
 		if ( ! is_array( $saved ) ) {
 			$saved = [];
 		}
-		return array_merge( self::defaults(), array_intersect_key( $saved, self::defaults() ) );
+		$defaults = self::defaults();
+		$all      = array_merge( $defaults, array_intersect_key( $saved, $defaults ) );
+		if ( $all['message'] === $defaults['message'] && empty( $saved[ self::MESSAGE_AS_WRITTEN ] ) ) {
+			$all['message'] = self::with_reopen_sentence( (string) $defaults['message'], $all );
+		}
+		return $all;
+	}
+
+	/**
+	 * The default message as these settings show it: the translated message,
+	 * then, while the floating button is on, a sentence naming the button by
+	 * its label. With the button off the sentence is left out, so the message
+	 * never names a control that is not there.
+	 *
+	 * @param array<string, mixed> $s Settings (reopen_button, settings_label).
+	 */
+	public static function default_message( array $s ): string {
+		return self::with_reopen_sentence( (string) self::defaults()['message'], $s );
+	}
+
+	/**
+	 * The sentence that names the floating button by its label.
+	 *
+	 * @param string $label The button's label (settings_label).
+	 */
+	public static function reopen_sentence( string $label ): string {
+		/* translators: %s: the label of the floating button that reopens the banner, as the site owner set it ("Cookie settings" by default). Keep any quotation marks you use around labels in this language. */
+		return sprintf( __( 'You can change your mind at any time from %s.', 'bluefairy-consent' ), $label );
+	}
+
+	/**
+	 * A message followed by the reopen sentence when the button is on.
+	 *
+	 * @param string               $message The message without the sentence.
+	 * @param array<string, mixed> $s       Settings (reopen_button, settings_label).
+	 */
+	private static function with_reopen_sentence( string $message, array $s ): string {
+		$label = trim( (string) ( $s['settings_label'] ?? '' ) );
+		if ( empty( $s['reopen_button'] ) || '' === $label ) {
+			return $message;
+		}
+		return $message . ' ' . self::reopen_sentence( $label );
+	}
+
+	/**
+	 * Once per site, on the first request after an update to 1.3.1: a stored
+	 * message that is exactly one of OLD_MESSAGES is removed from the option,
+	 * so the current default shows, in the site language, as for any message
+	 * left unchanged since 1.3.0. A message that differs by even one character
+	 * is kept. Writes no output. Runs on plugins_loaded, before the settings
+	 * screen registers its sanitiser.
+	 */
+	public static function upgrade(): void {
+		$done = get_option( self::DB_VERSION_OPTION, '' );
+		if ( is_string( $done ) && '' !== $done && version_compare( $done, self::DB_VERSION, '>=' ) ) {
+			return;
+		}
+		$saved = get_option( self::OPTION, null );
+		if ( is_array( $saved ) && isset( $saved['message'] ) && in_array( $saved['message'], self::OLD_MESSAGES, true ) ) {
+			unset( $saved['message'] );
+			update_option( self::OPTION, $saved );
+		}
+		update_option( self::DB_VERSION_OPTION, self::DB_VERSION );
 	}
 
 	/**
@@ -81,7 +176,11 @@ final class Settings {
 	 */
 	public static function sanitize( mixed $input ): array {
 		$input = is_array( $input ) ? $input : [];
-		$out   = self::defaults();
+		// What the settings screen showed before this save, for the default message check below.
+		$before = self::all();
+		$stored = get_option( self::OPTION, [] );
+		$stored = is_array( $stored ) ? $stored : [];
+		$out    = self::defaults();
 		foreach ( [ 'title', 'accept_label', 'reject_label', 'settings_label' ] as $key ) {
 			if ( isset( $input[ $key ] ) && '' !== trim( (string) $input[ $key ] ) ) {
 				$out[ $key ] = sanitize_text_field( (string) $input[ $key ] );
@@ -104,7 +203,34 @@ final class Settings {
 
 		$out['disable_wc_order_attribution'] = ! empty( $input['disable_wc_order_attribution'] );
 		$defaults                            = self::defaults();
+		$submitted                           = isset( $input['message'] ) && '' !== trim( (string) $input['message'] );
+		$bare                                = wp_kses( (string) $defaults['message'], self::allowed_html() );
+		// The owner's own message, shown as written even though it reads like
+		// the default: either the bare default (without the "change your mind"
+		// sentence) is saved while the settings before the save would add that
+		// sentence (button on, a label), as when the owner deletes only that
+		// sentence, or the message was already kept that way and is saved
+		// unchanged. A deleted sentence stays deleted (WPMAP-543 cure 3, M-1).
+		$as_written = $submitted && (
+			( $out['message'] === $bare && self::with_reopen_sentence( (string) $defaults['message'], $before ) !== (string) $defaults['message'] )
+			|| ( ! empty( $stored[ self::MESSAGE_AS_WRITTEN ] ) && isset( $stored['message'] ) && wp_kses( (string) $stored['message'], self::allowed_html() ) === $out['message'] )
+		);
+		if ( $as_written ) {
+			$out[ self::MESSAGE_AS_WRITTEN ] = true;
+		} else {
+			// The default message as the screen showed it, or as it reads with the
+			// button and label just saved, is still the default: not stored, so it
+			// keeps following the site language, the label and the button.
+			foreach ( [ $before, $out ] as $shown ) {
+				if ( wp_kses( self::with_reopen_sentence( (string) $defaults['message'], $shown ), self::allowed_html() ) === $out['message'] ) {
+					$out['message'] = $defaults['message'];
+				}
+			}
+		}
 		foreach ( self::TRANSLATED as $key ) {
+			if ( 'message' === $key && $as_written ) {
+				continue;
+			}
 			if ( $out[ $key ] === $defaults[ $key ] ) {
 				unset( $out[ $key ] );
 			}

@@ -16,15 +16,44 @@
 	bottom: 16px;
 	max-width: 440px;
 	width: calc(100% - 32px);
+	/* Short windows and zoom (WPMAP-543): at most half the window's height
+	   when it is 480px tall or less, and the window's height less 240px
+	   above that (portrait: less 64px, below), so the page stays visible
+	   above the banner. The rest scrolls inside. svh: the height does not
+	   jump as a phone's toolbar shows and hides. */
 	max-height: calc(100vh - 32px);
+	max-height: max(50vh, 100vh - 240px);
+	max-height: max(50svh, 100svh - 240px);
 	overflow: auto;
-	background: var(--bfc-bg);
+	overscroll-behavior: contain;
+	/* Keyboard focus scrolled into view inside the banner keeps its outline clear of the edge. */
+	scroll-padding: 12px 0;
+	/* Shadows at the top and bottom edge while there is more to scroll to:
+	   the two local layers travel with the content and hide them at each end. */
+	background:
+		linear-gradient(var(--bfc-bg) 30%, transparent) center top / 100% 40px no-repeat local,
+		linear-gradient(transparent, var(--bfc-bg) 70%) center bottom / 100% 40px no-repeat local,
+		radial-gradient(farthest-side at 50% 0, rgba(0, 0, 0, .22), transparent) center top / 100% 12px no-repeat scroll,
+		radial-gradient(farthest-side at 50% 100%, rgba(0, 0, 0, .22), transparent) center bottom / 100% 12px no-repeat scroll,
+		var(--bfc-bg);
 	border: 1px solid var(--bfc-line);
 	border-radius: 10px;
 	box-shadow: 0 10px 30px rgba(0, 0, 0, .18);
 	padding: 20px;
 }
-#bfc-banner[hidden], .bfc-reopen[hidden] { display: none; }
+#bfc-banner[hidden], .bfc-reopen[hidden], .bfc-spacer[hidden], .bfc-reopen-room[hidden] { display: none; }
+/* A narrow portrait window (a phone held upright) is tall enough for the
+   whole banner; only keep a strip of page above it (WPMAP-543). */
+@media (orientation: portrait) and (min-height: 481px) {
+	/* --bfc-top-inset: the theme's scroll-padding-top (a sticky header), set by consent.js. */
+	#bfc-banner { max-height: calc(100vh - 64px - var(--bfc-top-inset, 0px)); max-height: calc(100svh - 64px - var(--bfc-top-inset, 0px)); }
+}
+/* More to scroll to below: a line in the accent colour along the bottom edge
+   (consent.js sets the class). It is painted inside the bottom padding, under
+   any content scrolling across it. */
+#bfc-banner.bfc--more { box-shadow: 0 10px 30px rgba(0, 0, 0, .18), inset 0 -3px 0 var(--bfc-accent); }
+/* The positions name screen corners, so they stay physical on a
+   right-to-left site: bottom-left is at the left there too (WPMAP-589). */
 .bfc--bottom-left { left: 16px; }
 .bfc--bottom-right { right: 16px; }
 #bfc-banner.bfc--bottom { left: 50%; transform: translateX(-50%); max-width: 760px; }
@@ -82,5 +111,37 @@
 }
 .bfc-cookies { overflow-x: auto; margin: 0 0 14px; color: var(--bfc-muted); font-size: 13px; }
 .bfc-cookies summary { cursor: pointer; color: var(--bfc-accent); text-decoration: underline; }
+/* Inset, so the box's horizontal scrolling cannot clip the focus ring. */
+.bfc-cookies summary:focus-visible { outline: 3px solid var(--bfc-fg); outline-offset: -3px; }
 .bfc-cookies table, .bfc-cookie-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
-.bfc-cookie-table th, .bfc-cookie-table td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--bfc-line); vertical-align: top; }
+/* start, not left: on a right-to-left site the cells read from the right (WPMAP-589). */
+.bfc-cookie-table th, .bfc-cookie-table td { text-align: start; padding: 4px 6px; border-bottom: 1px solid var(--bfc-line); vertical-align: top; }
+/* Short screens: a phone held sideways, or 400% zoom of a desktop window (WPMAP-543). */
+@media (max-height: 480px) {
+	#bfc-banner { bottom: 8px; width: calc(100% - 16px); padding: 12px 14px; }
+	#bfc-banner.bfc--bottom-left { left: 8px; }
+	#bfc-banner.bfc--bottom-right { right: 8px; }
+	#bfc-banner .bfc-title { font-size: 16px; margin-bottom: 4px; }
+	#bfc-banner .bfc-message, #bfc-banner .bfc-cookies { margin-bottom: 10px; }
+}
+/* Phones held upright (WPMAP-543): a compact banner, so its title, message
+   and buttons fit in the height a phone leaves it (320px with the default
+   message at 360 x 640) and the buttons are not left below an inner scroll.
+   Nothing is cut: the message stays whole, text (the opened Cookie list
+   included) is 13px or more, the title 16px, every
+   button at least 36px tall (WCAG 2.5.8 asks for 24). The buttons share a
+   row while they fit and keep their reading order; one that does not fit
+   takes the next row. */
+@media (orientation: portrait) and (max-width: 480px) {
+	#bfc-banner { bottom: 8px; width: calc(100% - 16px); padding: 10px 12px; }
+	#bfc-banner.bfc--bottom-left { left: 8px; }
+	#bfc-banner.bfc--bottom-right { right: 8px; }
+	#bfc-banner .bfc-title { font-size: 16px; margin-bottom: 4px; }
+	#bfc-banner .bfc-message { font-size: 13px; line-height: 1.45; margin-bottom: 8px; }
+	#bfc-banner .bfc-cookies { margin-bottom: 8px; }
+	#bfc-banner .bfc-actions { gap: 6px; }
+	#bfc-banner .bfc-btn { flex: 1 1 auto; min-width: auto; min-height: 36px; padding: 6px 8px; font-size: 13px; }
+	/* The opened Cookie list too (12px elsewhere); the cookie names' monospace
+	   would otherwise be drawn smaller than the cells around it. */
+	#bfc-banner .bfc-cookies table, #bfc-banner .bfc-cookie-table, #bfc-banner .bfc-cookie-table code { font-size: 13px; }
+}
