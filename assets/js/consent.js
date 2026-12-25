@@ -952,15 +952,29 @@
 	// Ends the watch on the control focused last, while there is one.
 	var endWatch = null;
 
-	/** Whether a key only types in the focused field: it scrolls nothing. */
-	function types( e, el ) {
-		return e.type === 'keydown' && /^(.|Shift|Process|Unidentified)$/.test( e.key ) && el.matches( 'input,textarea,select,[contenteditable]' );
+	/**
+	 * Whether a key pressed in the focused control can scroll the page. Typing,
+	 * Enter, Ctrl and the like cannot; nor can an arrow or Space that the
+	 * control uses itself.
+	 */
+	function scrolls( key, el ) {
+		if ( /^Page(Up|Down)$/.test( key ) ) {
+			return true;
+		}
+		var press = /^(checkbox|button|submit|reset|image|file)$/;
+		if ( el.isContentEditable || ( el.matches( 'input,textarea,select' ) && ! press.test( el.type ) ) ) {
+			return false;
+		}
+		if ( key === ' ' ) {
+			return ! el.matches( 'input,button,summary,[role="button"]' );
+		}
+		return /^(Arrow(Up|Down|Left|Right)|Home|End)$/.test( key );
 	}
 
 	/**
 	 * Keep a control that has just been focused clear while the browser
-	 * scrolls to it, until the visitor does something: their own scrolling is
-	 * never undone.
+	 * scrolls to it, until the visitor scrolls the page themselves (wheel,
+	 * touch, mouse press or a key that scrolls): that is not undone.
 	 *
 	 * Without smooth scrolling: look after any scroll that comes shortly after
 	 * the focus (Safari's engine can scroll a frame or more late).
@@ -968,7 +982,9 @@
 	 * With it: look each time scrolling ends (scrollend, or no scroll event
 	 * for 150 ms, for a browser without it), not only the first time. That
 	 * may be the end of an earlier scroll, with the one to this control still
-	 * running. If nothing scrolls, look once after 600 ms. reveal() does
+	 * running. If nothing scrolls, look once after 600 ms, and once more when
+	 * the time is up. Scrolling of a box that does not hold the control (a
+	 * carousel) says nothing about it and is ignored. reveal() does
 	 * nothing when the control is clear or the page can scroll no further, so
 	 * its own scroll does not start another.
 	 *
@@ -988,7 +1004,14 @@
 			}
 			reveal( el );
 		};
-		var scrolled = function () {
+		// Whether what scrolled (the page, or a box in it) holds the control.
+		var moved = function ( e ) {
+			return ! e.target.contains || e.target.contains( el );
+		};
+		var scrolled = function ( e ) {
+			if ( ! moved( e ) ) {
+				return;
+			}
 			if ( ! smooth ) {
 				look();
 				return;
@@ -996,17 +1019,28 @@
 			window.clearTimeout( quiet );
 			quiet = window.setTimeout( look, 150 );
 		};
+		var ended = function ( e ) {
+			if ( moved( e ) ) {
+				look();
+			}
+		};
 		var acted = function ( e ) {
-			// Typing in a field while the page still scrolls to it is not a move.
-			if ( ! smooth || ! types( e, el ) ) {
+			// A key that scrolls nothing does not stop the browser's own scroll.
+			if ( ! smooth || e.type !== 'keydown' || scrolls( e.key, el ) ) {
 				stop();
 			}
+		};
+		var last = function () {
+			if ( smooth ) {
+				look();
+			}
+			stop();
 		};
 		var stop = function () {
 			window.clearTimeout( quiet );
 			window.clearTimeout( limit );
 			window.removeEventListener( 'scroll', scrolled, true );
-			window.removeEventListener( 'scrollend', look, true );
+			window.removeEventListener( 'scrollend', ended, true );
 			inputs.forEach( function ( type ) {
 				window.removeEventListener( type, acted, true );
 			} );
@@ -1020,14 +1054,14 @@
 		endWatch = stop;
 		window.addEventListener( 'scroll', scrolled, passive );
 		if ( smooth ) {
-			window.addEventListener( 'scrollend', look, passive );
+			window.addEventListener( 'scrollend', ended, passive );
 			quiet = window.setTimeout( look, 600 );
 		}
 		inputs.forEach( function ( type ) {
 			window.addEventListener( type, acted, passive );
 		} );
 		// Smooth: longer than any browser's scroll takes, page growth included.
-		limit = window.setTimeout( stop, smooth ? 3000 : 300 );
+		limit = window.setTimeout( last, smooth ? 3000 : 300 );
 	}
 
 	var api = {
