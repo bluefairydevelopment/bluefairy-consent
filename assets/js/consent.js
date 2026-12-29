@@ -1256,6 +1256,10 @@
 		return e && e.isTrusted && /^(click|keydown|keyup)$/.test( e.type ) ? e.target : null;
 	}
 
+	// The banner opened by itself with nothing focused, and the visitor has not
+	// moved into the page since: the first Tab goes to the banner.
+	var firstTab = false;
+
 	/** Whether nothing on the page has focus. */
 	function nothingFocused() {
 		var el = document.activeElement;
@@ -1315,6 +1319,7 @@
 		if ( ! b ) {
 			return;
 		}
+		firstTab = false;
 		if ( b.hidden || from ) {
 			opener = from;
 		}
@@ -1340,6 +1345,9 @@
 			// the banner's first control, not to the top of the page.
 			title.focus( { preventScroll: true } );
 			title.blur();
+			// Safari's engine forgets that place: the Tab key itself is
+			// watched for as well (firstTab, in start-up).
+			firstTab = true;
 		}
 	}
 
@@ -1458,6 +1466,7 @@
 			// Focus coming back to where it was when the page lost it.
 			var back = el === leftAt;
 			leftAt = null;
+			firstTab = false;
 			if ( ! back && endWatch ) {
 				endWatch();
 			}
@@ -1512,12 +1521,19 @@
 		[ 'mousedown', 'touchstart' ].forEach( function ( type ) {
 			document.addEventListener( type, function () {
 				lastKey = false;
+				// From here the next Tab goes on from where they pressed.
+				firstTab = false;
 			}, { capture: true, passive: true } );
 		} );
 		document.addEventListener( 'keydown', function ( e ) {
 			var b = banner();
 			if ( e.key === 'Escape' && b && ! b.hidden && current() ) {
 				api.close();
+			}
+			if ( e.key === 'Tab' && ! e.shiftKey && firstTab && b && ! b.hidden && nothingFocused() ) {
+				// Only the start: the browser's own Tab then moves on from the
+				// title to the banner's first control.
+				document.getElementById( 'bfc-title' ).focus( { preventScroll: true } );
 			}
 		} );
 
