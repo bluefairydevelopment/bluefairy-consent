@@ -70,6 +70,7 @@ That is WooCommerce's Order Attribution. Tick **Turn off WooCommerce order attri
 * Keyboard and screen reader visitors: after a choice, focus goes back to the link or button that opened the banner, or to the floating button, and a screen reader says that the choice was saved. A banner that opens by itself no longer takes focus from a field the visitor is typing in.
 * The outline that shows keyboard focus on the floating button can now be seen on dark pages as well as light ones.
 * After you raise the policy version, a visitor who has chosen again is no longer asked once more on pages your page cache still holds from before the change.
+* A visitor who has already chosen and opens the banner again now sees what they allow and a Close button, so they can read it without choosing again. It is not shown before a choice is made.
 * Checked in Safari's engine (WebKit) as well as Chrome's before release.
 
 = 1.3.0 =

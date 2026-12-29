@@ -1282,6 +1282,29 @@
 	}
 
 	/**
+	 * For a visitor who has chosen, show in the banner what they allow now and
+	 * the Close button. Never before a choice: there is no way round it.
+	 */
+	function showNow( b ) {
+		var row = b.querySelector( '.bfc-now' );
+		var rec = current();
+		if ( ! row ) {
+			return;
+		}
+		row.hidden = ! rec;
+		if ( ! rec ) {
+			return;
+		}
+		var text = row.querySelector( '.bfc-now__text' );
+		var names = slugs().filter( function ( slug ) {
+			return allowed( slug, rec.c );
+		} ).map( function ( slug ) {
+			return text.getAttribute( 'data-bfc-label-' + slug ) || slug;
+		} ).join( text.getAttribute( 'data-bfc-separator' ) );
+		text.textContent = grantsOptional( rec.c ) ? text.getAttribute( 'data-bfc-some' ).split( '%s' ).join( names ) : text.getAttribute( 'data-bfc-none' );
+	}
+
+	/**
 	 * Open the banner.
 	 *
 	 * @param {boolean}      person Whether a person asked for it. Then focus goes to its title.
@@ -1295,6 +1318,7 @@
 		if ( b.hidden || from ) {
 			opener = from;
 		}
+		showNow( b );
 		b.hidden = false;
 		saySaved();
 		showReopen( false );
@@ -1418,6 +1442,10 @@
 				api.acceptAll();
 			} else if ( action === 'reject' ) {
 				api.rejectAll();
+			} else if ( action === 'close' ) {
+				if ( current() ) {
+					api.close();
+				}
 			} else if ( ! action ) {
 				e.preventDefault();
 				show( true, t );

@@ -112,7 +112,7 @@ msgid "Treat a browser GPC signal as Reject All."
 msgstr ""
 
 #: includes/Admin.php:86
-#: includes/Frontend.php:134
+#: includes/Frontend.php:135
 msgid "Cookie list"
 msgstr "Cookie-Liste"
 
@@ -169,43 +169,58 @@ msgid "Privacy policy"
 msgstr "Datenschutzerklärung"
 
 #. translators: Read out by screen readers right after the visitor presses Accept, Reject or Save.
-#: includes/Frontend.php:148
+#: includes/Frontend.php:150
 msgid "Your cookie choice was saved."
 msgstr "Ihre Cookie-Auswahl wurde gespeichert."
 
-#: includes/Frontend.php:174
+#. translators: Shown to a visitor who reopens the cookie banner. %s: the categories they allow now, separated by commas, for example "Necessary, Analytics".
+#: includes/Frontend.php:161
+#, php-format
+msgid "You allow these cookies: %s."
+msgstr "Sie erlauben diese Cookies: %s."
+
+#: includes/Frontend.php:163
+msgid "You allow only the necessary cookies."
+msgstr "Sie erlauben nur die notwendigen Cookies."
+
+#. translators: Button that closes the cookie banner and leaves the visitor's choice as it is.
+#: includes/Frontend.php:169
+msgid "Close"
+msgstr "Schließen"
+
+#: includes/Frontend.php:196
 msgid "This site"
 msgstr "Diese Website"
 
-#: includes/Frontend.php:175
+#: includes/Frontend.php:197
 msgid "Remembers your cookie choice"
 msgstr "Speichert Ihre Cookie-Auswahl"
 
 #. translators: %d: number of days
-#: includes/Frontend.php:177
+#: includes/Frontend.php:199
 #, php-format
 msgid "%d day"
 msgid_plural "%d days"
 msgstr[0] "%d Tag"
 msgstr[1] "%d Tage"
 
-#: includes/Frontend.php:194
+#: includes/Frontend.php:216
 msgid "Cookie"
 msgstr "Cookie"
 
-#: includes/Frontend.php:194
+#: includes/Frontend.php:216
 msgid "Category"
 msgstr "Kategorie"
 
-#: includes/Frontend.php:194
+#: includes/Frontend.php:216
 msgid "Provider"
 msgstr "Anbieter"
 
-#: includes/Frontend.php:194
+#: includes/Frontend.php:216
 msgid "Purpose"
 msgstr "Zweck"
 
-#: includes/Frontend.php:194
+#: includes/Frontend.php:216
 msgid "Duration"
 msgstr "Dauer"
 

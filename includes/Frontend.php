@@ -130,6 +130,7 @@ final class Frontend {
 
 		$html  = '<div id="bfc-banner" class="bfc bfc--' . esc_attr( $position ) . '" role="region" aria-labelledby="bfc-title" hidden>';
 		$html .= '<h2 id="bfc-title" class="bfc-title" tabindex="-1">' . esc_html( (string) $s['title'] ) . '</h2>';
+		$html .= self::current_choice_html();
 		$html .= '<p class="bfc-message">' . wp_kses( (string) $s['message'], Settings::allowed_html() ) . $privacy . '</p>';
 		$html .= '<details class="bfc-cookies"><summary>' . esc_html__( 'Cookie list', 'bluefairy-consent' ) . '</summary>' . self::cookie_table() . '</details>';
 		$html .= $body;
@@ -148,6 +149,24 @@ final class Frontend {
 		/* translators: Read out by screen readers right after the visitor presses Accept, Reject or Save. */
 		$html .= '<div class="bfc-status" role="status" data-bfc-saved="' . esc_attr__( 'Your cookie choice was saved.', 'bluefairy-consent' ) . '"></div>';
 		return $html;
+	}
+
+	/**
+	 * The row for a visitor who has already chosen: what they allow now, and a
+	 * Close button. Printed hidden and without a choice, the same for everyone;
+	 * the script fills it in and shows it.
+	 */
+	private static function current_choice_html(): string {
+		/* translators: Shown to a visitor who reopens the cookie banner. %s: the categories they allow now, separated by commas, for example "Necessary, Analytics". */
+		$some = __( 'You allow these cookies: %s.', 'bluefairy-consent' );
+		$html = '<div class="bfc-now" hidden><p class="bfc-now__text" data-bfc-some="' . esc_attr( $some ) . '"'
+			. ' data-bfc-none="' . esc_attr__( 'You allow only the necessary cookies.', 'bluefairy-consent' ) . '"'
+			. ' data-bfc-separator="' . esc_attr( wp_get_list_item_separator() ) . '"';
+		foreach ( Categories::all() as $slug => $category ) {
+			$html .= ' data-bfc-label-' . esc_attr( $slug ) . '="' . esc_attr( $category['label'] ) . '"';
+		}
+		/* translators: Button that closes the cookie banner and leaves the visitor's choice as it is. */
+		return $html . '></p><button type="button" class="bfc-close" data-bfc-action="close">' . esc_html__( 'Close', 'bluefairy-consent' ) . '</button></div>';
 	}
 
 	/**

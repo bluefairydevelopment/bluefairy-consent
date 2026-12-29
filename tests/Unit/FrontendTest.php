@@ -131,6 +131,27 @@ final class FrontendTest extends TestCase {
 	}
 
 	/**
+	 * Planted break: in current_choice_html() take ` hidden` off the row; the
+	 * first assertion goes red.
+	 */
+	public function test_banner_has_a_hidden_row_with_the_current_choice_and_a_close_button(): void {
+		add_filter( 'bfconsent_test_gettext', static fn( string $t ): string => 'Close' === $t ? 'Zu & weg' : $t );
+		add_filter(
+			'bfconsent_categories',
+			static function ( array $c ): array {
+				$c['marketing'] = [ 'label' => 'Ads "and" more' ];
+				return $c;
+			}
+		);
+		$html = Frontend::banner_html();
+		$this->assertStringContainsString( '</h2><div class="bfc-now" hidden><p class="bfc-now__text" data-bfc-some="You allow these cookies: %s."', $html );
+		$this->assertStringContainsString( ' data-bfc-none="You allow only the necessary cookies."', $html );
+		$this->assertStringContainsString( ' data-bfc-separator=", "', $html );
+		$this->assertStringContainsString( ' data-bfc-label-necessary="Necessary" data-bfc-label-analytics="Analytics" data-bfc-label-marketing="Ads &quot;and&quot; more"></p>', $html );
+		$this->assertStringContainsString( '<button type="button" class="bfc-close" data-bfc-action="close">Zu &amp; weg</button></div>', $html );
+	}
+
+	/**
 	 * Planted break: in banner_html() delete the bfc-status line, or put the
 	 * words in the element's text; the first or the second assertion goes red.
 	 */
