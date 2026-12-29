@@ -96,6 +96,9 @@
 	place-items: center;
 }
 .bfc-reopen.bfc--bottom { left: 16px; }
+/* The button lies on the page, whose colour is not known: a dark ring between
+   two light ones, so one of them shows on any page. */
+.bfc-reopen:focus-visible { box-shadow: 0 0 0 8px var(--bfc-bg); }
 .bfc-settings-link {
 	background: none;
 	border: 0;

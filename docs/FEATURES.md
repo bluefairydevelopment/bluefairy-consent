@@ -39,6 +39,7 @@ The banner never covers the whole page, however small the window or however far 
 
 - **After a choice, focus goes back to where the visitor was.** It returns to the link or button that opened the banner. If the banner opened by itself, or that link is no longer on the page, it goes to the floating settings button. A screen reader says "Your cookie choice was saved."
 - **The banner does not interrupt typing.** When it opens by itself, a form field the visitor is typing in keeps focus. If nothing on the page has focus, the first press of Tab goes to the banner.
+- **The floating button's focus ring shows on any page.** It is dark and light, so it can be seen on light and dark designs.
 
 ## Cookie list
 
