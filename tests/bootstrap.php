@@ -66,6 +66,9 @@ function bfconsent_test_reset(): void {
 		'actions'   => [],
 		'doing'     => [],
 		'transients'=> [],
+		'transient_ends' => [],
+		'registered_styles'  => [],
+		'registered_scripts' => [],
 		'headers'   => [],
 		'routes'    => [],
 		'cli'       => [],
@@ -195,11 +198,18 @@ function delete_option( string $name ): bool {
 	unset( $GLOBALS['bfct']['options'][ $name ] );
 	return true;
 }
+// A transient ends when its time is over. ['clock'] is the time a test sets.
+function bfconsent_test_now(): int { return (int) ( $GLOBALS['bfct']['clock'] ?? time() ); }
 function get_transient( string $name ): mixed {
+	$ends = $GLOBALS['bfct']['transient_ends'][ $name ] ?? 0;
+	if ( 0 !== $ends && $ends < bfconsent_test_now() ) {
+		unset( $GLOBALS['bfct']['transients'][ $name ], $GLOBALS['bfct']['transient_ends'][ $name ] );
+	}
 	return $GLOBALS['bfct']['transients'][ $name ] ?? false;
 }
 function set_transient( string $name, mixed $value, int $exp = 0 ): bool {
-	$GLOBALS['bfct']['transients'][ $name ] = $value;
+	$GLOBALS['bfct']['transients'][ $name ]     = $value;
+	$GLOBALS['bfct']['transient_ends'][ $name ] = $exp > 0 ? bfconsent_test_now() + $exp : 0;
 	return true;
 }
 
@@ -227,13 +237,34 @@ function esc_url_raw( mixed $u ): string {
 function bfconsent_test_less_than( string $t ): string {
 	return (string) preg_replace_callback( '%<[^>]*?((?=<)|>|$)%', static fn( array $m ): string => str_contains( $m[0], '>' ) ? $m[0] : esc_html( $m[0] ), $t );
 }
-function sanitize_text_field( mixed $t ): string { return trim( strip_tags( bfconsent_test_less_than( (string) $t ) ) ); }
-function sanitize_textarea_field( mixed $t ): string { return trim( strip_tags( bfconsent_test_less_than( (string) $t ) ) ); }
+// Core's _sanitize_text_fields(): tags, line ends (unless kept) and percent-encoded characters such as %20 are removed.
+function bfconsent_test_sanitize_text( string $t, bool $keep_newlines ): string {
+	$t = strip_tags( bfconsent_test_less_than( $t ) );
+	$t = trim( $keep_newlines ? $t : (string) preg_replace( '/[\r\n\t ]+/', ' ', $t ) );
+	$found = false;
+	while ( 1 === preg_match( '/%[a-f0-9]{2}/i', $t, $m ) ) {
+		$t     = str_replace( $m[0], '', $t );
+		$found = true;
+	}
+	return $found ? trim( (string) preg_replace( '/ +/', ' ', $t ) ) : $t;
+}
+function sanitize_text_field( mixed $t ): string { return bfconsent_test_sanitize_text( (string) $t, false ); }
+function sanitize_textarea_field( mixed $t ): string { return bfconsent_test_sanitize_text( (string) $t, true ); }
 function sanitize_key( mixed $k ): string { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $k ) ); }
 function sanitize_html_class( mixed $c ): string { return preg_replace( '/[^A-Za-z0-9_-]/', '', (string) $c ); }
 function sanitize_hex_color( string $c ): ?string { return 1 === preg_match( '/^#([A-Fa-f0-9]{3}){1,2}$/', $c ) ? $c : null; }
+// Tags that are not allowed go, and so do an allowed tag's attributes that are not.
 function wp_kses( string $html, array $allowed ): string {
-	return strip_tags( $html, array_map( static fn( $t ) => '<' . $t . '>', array_keys( $allowed ) ) );
+	$html = strip_tags( $html, array_map( static fn( $t ) => '<' . $t . '>', array_keys( $allowed ) ) );
+	return (string) preg_replace_callback(
+		'/<([a-z][a-z0-9]*)(\s[^>]*?)?(\s*\/)?>/i',
+		static function ( array $m ) use ( $allowed ): string {
+			preg_match_all( '/([a-z][a-z0-9_:-]*)(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'>]+))?/i', $m[2] ?? '', $found, PREG_SET_ORDER );
+			$kept = array_filter( $found, static fn( array $a ): bool => ! empty( $allowed[ strtolower( $m[1] ) ][ strtolower( $a[1] ) ] ) );
+			return '<' . $m[1] . implode( '', array_map( static fn( array $a ): string => ' ' . $a[0], $kept ) ) . ( $m[3] ?? '' ) . '>';
+		},
+		$html
+	);
 }
 function wp_json_encode( mixed $data, int $flags = 0 ): string|false { return json_encode( $data, $flags ); }
 function absint( mixed $n ): int { return abs( (int) $n ); }
@@ -249,17 +280,44 @@ function current_time( string $type, bool $gmt = false ): string|int {
 // Assets and output.
 function plugin_dir_path( string $f ): string { return dirname( $f ) . '/'; }
 function plugin_dir_url( string $f ): string { return 'https://example.com/wp-content/plugins/' . basename( dirname( $f ) ) . '/'; }
+// As in core, enqueueing registers a handle only when it is given a file. A handle that
+// is not registered is never printed (so it is not in ['scripts'] or ['styles']), and
+// nothing can be added to it.
+function wp_register_script( string $h, string|false $src, array $deps = [], mixed $ver = false, mixed $args = [] ): bool {
+	$GLOBALS['bfct']['registered_scripts'][ $h ] ??= compact( 'src', 'deps', 'ver', 'args' );
+	return true;
+}
 function wp_enqueue_script( string $h, string $src = '', array $deps = [], mixed $ver = false, mixed $args = [] ): void {
-	$GLOBALS['bfct']['scripts'][ $h ] = compact( 'src', 'deps', 'ver', 'args' );
+	if ( '' !== $src ) {
+		wp_register_script( $h, $src, $deps, $ver, $args );
+	}
+	if ( isset( $GLOBALS['bfct']['registered_scripts'][ $h ] ) ) {
+		$GLOBALS['bfct']['scripts'][ $h ] = $GLOBALS['bfct']['registered_scripts'][ $h ];
+	}
+}
+function wp_register_style( string $h, string|false $src, array $deps = [], mixed $ver = false ): bool {
+	$GLOBALS['bfct']['registered_styles'][ $h ] ??= compact( 'src', 'deps', 'ver' );
+	return true;
 }
 function wp_enqueue_style( string $h, string $src = '', array $deps = [], mixed $ver = false ): void {
-	$GLOBALS['bfct']['styles'][ $h ] = compact( 'src', 'deps', 'ver' );
+	if ( '' !== $src ) {
+		wp_register_style( $h, $src, $deps, $ver );
+	}
+	if ( isset( $GLOBALS['bfct']['registered_styles'][ $h ] ) ) {
+		$GLOBALS['bfct']['styles'][ $h ] = $GLOBALS['bfct']['registered_styles'][ $h ];
+	}
 }
 function wp_style_add_data( string $h, string $key, mixed $value ): bool {
+	if ( ! isset( $GLOBALS['bfct']['registered_styles'][ $h ] ) ) {
+		return false;
+	}
 	$GLOBALS['bfct']['style_data'][ $h ][ $key ] = $value;
 	return true;
 }
 function wp_add_inline_style( string $h, string $css ): bool {
+	if ( ! isset( $GLOBALS['bfct']['registered_styles'][ $h ] ) ) {
+		return false;
+	}
 	$GLOBALS['bfct']['inline'][ 'style:' . $h ] = $css;
 	return true;
 }
@@ -319,7 +377,11 @@ function get_settings_errors( string $setting = '', bool $sanitize = false ): ar
 	$all = $GLOBALS['bfct']['settings_errors'] ?? [];
 	return '' === $setting ? $all : array_values( array_filter( $all, static fn( array $e ): bool => $setting === $e['setting'] ) );
 }
-function current_user_can( string $cap ): bool { return (bool) $GLOBALS['bfct']['can']; }
+// ['can'] is true or false for every capability, or a list of the capabilities refused.
+function current_user_can( string $cap ): bool {
+	$can = $GLOBALS['bfct']['can'];
+	return is_array( $can ) ? ! in_array( $cap, $can, true ) : (bool) $can;
+}
 function settings_fields( string $g ): void { echo '<input type="hidden" name="option_page" value="' . esc_attr( $g ) . '">'; }
 function submit_button( string $text = 'Save Changes' ): void { echo '<input type="submit" value="' . esc_attr( $text ) . '">'; }
 function admin_url( string $path = '' ): string { return 'https://example.com/wp-admin/' . $path; }
