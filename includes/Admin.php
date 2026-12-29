@@ -237,9 +237,10 @@ final class Admin {
 	/**
 	 * A box for a whole number.
 	 *
-	 * @param key-of<Settings::NUMBERS> $key   Setting key.
-	 * @param int                       $value Value.
-	 * @param bool                      $help  The field has a help text (see help()).
+	 * @param string $key   Setting key.
+	 * @param int    $value Value.
+	 * @param bool   $help  The field has a help text (see help()).
+	 * @phpstan-param key-of<Settings::NUMBERS> $key
 	 */
 	private static function number( string $key, int $value, bool $help = false ): string {
 		[ $min, $max ] = Settings::NUMBERS[ $key ];
