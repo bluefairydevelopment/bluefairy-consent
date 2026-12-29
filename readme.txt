@@ -69,6 +69,10 @@ Remove it there and enter the ID here, or wrap that plugin's tag in `type="text/
 
 That is WooCommerce's Order Attribution. Tick **Turn off WooCommerce order attribution** under Settings → Consent, or, if you keep attribution, list the `sbjs_*` cookies in the Cookie list.
 
+= What is deleted when I delete the plugin? =
+
+Its settings: your banner texts, IDs, Cookie list and every other choice under Settings → Consent, on a network for every site. Deactivating keeps them. The choices of your visitors are kept in their own browsers, in the cookie `bfc_consent`, until it expires.
+
 = Where is the readable source of the minified files? =
 
 In the plugin, beside each one: `assets/js/consent.js` for `consent.min.js`, `assets/js/consent-mode.js` for `consent-mode.min.js` and `assets/css/consent.css` for `consent.min.css`. They are made with esbuild. Set `SCRIPT_DEBUG` to `true` in `wp-config.php` to have your site send the readable files.
@@ -80,6 +84,7 @@ In the plugin, beside each one: `assets/js/consent.js` for `consent.min.js`, `as
 == Changelog ==
 
 = 1.3.1 =
+* Clear your page cache after updating: pages it holds from before the update still work the old way.
 * Short windows and zoom: the banner now takes at most half of a short browser window (a phone held sideways, or a browser zoomed to 400%), and on taller windows always leaves room for the page above it; the rest of the banner scrolls. While it is open, links you reach with the Tab key are scrolled clear of it.
 * Phones held upright: the banner is more compact (smaller margins and text, buttons side by side while they fit), so its buttons show without scrolling inside it. The message is never cut short.
 * The floating settings button keeps page links clear: a link you tab to under it is scrolled clear, a link at the very end of the page gets just enough room to be scrolled above it, and the button moves up above a bar pinned to the bottom of the screen.
@@ -105,18 +110,19 @@ In the plugin, beside each one: `assets/js/consent.js` for `consent.min.js`, `as
 * The privacy policy URL is filled in for you from your site's privacy policy page until you save the settings for the first time.
 * Pages load faster: the plugin's scripts and stylesheet are sent in minified copies. The readable files are in the plugin too.
 * Only the banner's own buttons store a choice. A link or button in a post can no longer accept cookies for the visitor.
-* The Policy version setting reminds you to clear your page cache after you raise it.
+* The Policy version setting reminds you to clear your page cache after you raise it. If you save a lower number, a message says which visitors are not asked again.
 * A Global Privacy Control signal the visitor switches on after accepting counts from the first moment of the next page.
-* With the floating button off, keyboard focus goes to the page's content after a choice instead of being lost.
-* Networks with sites in subdirectories: each site now keeps its own choice. Visitors of those sites, except the main one, are asked once more after this update.
+* With the floating button off, keyboard focus goes to the page's content after a choice instead of being lost, also when the page has hidden headings. In Safari focus also goes back after a mouse click on a banner button.
+* Networks with sites in subfolders: each site now keeps its own choice. Visitors of those sites, except the main one, are asked once more after this update.
 * A visitor who changes their choice on an older cached page is not asked again on the next page.
-* Scripts you hold for consent also work on a site with a content security policy (nonce), keep their own onload and onerror, and load faster when there are several.
+* Scripts you hold for consent also work on a site with a content security policy (nonce), keep their own onload and onerror, and load faster when there are several, without slowing the page's own content. A held file marked `nomodule` no longer holds up the scripts behind it.
 * An emptied number box can no longer shorten how long a choice is remembered to one day or ask every visitor again. Remember choice for (days) goes back to 182, Policy version keeps its number, and a message says what was saved.
 * When Accept All allows more than analytics cookies, for example Marketing with BlueFairy Consent Pro, the default message now says optional cookies. A message you edited is kept.
-* The default Cookie list names Google Analytics' cookies only while a Google ID is set. A list you have saved is kept.
+* The default Cookie list names Google Analytics' cookies only while a Google ID is set. Earlier versions stored the default list when you saved the settings; if you never changed it, it follows your IDs again. A list you changed is kept.
+* Percent signs followed by two letters or digits, as in `a%20b`, are kept in the Cookie list, the title and the button labels.
 * Help text for the Message box: when the text follows your other settings, and how to get the default back.
 * The banner opens as it should on a page whose content has a copy of the banner's id.
-* The buttons stay easy to read under the mouse, links in the banner show a clear focus outline, and with a Windows high contrast theme you can see that there is more to scroll to.
+* The buttons stay easy to read under the mouse, with keyboard focus and while pressed, also when your theme gives buttons other colours then. Links in the banner show a clear focus outline, and with a Windows high contrast theme you can see that there is more to scroll to.
 
 = 1.3.0 =
 * Translations: German, French and Spanish for what visitors see (banner, buttons, categories, cookie table headings; the lines of your Cookie list are shown as you wrote them), plus a `.pot` template for other languages. On a new install, or once you save the settings with a default text unchanged, that text follows the site language; texts you have customised are kept as you wrote them.
@@ -136,7 +142,7 @@ In the plugin, beside each one: `assets/js/consent.js` for `consent.min.js`, `as
 == Upgrade Notice ==
 
 = 1.3.1 =
-The banner fits short windows, 400% zoom and phones held upright, and links you tab to are kept clear of it. The default message now points to the Cookie list; a saved copy of the old default message is updated.
+Clear your page cache after updating. On networks with sites in subfolders each site now has its own choice, so visitors of those sites, except the main one, are asked once more. The banner fits short windows, zoom and phones, and an unedited default message is updated.
 
 = 1.3.0 =
 Bundled German, French and Spanish translations. BlueFairy Consent Pro 1.3.0 needs this version for region rules and the cookie scanner.
