@@ -105,7 +105,9 @@
 	text-decoration: underline;
 	cursor: pointer;
 }
-@media (prefers-reduced-motion: no-preference) {
+@media/* Read out by screen readers after a choice, never drawn. Fixed, so it takes no room at the end of the page. */
+.bfc-status { position: fixed; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+ (prefers-reduced-motion: no-preference) {
 	#bfc-banner { animation: bfc-in .2s ease-out; }
 	@keyframes bfc-in { from { opacity: 0; } to { opacity: 1; } }
 }

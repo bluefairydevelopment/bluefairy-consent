@@ -144,6 +144,9 @@ final class Frontend {
 				. '<svg aria-hidden="true" focusable="false" width="22" height="22" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5zm-3.5 7a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm2 6a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm5 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/></svg>'
 				. '</button>';
 		}
+		// Empty until the script puts the words in after a choice: a screen reader reads out a status when it changes.
+		/* translators: Read out by screen readers right after the visitor presses Accept, Reject or Save. */
+		$html .= '<div class="bfc-status" role="status" data-bfc-saved="' . esc_attr__( 'Your cookie choice was saved.', 'bluefairy-consent' ) . '"></div>';
 		return $html;
 	}
 

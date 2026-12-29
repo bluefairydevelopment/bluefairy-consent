@@ -35,6 +35,11 @@ The banner never covers the whole page, however small the window or however far 
 - **What does not fit scrolls inside the banner.** While there is more to read below, a line in your accent colour runs along the banner's bottom edge, and a soft shadow shows at the edge with more to scroll to.
 - **Links are not hidden behind it.** While the banner is open, a link or form field that a keyboard user reaches with the Tab key is scrolled clear of the banner, and below your theme's sticky header if the theme declares one with `scroll-padding-top`. The page goes back to normal when the banner closes.
 
+## Keyboard and screen readers
+
+- **After a choice, focus goes back to where the visitor was.** It returns to the link or button that opened the banner. If the banner opened by itself, or that link is no longer on the page, it goes to the floating settings button. A screen reader says "Your cookie choice was saved."
+- **The banner does not interrupt typing.** When it opens by itself, a form field the visitor is typing in keeps focus. If nothing on the page has focus, the first press of Tab goes to the banner.
+
 ## Cookie list
 
 The default message tells visitors that a list of all cookies is available under **Cookie list** in the banner, and that they can change their mind at any time from the floating button, named by its label (**Cookie settings** unless you change **Settings link text**). If you turn the floating button off, the default message leaves that sentence out, so it never points to a button that is not there; if you add your own link instead, add a sentence naming it to the message. A message you have edited is always shown exactly as you wrote it. That includes deleting only the sentence about changing your mind while the floating button is on: the message is then kept without it, even if you later rename the button or turn it off and on again. Like any message you have edited, it stays in the words you saved and no longer follows the site language. To go back to the default, clear the box and save. Keep the cookie list complete. Under **Settings → Consent → Cookie list** enter one cookie per line:

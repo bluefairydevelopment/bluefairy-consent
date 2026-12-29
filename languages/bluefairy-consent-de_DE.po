@@ -168,6 +168,11 @@ msgstr "Helfen uns zu verstehen, wie Besucher die Website nutzen, zum Beispiel G
 msgid "Privacy policy"
 msgstr "Datenschutzerklärung"
 
+#. translators: Read out by screen readers right after the visitor presses Accept, Reject or Save.
+#: includes/Frontend.php:148
+msgid "Your cookie choice was saved."
+msgstr "Ihre Cookie-Auswahl wurde gespeichert."
+
 #: includes/Frontend.php:174
 msgid "This site"
 msgstr "Diese Website"

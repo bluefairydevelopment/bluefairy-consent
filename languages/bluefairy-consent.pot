@@ -166,6 +166,11 @@ msgstr ""
 msgid "Privacy policy"
 msgstr ""
 
+#. translators: Read out by screen readers right after the visitor presses Accept, Reject or Save.
+#: includes/Frontend.php:148
+msgid "Your cookie choice was saved."
+msgstr ""
+
 #: includes/Frontend.php:174
 msgid "This site"
 msgstr ""

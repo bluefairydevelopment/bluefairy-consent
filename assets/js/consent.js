@@ -15,7 +15,11 @@
  *                          cookie scanner). Ignored while a stored choice
  *                          exists unless force is true. Returns bool.
  *   acceptAll(source) / rejectAll(source)
- *   open() / close()
+ *   open()               -> open the banner. Focus goes to its title only when a
+ *                          person's click or key press is being handled; else
+ *                          the control in use keeps focus
+ *   close()              -> close it; focus that was in it goes back to the
+ *                          control that opened it, else to the floating button
  * Event: document 'bfconsent:change' with detail {choices, previous, source, id, version}.
  * Event: document 'bfconsent:default' with detail {choices} after applyDefault().
  * Event: document 'bfconsent:first-visit' (cancelable) when there is no stored
@@ -1233,6 +1237,91 @@
 		limit = window.setTimeout( last, smooth ? 3000 : 300 );
 	}
 
+	// The control a person used to open the banner, while it is open.
+	var opener = null;
+	// What the visitor hears after a choice, put in place a moment after it.
+	var sayTimer = 0;
+
+	/** The element a person's click or key press, being handled right now, landed on; else null. */
+	function pressed() {
+		var e = window.event;
+		return e && e.isTrusted && /^(click|keydown|keyup)$/.test( e.type ) ? e.target : null;
+	}
+
+	/** Whether nothing on the page has focus. */
+	function nothingFocused() {
+		var el = document.activeElement;
+		return ! el || el === document.body || el === document.documentElement;
+	}
+
+	/**
+	 * Tell screen readers that the choice was saved, or (no argument) take the
+	 * words away. They go in a moment later: a status is read out only when it
+	 * changes, and focus moves first.
+	 */
+	function saySaved( saved ) {
+		var status = document.querySelector( '.bfc-status' );
+		window.clearTimeout( sayTimer );
+		if ( ! status ) {
+			return;
+		}
+		status.textContent = '';
+		if ( saved ) {
+			sayTimer = window.setTimeout( function () {
+				status.textContent = status.getAttribute( 'data-bfc-saved' ) || '';
+			}, 150 );
+		}
+	}
+
+	/**
+	 * Open the banner.
+	 *
+	 * @param {boolean}      person Whether a person asked for it. Then focus goes to its title.
+	 * @param {Element|null} from   The control they used, which gets focus back afterwards.
+	 */
+	function show( person, from ) {
+		var b = banner();
+		if ( ! b ) {
+			return;
+		}
+		if ( b.hidden || from ) {
+			opener = from;
+		}
+		b.hidden = false;
+		saySaved();
+		showReopen( false );
+		watchBanner( b );
+		updateGuard();
+		markMore();
+		document.dispatchEvent( new CustomEvent( 'bfconsent:open' ) );
+		var title = document.getElementById( 'bfc-title' );
+		if ( person ) {
+			if ( title ) {
+				title.focus();
+			}
+		} else if ( ! nothingFocused() ) {
+			// It opened by itself: the field the visitor is typing in keeps
+			// focus, and is scrolled out from under the banner.
+			reveal( document.activeElement );
+		} else if ( title ) {
+			// Nothing has focus, and nothing gets it, but the next Tab goes to
+			// the banner's first control, not to the top of the page.
+			title.focus( { preventScroll: true } );
+			title.blur();
+		}
+	}
+
+	/** Focus was in the banner that has just closed: give it to the control that opened it, else to the floating button. */
+	function giveFocusBack( from ) {
+		[ from, reopenButton() ].some( function ( el ) {
+			if ( ! el || ! el.isConnected || ! el.getClientRects().length ) {
+				return false;
+			}
+			el.focus();
+			return document.activeElement === el;
+		} );
+	}
+
 	var api = {
 		get: current,
 		granted: function ( slug ) {
@@ -1260,6 +1349,8 @@
 			} );
 			apply( next );
 			api.close();
+			// Not for a Reject the browser's GPC signal made: nobody chose just now.
+			saySaved( kept && rec.s !== 'gpc' );
 			document.dispatchEvent( new CustomEvent( 'bfconsent:change', {
 				detail: { choices: next, previous: prev ? prev.c : null, source: rec.s, id: rec.id, version: rec.v, stored: kept }
 			} ) );
@@ -1286,28 +1377,22 @@
 			return true;
 		},
 		open: function () {
-			var b = banner();
-			if ( ! b ) {
-				return;
-			}
-			b.hidden = false;
-			showReopen( false );
-			watchBanner( b );
-			updateGuard();
-			markMore();
-			document.dispatchEvent( new CustomEvent( 'bfconsent:open' ) );
-			var title = document.getElementById( 'bfc-title' );
-			if ( title ) {
-				title.focus();
-			}
+			var el = pressed();
+			show( !! el, el );
 		},
 		close: function () {
 			var b = banner();
+			var inside = !! b && ! b.hidden && b.contains( document.activeElement );
+			var from = opener;
+			opener = null;
 			if ( b ) {
 				b.hidden = true;
 			}
 			releaseGuard();
 			showReopen( true );
+			if ( inside ) {
+				giveFocusBack( from );
+			}
 		}
 	};
 	window.BFConsent = api;
@@ -1325,7 +1410,7 @@
 				api.rejectAll();
 			} else if ( ! action ) {
 				e.preventDefault();
-				api.open();
+				show( true, t );
 			}
 		} );
 		document.addEventListener( 'focusin', function ( e ) {
@@ -1419,17 +1504,13 @@
 			}, 5000 );
 		} else {
 			api.open();
-			// Opening on load must not steal focus from the page.
-			if ( document.activeElement && document.activeElement.id === 'bfc-title' ) {
-				document.activeElement.blur();
-			}
 		}
 		if ( location.hash === '#bfc-settings' ) {
-			api.open();
+			show( true, null );
 		}
 		window.addEventListener( 'hashchange', function () {
 			if ( location.hash === '#bfc-settings' ) {
-				api.open();
+				show( true, null );
 			}
 		} );
 	}
