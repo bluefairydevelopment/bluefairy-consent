@@ -71,11 +71,11 @@ test( 'the default message names the banner control that opens the cookie list, 
 /*
  * Local copy of wp-testkit suites/consent/tests/08-message-update.spec.js
  * (T-08-1 to T-08-3, WPMAP-591 cure). Planted breaks, in includes/Settings.php:
- * - T-08-1: in upgrade() delete `unset( $saved['message'] );`: red at "the
+ * - T-08-1: in upgrade() delete `unset( $kept[ $key ] );`: red at "the
  *   banner shows the new wording".
- * - T-08-2: in upgrade() replace `in_array( $saved['message'],
- *   self::OLD_MESSAGES, true )` with `str_starts_with( (string)
- *   $saved['message'], 'We use cookies' )`: red at "the edited message is
+ * - T-08-2: in upgrade() replace `in_array( $kept[ $key ],
+ *   $old, true )` with `str_starts_with( (string)
+ *   $kept[ $key ], 'We use cookies' )`: red at "the edited message is
  *   shown as written".
  * - T-08-3: put back "... is available under Cookie list, and you can change
  *   your mind at any time.": red at "the sentence about changing your mind

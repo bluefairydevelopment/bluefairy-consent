@@ -43,16 +43,30 @@ final class Settings {
 	public const MESSAGE_AS_WRITTEN = 'message_as_written';
 
 	/**
-	 * The default message of 1.1.0 to 1.3.0, word for word, in English and in
-	 * the German, French and Spanish shipped with 1.3.0. It sent visitors to
-	 * Cookie settings for the list of cookies. 1.1.0 to 1.2.x stored every
-	 * text on save, so a site that saved its settings then holds it unedited.
+	 * The default messages older versions stored on save, word for word: the
+	 * one of 1.1.0 to 1.3.0, in English and in the German, French and Spanish
+	 * shipped with 1.3.0, then the one of 1.0.0 (English only). They sent
+	 * visitors to Cookie settings whatever the floating button is called.
 	 */
 	public const OLD_MESSAGES = [
 		'We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose Accept All to allow analytics cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available in Cookie settings, where you can change your mind at any time.',
 		'Wir verwenden Cookies, um diese Website zu betreiben und, mit Ihrer Erlaubnis, um zu messen, wie sie genutzt wird. Wir verwenden den Google Consent Mode, der Google-Tags mitteilt, was Sie gewählt haben. Wählen Sie „Alle akzeptieren“, um Analyse-Cookies zu erlauben, oder „Alle ablehnen“, um alles abzulehnen, was nicht unbedingt erforderlich ist. Eine Liste aller Cookies, die wir verwenden, finden Sie in den Cookie-Einstellungen, wo Sie Ihre Entscheidung jederzeit ändern können.',
 		'Nous utilisons des cookies pour faire fonctionner ce site et, avec votre permission, pour mesurer son utilisation. Nous utilisons Google Consent Mode, qui indique aux balises Google ce que vous avez choisi. Choisissez « Tout accepter » pour autoriser les cookies d’analyse ou « Tout refuser » pour refuser tout ce qui n’est pas essentiel. La liste de tous les cookies que nous utilisons est disponible dans les Paramètres des cookies, où vous pouvez changer d’avis à tout moment.',
 		'Usamos cookies para que este sitio funcione y, con tu permiso, para medir cómo se usa. Usamos Google Consent Mode, que comunica a las etiquetas de Google lo que has elegido. Elige «Aceptar todo» para permitir las cookies de análisis o «Rechazar todo» para rechazar todo lo que no sea esencial. En la Configuración de cookies tienes una lista de todas las cookies que usamos, y allí puedes cambiar de opinión en cualquier momento.',
+		'We use cookies to run this site and, with your permission, to measure how it is used. Choose Accept All to allow analytics cookies or Reject All to decline everything that is not essential. You can change your mind at any time from Cookie settings.',
+	];
+
+	/**
+	 * The default texts older versions stored on save, word for word, by
+	 * setting. 1.0.0 to 1.2.x stored every text, edited or not, and shipped no
+	 * translations, so the title and the labels are English only.
+	 */
+	public const OLD_TEXTS = [
+		'title'          => [ 'We respect your privacy' ],
+		'message'        => self::OLD_MESSAGES,
+		'accept_label'   => [ 'Accept All' ],
+		'reject_label'   => [ 'Reject All' ],
+		'settings_label' => [ 'Cookie settings' ],
 	];
 
 	/**
@@ -64,7 +78,7 @@ final class Settings {
 	public static function defaults(): array {
 		return [
 			'title'                        => __( 'We respect your privacy', 'bluefairy-consent' ),
-			/* translators: "Cookie list" is the label of the banner control that opens the list of cookies: use the same translation as that label. While the floating button is on, the sentence "You can change your mind at any time from %s." follows this message. */
+			/* translators: "Cookie list" is the label of the banner control that opens the list of cookies: use the same translation as that label. While the floating button is on, the sentence "You can change your mind at any time from “%s”." follows this message. */
 			'message'                      => __( 'We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose Accept All to allow analytics cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available under Cookie list.', 'bluefairy-consent' ),
 			'accept_label'                 => __( 'Accept All', 'bluefairy-consent' ),
 			'reject_label'                 => __( 'Reject All', 'bluefairy-consent' ),
@@ -119,8 +133,8 @@ final class Settings {
 	 * @param string $label The button's label (settings_label).
 	 */
 	public static function reopen_sentence( string $label ): string {
-		/* translators: %s: the label of the floating button that reopens the banner, as the site owner set it ("Cookie settings" by default). Keep any quotation marks you use around labels in this language. */
-		return sprintf( __( 'You can change your mind at any time from %s.', 'bluefairy-consent' ), $label );
+		/* translators: %s: the label of the floating button that reopens the banner, as the site owner set it ("Cookie settings" by default). Put it in the quotation marks this language uses around labels. */
+		return sprintf( __( 'You can change your mind at any time from “%s”.', 'bluefairy-consent' ), $label );
 	}
 
 	/**
@@ -138,12 +152,12 @@ final class Settings {
 	}
 
 	/**
-	 * Once per site, on the first request after an update to 1.3.1: a stored
-	 * message that is exactly one of OLD_MESSAGES is removed from the option,
-	 * so the current default shows, in the site language, as for any message
-	 * left unchanged since 1.3.0. A message that differs by even one character
-	 * is kept. Writes no output. Runs on plugins_loaded, before the settings
-	 * screen registers its sanitiser.
+	 * Once per site, on the first request after an update to 1.3.1: every
+	 * stored text that is exactly one of OLD_TEXTS is removed from the option,
+	 * so the current default shows, in the site language, as for any text
+	 * left unchanged since 1.3.0. A text that differs by even one character
+	 * is kept. Writes no output and asks for no translation. Runs on
+	 * plugins_loaded, before the settings screen registers its sanitiser.
 	 */
 	public static function upgrade(): void {
 		$done = get_option( self::DB_VERSION_OPTION, '' );
@@ -151,9 +165,16 @@ final class Settings {
 			return;
 		}
 		$saved = get_option( self::OPTION, null );
-		if ( is_array( $saved ) && isset( $saved['message'] ) && in_array( $saved['message'], self::OLD_MESSAGES, true ) ) {
-			unset( $saved['message'] );
-			update_option( self::OPTION, $saved );
+		if ( is_array( $saved ) ) {
+			$kept = $saved;
+			foreach ( self::OLD_TEXTS as $key => $old ) {
+				if ( isset( $kept[ $key ] ) && in_array( $kept[ $key ], $old, true ) ) {
+					unset( $kept[ $key ] );
+				}
+			}
+			if ( $kept !== $saved ) {
+				update_option( self::OPTION, $kept );
+			}
 		}
 		update_option( self::DB_VERSION_OPTION, self::DB_VERSION );
 	}

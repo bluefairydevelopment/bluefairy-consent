@@ -115,7 +115,7 @@ final class SettingsTest extends TestCase {
 		// The translated message stops at the list; the sentence about the floating button is added to it (a11y N-4).
 		$this->assertStringEndsWith( 'A list of all the cookies we use is available under Cookie list.', (string) $d['message'] );
 		// It still says how to change your mind: from the reopen control, by its label (WPMAP-591 cure, a11y LOW).
-		$this->assertStringEndsWith( 'You can change your mind at any time from Cookie settings.', (string) Settings::get( 'message' ) );
+		$this->assertStringEndsWith( 'You can change your mind at any time from “Cookie settings”.', (string) Settings::get( 'message' ) );
 		$this->assertNotContains( $d['message'], Settings::OLD_MESSAGES );
 		$this->assertNotContains( Settings::get( 'message' ), Settings::OLD_MESSAGES );
 		$this->assertStringContainsString( '_ga|analytics|Google Analytics', (string) $d['cookie_list'] );
@@ -183,7 +183,7 @@ final class SettingsTest extends TestCase {
 	 * WPMAP-591 cure (wordpress M1): on update to 1.3.1 a stored message that
 	 * is exactly the old default, in English or a shipped translation, is
 	 * removed so the new default shows; anything else is kept. Planted
-	 * breaks: delete the `unset( $saved['message'] );` line in
+	 * breaks: delete the `unset( $kept[ $key ] );` line in
 	 * Settings::upgrade() and the English and German tests go red at "the old
 	 * default is gone"; drop the version check at the top of upgrade() and the
 	 * runs-once test goes red at "a later save is not touched".
@@ -203,12 +203,14 @@ final class SettingsTest extends TestCase {
 		];
 	}
 
-	public function test_old_messages_are_the_shipped_1_3_0_defaults_word_for_word(): void {
-		$this->assertCount( 4, Settings::OLD_MESSAGES );
+	public function test_old_messages_are_the_shipped_defaults_word_for_word(): void {
+		$this->assertCount( 5, Settings::OLD_MESSAGES );
 		$this->assertStringEndsWith( 'A list of all the cookies we use is available in Cookie settings, where you can change your mind at any time.', Settings::OLD_MESSAGES[0] );
 		$this->assertStringEndsWith( 'finden Sie in den Cookie-Einstellungen, wo Sie Ihre Entscheidung jederzeit ändern können.', Settings::OLD_MESSAGES[1] );
 		$this->assertStringEndsWith( 'est disponible dans les Paramètres des cookies, où vous pouvez changer d’avis à tout moment.', Settings::OLD_MESSAGES[2] );
 		$this->assertStringEndsWith( 'y allí puedes cambiar de opinión en cualquier momento.', Settings::OLD_MESSAGES[3] );
+		// 1.0.0 had neither Consent Mode nor the cookie list in its message.
+		$this->assertSame( 'We use cookies to run this site and, with your permission, to measure how it is used. Choose Accept All to allow analytics cookies or Reject All to decline everything that is not essential. You can change your mind at any time from Cookie settings.', Settings::OLD_MESSAGES[4] );
 	}
 
 	public function test_upgrade_replaces_the_exact_old_english_default_with_the_new_default(): void {
@@ -217,11 +219,10 @@ final class SettingsTest extends TestCase {
 		$saved = get_option( Settings::OPTION );
 		$this->assertArrayNotHasKey( 'message', $saved, 'the old default is gone' );
 		$this->assertSame( Settings::default_message( Settings::all() ), Settings::get( 'message' ) );
-		$this->assertStringContainsString( 'available under Cookie list. You can change your mind at any time from Cookie settings.', (string) Settings::get( 'message' ) );
+		$this->assertStringContainsString( 'available under Cookie list. You can change your mind at any time from “Cookie settings”.', (string) Settings::get( 'message' ) );
 		// Nothing else in the option changed.
 		$this->assertSame( 'bottom-right', $saved['position'] );
 		$this->assertSame( 'G-ABC1234', $saved['ga4_id'] );
-		$this->assertSame( 'We respect your privacy', $saved['title'] );
 		$this->assertSame( Settings::DB_VERSION, get_option( Settings::DB_VERSION_OPTION ) );
 	}
 
@@ -231,16 +232,17 @@ final class SettingsTest extends TestCase {
 		$this->assertArrayNotHasKey( 'message', get_option( Settings::OPTION ), 'the old default is gone' );
 		$new_de = 'Eine Liste aller Cookies, die wir verwenden, finden Sie unter „Cookie-Liste“.';
 		// The site is German: the default message comes back translated, and the
-		// sentence names the button by the label the site stored (1.2.0 stored it in English).
+		// sentence names the button by its German label (1.2.0 stored the English one, removed too).
 		add_filter(
 			'bfconsent_test_gettext',
 			static fn( string $t ): string => match ( true ) {
 				str_starts_with( $t, 'We use cookies to run this site' ) => $new_de,
-				'You can change your mind at any time from %s.' === $t => 'Ihre Entscheidung können Sie jederzeit unter „%s“ ändern.',
+				'You can change your mind at any time from “%s”.' === $t => 'Ihre Entscheidung können Sie jederzeit unter „%s“ ändern.',
+				'Cookie settings' === $t => 'Cookie-Einstellungen',
 				default => $t,
 			}
 		);
-		$this->assertSame( $new_de . ' Ihre Entscheidung können Sie jederzeit unter „Cookie settings“ ändern.', Settings::get( 'message' ) );
+		$this->assertSame( $new_de . ' Ihre Entscheidung können Sie jederzeit unter „Cookie-Einstellungen“ ändern.', Settings::get( 'message' ) );
 	}
 
 	/*
@@ -257,7 +259,7 @@ final class SettingsTest extends TestCase {
 
 	public function test_default_message_names_the_floating_button_by_its_label(): void {
 		update_option( Settings::OPTION, [ 'settings_label' => 'Privacy choices' ] );
-		$this->assertStringEndsWith( 'available under Cookie list. You can change your mind at any time from Privacy choices.', (string) Settings::get( 'message' ), 'names the renamed button' );
+		$this->assertStringEndsWith( 'available under Cookie list. You can change your mind at any time from “Privacy choices”.', (string) Settings::get( 'message' ), 'names the renamed button' );
 		$this->assertStringNotContainsString( 'Cookie settings', (string) Settings::get( 'message' ) );
 	}
 
@@ -289,14 +291,14 @@ final class SettingsTest extends TestCase {
 		$out = Settings::sanitize( [ 'message' => $shown, 'reopen_button' => '1', 'settings_label' => 'Privacy choices' ] );
 		$this->assertArrayNotHasKey( 'message', $out, 'default not stored when the label changes in the same save' );
 		update_option( Settings::OPTION, $out );
-		$this->assertStringEndsWith( 'from Privacy choices.', (string) Settings::get( 'message' ) );
+		$this->assertStringEndsWith( 'from “Privacy choices”.', (string) Settings::get( 'message' ) );
 	}
 
 	public function test_sanitize_stores_a_message_that_names_a_control_the_screen_did_not_show(): void {
 		// Button off: the screen showed the message without the sentence. The
 		// owner adds their own sentence for their own link: that is theirs.
 		update_option( Settings::OPTION, [ 'reopen_button' => false ] );
-		$own = Settings::defaults()['message'] . ' You can change your mind at any time from Cookie settings.';
+		$own = Settings::defaults()['message'] . ' You can change your mind at any time from “Cookie settings”.';
 		$out = Settings::sanitize( [ 'message' => $own ] );
 		$this->assertSame( $own, $out['message'] );
 	}
@@ -304,7 +306,7 @@ final class SettingsTest extends TestCase {
 	/*
 	 * WPMAP-543 cure 3, M-1, Jennifer's decision "a deleted sentence stays
 	 * deleted". With the button on, the screen shows the default message plus
-	 * "You can change your mind at any time from <label>." An owner who
+	 * "You can change your mind at any time from “<label>”." An owner who
 	 * deletes only that sentence and saves has written their own message: it
 	 * is stored (with the MESSAGE_AS_WRITTEN mark) and shown exactly as
 	 * written. Planted breaks, each named in the test it turns red:
@@ -329,7 +331,7 @@ final class SettingsTest extends TestCase {
 
 	public function test_deleting_only_the_change_your_mind_sentence_keeps_it_deleted(): void {
 		$bare = (string) Settings::defaults()['message'];
-		$this->assertStringEndsWith( 'from Cookie settings.', (string) Settings::get( 'message' ), 'the screen shows the sentence' );
+		$this->assertStringEndsWith( 'from “Cookie settings”.', (string) Settings::get( 'message' ), 'the screen shows the sentence' );
 		$out = Settings::sanitize( [ 'message' => $bare, 'reopen_button' => '1' ] );
 		$this->assertSame( $bare, $out['message'] ?? null, 'stored as the owner\'s own' );
 		$this->assertTrue( $out[ Settings::MESSAGE_AS_WRITTEN ] ?? false );
@@ -381,7 +383,7 @@ final class SettingsTest extends TestCase {
 		$this->assertArrayNotHasKey( Settings::MESSAGE_AS_WRITTEN, $out );
 		// Turned on later, the default follows the button again.
 		update_option( Settings::OPTION, array_merge( $out, [ 'reopen_button' => true ] ) );
-		$this->assertStringEndsWith( 'from Cookie settings.', (string) Settings::get( 'message' ) );
+		$this->assertStringEndsWith( 'from “Cookie settings”.', (string) Settings::get( 'message' ) );
 	}
 
 	public function test_a_message_kept_as_written_survives_an_unchanged_save_with_the_button_off(): void {
@@ -398,8 +400,8 @@ final class SettingsTest extends TestCase {
 		$this->assertArrayNotHasKey( Settings::MESSAGE_AS_WRITTEN, Settings::sanitize( [ 'reopen_button' => '1' ] ), 'no message submitted' );
 	}
 
-	public function test_upgrade_replaces_the_exact_old_french_and_spanish_defaults(): void {
-		foreach ( [ 2, 3 ] as $i ) {
+	public function test_upgrade_replaces_the_exact_old_french_and_spanish_defaults_and_the_one_of_1_0_0(): void {
+		foreach ( [ 2, 3, 4 ] as $i ) {
 			bfconsent_test_reset();
 			update_option( Settings::OPTION, $this->stored_by_120( Settings::OLD_MESSAGES[ $i ] ) );
 			Settings::upgrade();
@@ -487,5 +489,92 @@ final class SettingsTest extends TestCase {
 	public function test_upgrade_writes_no_output(): void {
 		update_option( Settings::OPTION, $this->stored_by_120( Settings::OLD_MESSAGES[0] ) );
 		$this->assertSame( '', $this->capture( static fn() => Settings::upgrade() ) );
+	}
+
+	/*
+	 * WPMAP-595: 1.0.0 to 1.2.x stored every text on save, in English, so the
+	 * title and the labels of a German, French or Spanish site stayed English.
+	 * The same step removes them when they are word for word the old default.
+	 * Planted breaks, in Settings: delete the 'accept_label' row of OLD_TEXTS
+	 * and "only the unedited texts are gone" goes red; in upgrade() put
+	 * `in_array( strtolower( (string) $kept[ $key ] ), array_map( 'strtolower', $old ), true )`
+	 * for the in_array() call and "accept_label edited by one character is kept" goes
+	 * red.
+	 */
+
+	public function test_upgrade_removes_the_unedited_title_and_labels_so_they_follow_the_site_language(): void {
+		update_option( Settings::OPTION, $this->stored_by_120( 'Our own message.' ) );
+		Settings::upgrade();
+		$this->assertSame(
+			[
+				'message'     => 'Our own message.',
+				'position'    => 'bottom-right',
+				'ga4_id'      => 'G-ABC1234',
+				'cookie_days' => 182,
+			],
+			get_option( Settings::OPTION ),
+			'only the unedited texts are gone'
+		);
+		add_filter( 'bfconsent_test_gettext', static fn( string $t ): string => 'DE ' . $t );
+		foreach ( [
+			'title'          => 'DE We respect your privacy',
+			'accept_label'   => 'DE Accept All',
+			'reject_label'   => 'DE Reject All',
+			'settings_label' => 'DE Cookie settings',
+		] as $key => $expected ) {
+			$this->assertSame( $expected, Settings::get( $key ), $key . ' follows the site language' );
+		}
+	}
+
+	public function test_upgrade_keeps_a_title_or_label_edited_by_one_character(): void {
+		$edited = [
+			'title'          => 'We respect your privacy.',
+			'accept_label'   => 'Accept all',
+			'reject_label'   => 'Reject  All',
+			'settings_label' => 'Cookie setting',
+		];
+		update_option( Settings::OPTION, array_merge( $this->stored_by_120( Settings::OLD_MESSAGES[4] ), $edited ) );
+		Settings::upgrade();
+		$saved = get_option( Settings::OPTION );
+		$this->assertArrayNotHasKey( 'message', $saved );
+		foreach ( $edited as $key => $text ) {
+			$this->assertSame( $text, $saved[ $key ] ?? null, $key . ' edited by one character is kept' );
+		}
+	}
+
+	public function test_a_site_that_already_ran_the_1_3_1_step_keeps_working_with_what_it_stored(): void {
+		// A test site that ran an earlier build of 1.3.1: version recorded, English texts still stored.
+		$stored = $this->stored_by_120( 'Our own message.' );
+		update_option( Settings::OPTION, $stored );
+		update_option( Settings::DB_VERSION_OPTION, '1.3.1' );
+		Settings::upgrade();
+		$this->assertSame( $stored, get_option( Settings::OPTION ) );
+		$this->assertSame( 'Accept All', Settings::get( 'accept_label' ) );
+	}
+
+	public function test_upgrade_asks_for_no_translation_because_it_runs_before_init(): void {
+		$asked = 0;
+		add_filter(
+			'bfconsent_test_gettext',
+			static function ( string $t ) use ( &$asked ): string {
+				++$asked;
+				return $t;
+			}
+		);
+		update_option( Settings::OPTION, $this->stored_by_120( Settings::OLD_MESSAGES[0] ) );
+		Settings::upgrade();
+		$this->assertSame( 0, $asked );
+		Settings::all();
+		$this->assertGreaterThan( 0, $asked, 'the counter counts' );
+	}
+
+	/*
+	 * WPMAP-595: the English sentence sets the button's label apart in
+	 * quotation marks, as the German, French and Spanish ones do. Planted
+	 * break: take the quotation marks out of the text in
+	 * Settings::reopen_sentence() and "the label is quoted" goes red.
+	 */
+	public function test_the_sentence_puts_the_buttons_label_in_quotation_marks(): void {
+		$this->assertSame( 'You can change your mind at any time from “Manage”.', Settings::reopen_sentence( 'Manage' ), 'the label is quoted' );
 	}
 }
