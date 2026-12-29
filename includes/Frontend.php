@@ -209,17 +209,34 @@ final class Frontend {
 
 	/**
 	 * The cookie table (banner and shortcode).
+	 *
+	 * On a page the table has a caption, and on a phone each cookie is a block
+	 * with one line per column. Browsers stop treating a table laid out that
+	 * way as a table, so its parts say what they are (role), and each cell
+	 * carries its column's name for the stylesheet to show.
+	 *
+	 * @param string $caption Caption, for the table on a page; '' for the one in the banner.
 	 */
-	public static function cookie_table(): string {
+	public static function cookie_table( string $caption = '' ): string {
 		$categories = Categories::all();
-		$html       = '<table class="bfc-cookie-table"><thead><tr>';
-		foreach ( [ __( 'Cookie', 'bluefairy-consent' ), __( 'Category', 'bluefairy-consent' ), __( 'Provider', 'bluefairy-consent' ), __( 'Purpose', 'bluefairy-consent' ), __( 'Duration', 'bluefairy-consent' ) ] as $head ) {
-			$html .= '<th scope="col">' . esc_html( $head ) . '</th>';
+		$heads      = [ __( 'Cookie', 'bluefairy-consent' ), __( 'Category', 'bluefairy-consent' ), __( 'Provider', 'bluefairy-consent' ), __( 'Purpose', 'bluefairy-consent' ), __( 'Duration', 'bluefairy-consent' ) ];
+		$on_page    = '' !== $caption;
+		$role       = static fn( string $name ): string => $on_page ? ' role="' . $name . '"' : '';
+
+		$html  = '<table class="bfc-cookie-table"' . $role( 'table' ) . '>' . ( $on_page ? '<caption>' . esc_html( $caption ) . '</caption>' : '' );
+		$html .= '<thead' . $role( 'rowgroup' ) . '><tr' . $role( 'row' ) . '>';
+		foreach ( $heads as $head ) {
+			$html .= '<th scope="col"' . $role( 'columnheader' ) . '>' . esc_html( $head ) . '</th>';
 		}
-		$html .= '</tr></thead><tbody>';
+		$html .= '</tr></thead><tbody' . $role( 'rowgroup' ) . '>';
 		foreach ( self::cookies() as $c ) {
 			$label = $categories[ $c['category'] ]['label'] ?? $c['category'];
-			$html .= '<tr><td><code>' . esc_html( $c['name'] ) . '</code></td><td>' . esc_html( $label ) . '</td><td>' . esc_html( $c['provider'] ) . '</td><td>' . esc_html( $c['purpose'] ) . '</td><td>' . esc_html( $c['duration'] ) . '</td></tr>';
+			$cells = [ '<code>' . esc_html( $c['name'] ) . '</code>', esc_html( $label ), esc_html( $c['provider'] ), esc_html( $c['purpose'] ), esc_html( $c['duration'] ) ];
+			$html .= '<tr' . $role( 'row' ) . '>';
+			foreach ( $cells as $i => $cell ) {
+				$html .= '<td' . $role( 'cell' ) . ( $on_page ? ' data-bfc-head="' . esc_attr( $heads[ $i ] ) . '"' : '' ) . '>' . $cell . '</td>';
+			}
+			$html .= '</tr>';
 		}
 		return $html . '</tbody></table>';
 	}
@@ -228,6 +245,7 @@ final class Frontend {
 	 * [bluefairy_consent_cookie_list] — the cookie table, for a privacy policy page.
 	 */
 	public static function cookie_list_shortcode(): string {
-		return '<div class="bfc-cookie-list">' . self::cookie_table() . '</div>';
+		/* translators: Caption of the cookie table on a page, for example the privacy policy. */
+		return '<div class="bfc-cookie-list">' . self::cookie_table( __( 'Cookies used on this site', 'bluefairy-consent' ) ) . '</div>';
 	}
 }

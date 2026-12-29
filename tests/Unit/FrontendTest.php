@@ -264,14 +264,22 @@ final class FrontendTest extends TestCase {
 		$this->assertStringContainsString( '<td><code>bfc_consent</code></td><td>Necessary</td>', $html );
 	}
 
-	public function test_cookie_list_shortcode_wraps_the_table(): void {
+	/**
+	 * Planted break: in cookie_list_shortcode() call cookie_table() without a
+	 * caption; the first assertion goes red.
+	 */
+	public function test_cookie_list_shortcode_has_a_caption_roles_and_the_column_name_in_each_cell(): void {
+		add_filter( 'bfconsent_test_gettext', static fn( string $t ): string => 'Cookies used on this site' === $t ? 'Unsere <Cookies>' : ( 'Purpose' === $t ? 'Zweck "so"' : $t ) );
+		update_option( Settings::OPTION, [ 'cookie_list' => '_ga|analytics|Google|Counts visitors|2 years' ] );
 		$html = Frontend::cookie_list_shortcode();
-		$this->assertStringStartsWith( '<div class="bfc-cookie-list"><table class="bfc-cookie-table">', $html );
+		$this->assertStringStartsWith( '<div class="bfc-cookie-list"><table class="bfc-cookie-table" role="table"><caption>Unsere &lt;Cookies&gt;</caption><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Cookie</th>', $html );
+		$this->assertStringContainsString( '</tr></thead><tbody role="rowgroup"><tr role="row"><td role="cell" data-bfc-head="Cookie"><code>bfc_consent</code></td>', $html );
+		$this->assertStringContainsString( '<td role="cell" data-bfc-head="Cookie"><code>_ga</code></td><td role="cell" data-bfc-head="Category">Analytics</td><td role="cell" data-bfc-head="Provider">Google</td><td role="cell" data-bfc-head="Zweck &quot;so&quot;">Counts visitors</td><td role="cell" data-bfc-head="Duration">2 years</td></tr></tbody></table></div>', $html );
 	}
 
 	public function test_banner_contains_the_cookie_list_disclosure(): void {
 		$html = Frontend::banner_html();
-		$this->assertStringContainsString( '<details class="bfc-cookies"><summary>Cookie list</summary><table class="bfc-cookie-table">', $html );
+		$this->assertStringContainsString( '<details class="bfc-cookies"><summary>Cookie list</summary><table class="bfc-cookie-table"><thead><tr><th scope="col">Cookie</th>', $html );
 		$this->assertLessThan( strpos( $html, 'bfc-actions' ), strpos( $html, 'bfc-cookies' ) );
 	}
 }
