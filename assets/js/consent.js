@@ -310,6 +310,17 @@
 		return document.getElementById( 'bfc-banner' );
 	}
 
+	/**
+	 * Whether el is in the plugin's own banner. Only there does a
+	 * data-bfc-action count as the visitor's choice: anyone who may write a post
+	 * can put that attribute on a link, or a copy of the banner's id. The plugin
+	 * prints its banner in the footer, after the content, so the last one is its own.
+	 */
+	function inBanner( el ) {
+		var list = document.querySelectorAll( '#bfc-banner' );
+		return !! list.length && list[ list.length - 1 ].contains( el );
+	}
+
 	function showReopen( show ) {
 		Array.prototype.forEach.call( document.querySelectorAll( '.bfc-reopen' ), function ( b ) {
 			b.hidden = ! show;
@@ -1446,6 +1457,9 @@
 				return;
 			}
 			var action = t.getAttribute( 'data-bfc-action' );
+			if ( action && ! inBanner( t ) ) {
+				return;
+			}
 			if ( action === 'accept' ) {
 				api.acceptAll();
 			} else if ( action === 'reject' ) {
