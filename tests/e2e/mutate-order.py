@@ -5,9 +5,9 @@ Usage: python3 mutate-order.py <path to installed consent.js>"""
 import os, sys
 p = sys.argv[1]
 s = open(p).read()
-a = "wait = ! s.async;"
-assert a in s, "mutation target not found"
-open(p, 'w').write(s.replace(a, "wait = false;"))
+a = "heldLoading = s;"
+assert s.count(a) == 1, "mutation target not found exactly once"
+open(p, 'w').write(s.replace(a, "heldLoading = null;"))
 m = p[:-3] + ".min.js"
 if os.path.exists(m):
     os.remove(m)  # Without its minified copy the plugin serves the file changed here.
