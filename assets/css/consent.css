@@ -76,8 +76,15 @@
 	cursor: pointer;
 }
 .bfc-btn:hover { filter: brightness(1.08); }
-.bfc-btn:focus-visible, .bfc-reopen:focus-visible, .bfc-settings-link:focus-visible {
+.bfc-btn:focus-visible, .bfc-reopen:focus-visible {
 	outline: 3px solid var(--bfc-fg);
+	outline-offset: 2px;
+}
+/* The shortcode's button sits in the page's own text, outside .bfc where the
+   plugin's colours are defined: its ring takes the colour of that text, so it
+   shows on a light and on a dark background. */
+.bfc-settings-link:focus-visible {
+	outline: 3px solid currentColor;
 	outline-offset: 2px;
 }
 .bfc-reopen {
