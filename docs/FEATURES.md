@@ -8,7 +8,7 @@ The default wording is a template for you to review with your own legal adviser.
 
 - WordPress 6.6 or later
 - PHP 8.1 or later
-- No account, no CDN: everything is served from your own site.
+- No account. The plugin's own files are served from your own site, not from a CDN. Google's scripts load from Google, only if you enter an ID and only after the visitor allows them.
 
 ## Installation
 
@@ -41,6 +41,7 @@ The banner never covers the whole page, however small the window or however far 
 - **After a choice, focus goes back to where the visitor was.** It returns to the link or button that opened the banner. If the banner opened by itself, or that link is no longer on the page, it goes to the floating settings button. A screen reader says "Your cookie choice was saved."
 - **The banner does not interrupt typing.** When it opens by itself, a form field the visitor is typing in keeps focus. If nothing on the page has focus, the first press of Tab goes to the banner.
 - **The floating button's focus ring shows on any page.** It is dark and light, so it can be seen on light and dark designs.
+- **Windows high contrast.** With a high contrast theme the banner is drawn in the visitor's own colours and every button has an edge.
 
 ## Cookie list
 
@@ -51,7 +52,7 @@ name | category | provider | purpose | duration
 _ga|analytics|Google Analytics|Distinguishes visitors|2 years
 ```
 
-The banner shows the list under **Cookie list**, with the consent cookie `bfc_consent` added automatically at the lifetime you chose. The category is one of the words listed under the box (`necessary` and `analytics`; BlueFairy Consent Pro adds `functional` and `marketing`). When you save, a message names each line that was not saved and why, and each line whose category does not exist on your site: such a line is kept but not shown. Put the same table on your privacy policy page with the shortcode `[bluefairy_consent_cookie_list]`.
+The banner shows the list under **Cookie list**, with the consent cookie `bfc_consent` added automatically at the lifetime you chose. The category is one of the words listed under the box (`necessary` and `analytics`; BlueFairy Consent Pro adds `functional` and `marketing`). When you save, a message names each line that was not saved and why, and each line whose category does not exist on your site: such a line is kept but not shown. Put the same table on your privacy policy page with the shortcode `[bluefairy_consent_cookie_list]`. There it has the caption "Cookies used on this site" and lines in the colour of your text. On a phone each cookie is shown as a block with one line per column, so nobody has to scroll sideways.
 
 ## Google Analytics, Tag Manager and Consent Mode v2
 
@@ -61,6 +62,8 @@ The banner shows the list under **Cookie list**, with the consent cookie `bfc_co
 - **Withdrawal deletes cookies:** choosing Reject after Accept deletes the Google Analytics cookies (`_ga*`, `_gid`, `_gat*`) and stops GA4 for the rest of the page.
 
 If another plugin already adds Google Analytics, remove it there and enter the ID here, or it will load before consent.
+
+**What Google receives.** Both scripts load from Google (`www.googletagmanager.com`), not from your site. Once they are allowed, Google receives your ID, the address of the page, the visitor's IP address and details of their browser, and whatever your Analytics property or your Tag Manager container measures. Say so in your privacy policy. Google's terms and policies: [Google Analytics Terms of Service](https://marketingplatform.google.com/about/analytics/terms/us/), [Google Tag Manager Use Policy](https://marketingplatform.google.com/about/analytics/tag-manager/use-policy/), [Google Privacy Policy](https://policies.google.com/privacy). With both ID boxes empty the plugin loads nothing from Google.
 
 ## Global Privacy Control
 

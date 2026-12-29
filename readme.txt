@@ -8,7 +8,7 @@ Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-A cookie consent banner with Accept and Reject given equal weight, Google Consent Mode v2, Global Privacy Control, and analytics loaded only after consent. Works behind a page cache. No CDN, no account.
+Cookie banner with equal Accept and Reject buttons, Google Consent Mode v2, Global Privacy Control, and Google Analytics only after consent.
 
 == Description ==
 
@@ -21,8 +21,8 @@ BlueFairy Consent shows a small banner the first time someone visits. **Accept A
 * **Analytics only after consent.** Enter your Google Analytics 4 ID and/or Tag Manager ID in the settings: neither is requested until the visitor allows Analytics (Tag Manager: any optional category).
 * **Withdrawal deletes cookies.** Choosing Reject after Accept deletes the Google Analytics cookies (`_ga*`, `_gid`, `_gat*`) and stops GA4 for the rest of the page.
 * **Page-cache safe.** The server sends the same HTML to every visitor; the browser decides what to show and load. Cloudflare and caching plugins can cache the page.
-* **No CDN and no account.** Everything is served from your own site.
-* **Cookie list.** The banner has a Cookie list that shows every cookie you declare under **Settings → Consent → Cookie list** (name, category, provider, purpose, duration), plus the consent cookie itself. Put the same table on your privacy policy page with `[bluefairy_consent_cookie_list]`. Keep the list complete: the default message tells visitors it lists all cookies.
+* **No account, and no CDN for the plugin's own files.** The banner's script, stylesheet and texts come from your own site. Google's scripts load from Google, only if you enter an ID and only after consent: see External services.
+* **Cookie list.** The banner has a Cookie list that shows every cookie you declare under **Settings → Consent → Cookie list** (name, category, provider, purpose, duration), plus the consent cookie itself. Put the same table on your privacy policy page with `[bluefairy_consent_cookie_list]`; on a phone it shows each cookie as a block, so nobody scrolls sideways. Keep the list complete: the default message tells visitors it lists all cookies.
 * **WooCommerce order attribution off-switch.** WooCommerce's Order Attribution sets `sbjs_*` cookies on the first page view, before the visitor has chosen. On a shop, **Settings → Consent → WooCommerce order attribution** turns it off: no attribution script, no `sbjs_*` cookies, and new orders carry no Origin. It applies to every visitor, including those who accept. This plugin does not write WooCommerce's own setting; unticking the box hands the decision back to it. Off by default (attribution keeps working until you tick it); the row appears only while WooCommerce is active.
 * **Translations.** German, French and Spanish are included for the banner, buttons, categories and cookie table headings (Cookie list lines are shown as you wrote them); a `.pot` template in `languages/` lets you add others. On a new install, or once you save the settings with a default text unchanged, that text follows the site language.
 * **Hold your own scripts.** Write `<script type="text/plain" data-bfc-category="analytics">…</script>` (or `data-bfc-src="…"` for an external file) and it runs only once that category is allowed.
@@ -30,6 +30,24 @@ BlueFairy Consent shows a small banner the first time someone visits. **Accept A
 The default wording is a template for you to review with your own legal adviser. It is not legal advice. The plugin is provided as is, without warranty; to the extent the law allows, Blue Fairy Development is not liable for any loss arising from its use, including any regulatory finding about your site's consent practices.
 
 **BlueFairy Consent Pro** adds category toggles (Analytics, Functional, Marketing), automatic script and embed blocking, region rules, a cookie scanner, and a consent log with CSV export.
+
+== External services ==
+
+The plugin itself contacts no outside service. It loads Google's scripts into your visitors' browsers if you enter a Google ID under **Settings → Consent**. With both ID boxes empty, it loads nothing from Google.
+
+= Google Analytics 4 =
+
+Measures how visitors use your site. If you enter a Google Analytics 4 ID, the visitor's browser loads `https://www.googletagmanager.com/gtag/js` from Google once that visitor has allowed Analytics, and again on each page they visit while Analytics stays allowed. Google then receives your ID, the address of the page, the visitor's IP address, details of their browser and device, the consent choices as Google Consent Mode signals, and what Google Analytics measures on the page. Google Analytics sets the `_ga` and `_ga_*` cookies on your site.
+
+[Google Analytics Terms of Service](https://marketingplatform.google.com/about/analytics/terms/us/), [Google Privacy Policy](https://policies.google.com/privacy), [how Google uses information from sites that use its services](https://policies.google.com/technologies/partner-sites).
+
+= Google Tag Manager =
+
+Loads the tags you set up in your own Tag Manager account. If you enter a Tag Manager ID, the visitor's browser loads `https://www.googletagmanager.com/gtm.js` from Google once that visitor has allowed at least one optional category, and again on each page they visit while one stays allowed. Google then receives your ID, the address of the page, the visitor's IP address and details of their browser. The tags in your container may send more data, to Google or to others: list them in your privacy policy.
+
+[Google Tag Manager Use Policy](https://marketingplatform.google.com/about/analytics/tag-manager/use-policy/), [Google Terms of Service](https://policies.google.com/terms), [Google Privacy Policy](https://policies.google.com/privacy).
+
+An add-on can count a category as allowed before the visitor chooses: BlueFairy Consent Pro does so for visitors from the countries you list, if you switch its region rules on.
 
 == Installation ==
 
@@ -73,6 +91,9 @@ That is WooCommerce's Order Attribution. Tick **Turn off WooCommerce order attri
 * The outline that shows keyboard focus on the floating button can now be seen on dark pages as well as light ones.
 * After you raise the policy version, a visitor who has chosen again is no longer asked once more on pages your page cache still holds from before the change.
 * A visitor who has already chosen and opens the banner again now sees what they allow and a Close button, so they can read it without choosing again. It is not shown before a choice is made.
+* The cookie table on a page (`[bluefairy_consent_cookie_list]`) has a caption and lines, and on a phone shows each cookie as a block, so nobody scrolls sideways.
+* With a Windows high contrast theme the banner has no light bands behind its text.
+* This readme now says what loads from Google, when, and what Google receives (External services).
 * Checked in Safari's engine (WebKit) as well as Chrome's before release.
 
 = 1.3.0 =

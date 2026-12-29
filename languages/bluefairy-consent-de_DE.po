@@ -28,7 +28,7 @@ msgstr ""
 
 #. Description of the plugin
 #: bluefairy-consent.php
-msgid "Cookie consent banner with Accept and Reject given equal weight, Google Consent Mode v2, Global Privacy Control, and Google Analytics 4 / Tag Manager loaded only after consent. Page-cache safe: the decision is made in the browser. No CDN, no account."
+msgid "Cookie consent banner with Accept and Reject given equal weight, Google Consent Mode v2, Global Privacy Control, and Google Analytics 4 / Tag Manager loaded only after consent. Page-cache safe: the decision is made in the browser. The plugin's own files come from your site. No account."
 msgstr ""
 
 #. Author of the plugin
@@ -204,25 +204,30 @@ msgid_plural "%d days"
 msgstr[0] "%d Tag"
 msgstr[1] "%d Tage"
 
-#: includes/Frontend.php:216
+#: includes/Frontend.php:222
 msgid "Cookie"
 msgstr "Cookie"
 
-#: includes/Frontend.php:216
+#: includes/Frontend.php:222
 msgid "Category"
 msgstr "Kategorie"
 
-#: includes/Frontend.php:216
+#: includes/Frontend.php:222
 msgid "Provider"
 msgstr "Anbieter"
 
-#: includes/Frontend.php:216
+#: includes/Frontend.php:222
 msgid "Purpose"
 msgstr "Zweck"
 
-#: includes/Frontend.php:216
+#: includes/Frontend.php:222
 msgid "Duration"
 msgstr "Dauer"
+
+#. translators: Caption of the cookie table on a page, for example the privacy policy.
+#: includes/Frontend.php:249
+msgid "Cookies used on this site"
+msgstr "Cookies auf dieser Website"
 
 #: includes/Settings.php:80
 msgid "We respect your privacy"
