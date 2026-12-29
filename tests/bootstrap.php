@@ -204,6 +204,8 @@ if ( ! function_exists( 'plugin_basename' ) ) {
 }
 function _n( string $single, string $plural, int $n, string $domain = "default" ): string { return 1 === $n ? $single : $plural; }
 function esc_html__( string $t, string $d = 'default' ): string { return esc_html( $t ); }
+function wp_get_list_item_separator(): string { return __( ', ' ); }
+function esc_attr__( string $t, string $d = 'default' ): string { return esc_attr( __( $t, $d ) ); }
 function esc_html_e( string $t, string $d = 'default' ): void { echo esc_html( $t ); }
 // Like core, esc_html() and esc_attr() leave an entity that is already there alone; esc_textarea() encodes it again.
 function esc_html( mixed $t ): string { return htmlspecialchars( (string) $t, ENT_QUOTES, 'UTF-8', false ); }

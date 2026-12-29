@@ -130,6 +130,39 @@ final class FrontendTest extends TestCase {
 		$this->assertStringContainsString( 'bfc--bottom"', $html );
 	}
 
+	/**
+	 * Planted break: in current_choice_html() take ` hidden` off the row; the
+	 * first assertion goes red.
+	 */
+	public function test_banner_has_a_hidden_row_with_the_current_choice_and_a_close_button(): void {
+		add_filter( 'bfconsent_test_gettext', static fn( string $t ): string => 'Close' === $t ? 'Zu & weg' : $t );
+		add_filter(
+			'bfconsent_categories',
+			static function ( array $c ): array {
+				$c['marketing'] = [ 'label' => 'Ads "and" more' ];
+				return $c;
+			}
+		);
+		$html = Frontend::banner_html();
+		$this->assertStringContainsString( '</h2><div class="bfc-now" hidden><p class="bfc-now__text" data-bfc-some="You allow these cookies: %s."', $html );
+		$this->assertStringContainsString( ' data-bfc-none="You allow only the necessary cookies."', $html );
+		$this->assertStringContainsString( ' data-bfc-separator=", "', $html );
+		$this->assertStringContainsString( ' data-bfc-label-necessary="Necessary" data-bfc-label-analytics="Analytics" data-bfc-label-marketing="Ads &quot;and&quot; more"></p>', $html );
+		$this->assertStringContainsString( '<button type="button" class="bfc-close" data-bfc-action="close">Zu &amp; weg</button></div>', $html );
+	}
+
+	/**
+	 * Planted break: in banner_html() delete the bfc-status line, or put the
+	 * words in the element's text; the first or the second assertion goes red.
+	 */
+	public function test_banner_is_followed_by_an_empty_status_with_translated_words(): void {
+		add_filter( 'bfconsent_test_gettext', static fn( string $t ): string => 'Your cookie choice was saved.' === $t ? 'Gespeichert "so"' : $t );
+		$html = Frontend::banner_html();
+		$this->assertSame( 1, substr_count( $html, 'role="status"' ) );
+		$this->assertStringEndsWith( '<div class="bfc-status" role="status" data-bfc-saved="Gespeichert &quot;so&quot;"></div>', $html );
+		$this->assertLessThan( strpos( $html, 'bfc-status' ), strpos( $html, 'data-bfc-action="accept"' ), 'outside the banner, which is hidden when the words go in' );
+	}
+
 	public function test_banner_escapes_the_title(): void {
 		update_option( Settings::OPTION, [ 'title' => '<img src=x onerror=alert(1)>' ] );
 		$this->assertStringNotContainsString( '<img', Frontend::banner_html() );

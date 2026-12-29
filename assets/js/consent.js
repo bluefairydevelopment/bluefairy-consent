@@ -5,15 +5,22 @@
  * decides what to show and what to load.
  *
  * Public API (window.BFConsent), used by add-ons:
- *   get()                -> stored record {v, c, id, t, s} or null
- *   granted(slug)        -> bool
+ *   get()                -> the visitor's choice {v, c, id, t, s, g} or null: the
+ *                          stored record or, when the browser keeps no cookie,
+ *                          the choice made on this page
+ *   granted(slug)        -> bool: what counts now on this page view
  *   set(choices, source) -> save a choice ({slug: bool}) and apply it
  *   applyDefault(choices, force) -> apply choices for this page view only,
  *                          without storing them (add-ons: region rules,
- *                          cookie scanner). Ignored while a stored choice
- *                          exists unless force is true. Returns bool.
+ *                          cookie scanner). Ignored after the visitor has
+ *                          chosen unless force is true: then granted() answers
+ *                          these choices until the next set(). Returns bool.
  *   acceptAll(source) / rejectAll(source)
- *   open() / close()
+ *   open()               -> open the banner. Focus goes to its title only when a
+ *                          person's click or key press is being handled; else
+ *                          the control in use keeps focus
+ *   close()              -> close it; focus that was in it goes back to the
+ *                          control that opened it, else to the floating button
  * Event: document 'bfconsent:change' with detail {choices, previous, source, id, version}.
  * Event: document 'bfconsent:default' with detail {choices} after applyDefault().
  * Event: document 'bfconsent:first-visit' (cancelable) when there is no stored
@@ -26,9 +33,18 @@
 	var cfg = window.bfconsentConfig || {};
 	var cats = cfg.categories || {};
 	var COOKIE = cfg.cookie || 'bfc_consent';
-	var loaded = {};
+	// The Google scripts asked for on this page (loadTag).
+	var tags = {};
+	// How long, in ms, the held scripts wait for one that neither loads nor fails.
+	var HELD_WAIT = 10000;
+	// The held script that is loading, which the ones after it wait for.
+	var heldLoading = null;
 	// Choices applied for this page view without being stored (applyDefault).
 	var defaults = null;
+	// Whether that default also stands before a stored choice (force).
+	var forced = false;
+	// The visitor's choice on this page when the browser did not keep the cookie, else null.
+	var unsaved = null;
 
 	function slugs() {
 		return Object.keys( cats );
@@ -47,9 +63,26 @@
 		}
 	}
 
+	/**
+	 * The visitor's choice: the stored one or, when the browser keeps no
+	 * cookie, the one made on this page. One made under a newer policy version
+	 * than this page's counts: a page cache can still hold pages from before
+	 * the version was raised. One made under an older version does not.
+	 */
 	function current() {
-		var rec = readCookie();
-		return rec && rec.v === cfg.version ? rec : null;
+		var rec = unsaved || readCookie();
+		return rec && rec.v >= cfg.version ? rec : null;
+	}
+
+	/** The choices that count now: a forced default, else the visitor's choice, else this page view's default, else null. */
+	function choicesNow() {
+		var rec = forced ? null : current();
+		return rec ? rec.c : defaults;
+	}
+
+	/** Whether choices c (or null) allow a category. One the site does not offer is never allowed. */
+	function allowed( slug, c ) {
+		return !! ( cats[ slug ] && ( cats[ slug ].required || ( c && c[ slug ] === true ) ) );
 	}
 
 	function randomId() {
@@ -119,91 +152,148 @@
 		} );
 	}
 
-	function addScript( src ) {
+	/** Request a Google script; done runs once it has loaded and run. */
+	function addScript( src, done ) {
 		var s = document.createElement( 'script' );
 		s.async = true;
+		s.onload = done;
 		s.src = src;
 		s.setAttribute( 'data-bfc-loaded', '1' );
 		document.head.appendChild( s );
 	}
 
+	/**
+	 * Request a Google script once a page and queue its start commands in
+	 * dataLayer. The script reads that queue, in order, only when it arrives.
+	 * When the visitor changes the choice before then, the start commands are
+	 * taken out of the queue and, if the tag is still allowed, put back after
+	 * the newer consent update: otherwise the script would start under the
+	 * earlier choice. A script that has already run hears of a change through
+	 * the consent update.
+	 *
+	 * @param {string}   name  Key in tags.
+	 * @param {boolean}  on    Whether the choice allows this tag.
+	 * @param {string}   src   Script address.
+	 * @param {Function} start Queues the start commands.
+	 */
+	function loadTag( name, on, src, start ) {
+		var tag = tags[ name ];
+		if ( tag && tag.ready && tag.queued ) {
+			return;
+		}
+		if ( tag && tag.queued ) {
+			tag.queued.forEach( function ( entry ) {
+				var i = window.dataLayer.indexOf( entry );
+				if ( i !== -1 ) {
+					window.dataLayer.splice( i, 1 );
+				}
+			} );
+			tag.queued = null;
+		}
+		if ( ! on ) {
+			return;
+		}
+		if ( ! tag ) {
+			tag = tags[ name ] = { ready: false, queued: null };
+			addScript( src, function () {
+				tag.ready = true;
+			} );
+		}
+		var from = window.dataLayer.length;
+		start();
+		tag.queued = window.dataLayer.slice( from );
+	}
+
 	function loadTags( choices ) {
-		if ( cfg.ga4 && choices.analytics ) {
-			window[ 'ga-disable-' + cfg.ga4 ] = false;
-		}
-		if ( cfg.ga4 && choices.analytics && ! loaded.ga4 ) {
-			loaded.ga4 = true;
-			addScript( 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent( cfg.ga4 ) );
-			window.gtag( 'js', new Date() );
-			window.gtag( 'config', cfg.ga4 );
-		}
 		var anyOptional = slugs().some( function ( slug ) {
 			return ! cats[ slug ].required && choices[ slug ];
 		} );
-		if ( cfg.gtm && anyOptional && ! loaded.gtm ) {
-			loaded.gtm = true;
-			window.dataLayer.push( { 'gtm.start': Date.now(), event: 'gtm.js' } );
-			addScript( 'https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent( cfg.gtm ) );
+		if ( cfg.ga4 ) {
+			window[ 'ga-disable-' + cfg.ga4 ] = ! choices.analytics;
+			loadTag( 'ga4', !! choices.analytics, 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent( cfg.ga4 ), function () {
+				window.gtag( 'js', new Date() );
+				window.gtag( 'config', cfg.ga4 );
+			} );
 		}
-		if ( cfg.ga4 && ! choices.analytics ) {
-			window[ 'ga-disable-' + cfg.ga4 ] = true;
+		if ( cfg.gtm ) {
+			loadTag( 'gtm', anyOptional, 'https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent( cfg.gtm ), function () {
+				window.dataLayer.push( { 'gtm.start': Date.now(), event: 'gtm.js' } );
+			} );
 		}
 	}
 
 	/**
-	 * Run scripts held as <script type="text/plain" data-bfc-category="slug">.
+	 * The next script held as <script type="text/plain" data-bfc-category="slug">,
+	 * in document order, that has not run and whose category is allowed now.
 	 */
-	function activateScripts( choices ) {
-		var held = Array.prototype.filter.call(
-			document.querySelectorAll( 'script[type="text/plain"][data-bfc-category]:not([data-bfc-done])' ),
-			function ( old ) {
-				return !! choices[ old.getAttribute( 'data-bfc-category' ) ];
+	function nextHeld() {
+		var list = document.querySelectorAll( 'script[type="text/plain"][data-bfc-category]:not([data-bfc-done])' );
+		var c = choicesNow();
+		for ( var i = 0; i < list.length; i++ ) {
+			if ( allowed( list[ i ].getAttribute( 'data-bfc-category' ), c ) ) {
+				return list[ i ];
 			}
-		);
-		// One at a time, in document order: an external script that is not
-		// async must finish loading before the next held script runs.
-		( function next( i ) {
-			if ( i >= held.length ) {
+		}
+		return null;
+	}
+
+	/**
+	 * Run one held script. An external script that is not async must finish
+	 * loading before the next held script runs: heldLoading says that one is
+	 * on its way.
+	 */
+	function runScript( old ) {
+		old.setAttribute( 'data-bfc-done', '1' );
+		var s = document.createElement( 'script' );
+		Array.prototype.forEach.call( old.attributes, function ( a ) {
+			if ( a.name === 'type' || a.name.indexOf( 'data-bfc-' ) === 0 ) {
 				return;
 			}
-			var old = held[ i ];
-			old.setAttribute( 'data-bfc-done', '1' );
-			var s = document.createElement( 'script' );
-			Array.prototype.forEach.call( old.attributes, function ( a ) {
-				if ( a.name === 'type' || a.name.indexOf( 'data-bfc-' ) === 0 ) {
-					return;
-				}
-				s.setAttribute( a.name, a.value );
-			} );
-			var type = old.getAttribute( 'data-bfc-type' );
-			if ( type ) {
-				s.type = type;
+			s.setAttribute( a.name, a.value );
+		} );
+		var type = old.getAttribute( 'data-bfc-type' );
+		if ( type ) {
+			s.type = type;
+		}
+		var src = old.getAttribute( 'data-bfc-src' );
+		if ( src ) {
+			s.async = old.hasAttribute( 'async' );
+			if ( ! s.async ) {
+				heldLoading = s;
+				var goOn = function () {
+					// Once only: a script given up on can still arrive.
+					if ( heldLoading === s ) {
+						heldLoading = null;
+						activateScripts();
+					}
+				};
+				s.onload = s.onerror = goOn;
+				window.setTimeout( goOn, HELD_WAIT );
 			}
-			var src = old.getAttribute( 'data-bfc-src' );
-			var wait = false;
-			if ( src ) {
-				s.async = old.hasAttribute( 'async' );
-				wait = ! s.async;
-				if ( wait ) {
-					s.onload = s.onerror = function () {
-						next( i + 1 );
-					};
-				}
-				s.src = src;
-			} else {
-				s.text = old.text;
-			}
-			old.parentNode.insertBefore( s, old.nextSibling );
-			if ( ! wait ) {
-				next( i + 1 );
-			}
-		}( 0 ) );
+			s.src = src;
+		} else {
+			s.text = old.text;
+		}
+		old.parentNode.insertBefore( s, old.nextSibling );
+	}
+
+	/**
+	 * Run the held scripts, one at a time in document order. The page has one
+	 * queue: a choice made while a script loads only changes which scripts are
+	 * allowed when the queue goes on, so each script runs at most once, and none
+	 * that waits behind it runs after its category has been refused.
+	 */
+	function activateScripts() {
+		var old;
+		while ( ! heldLoading && ( old = nextHeld() ) ) {
+			runScript( old );
+		}
 	}
 
 	function apply( choices ) {
 		window.gtag( 'consent', 'update', signals( choices ) );
 		loadTags( choices );
-		activateScripts( choices );
+		activateScripts();
 	}
 
 	function gpcOn() {
@@ -1155,12 +1245,119 @@
 		limit = window.setTimeout( last, smooth ? 3000 : 300 );
 	}
 
+	// The control a person used to open the banner, while it is open.
+	var opener = null;
+	// What the visitor hears after a choice, put in place a moment after it.
+	var sayTimer = 0;
+
+	/** The element a person's click or key press, being handled right now, landed on; else null. */
+	function pressed() {
+		var e = window.event;
+		return e && e.isTrusted && /^(click|keydown|keyup)$/.test( e.type ) ? e.target : null;
+	}
+
+	/** Whether nothing on the page has focus. */
+	function nothingFocused() {
+		var el = document.activeElement;
+		return ! el || el === document.body || el === document.documentElement;
+	}
+
+	/**
+	 * Tell screen readers that the choice was saved, or (no argument) take the
+	 * words away. They go in a moment later: a status is read out only when it
+	 * changes, and focus moves first.
+	 */
+	function saySaved( saved ) {
+		var status = document.querySelector( '.bfc-status' );
+		window.clearTimeout( sayTimer );
+		if ( ! status ) {
+			return;
+		}
+		status.textContent = '';
+		if ( saved ) {
+			sayTimer = window.setTimeout( function () {
+				status.textContent = status.getAttribute( 'data-bfc-saved' ) || '';
+			}, 150 );
+		}
+	}
+
+	/**
+	 * For a visitor who has chosen, show in the banner what they allow now and
+	 * the Close button. Never before a choice: there is no way round it.
+	 */
+	function showNow( b ) {
+		var row = b.querySelector( '.bfc-now' );
+		var rec = current();
+		if ( ! row ) {
+			return;
+		}
+		row.hidden = ! rec;
+		if ( ! rec ) {
+			return;
+		}
+		var text = row.querySelector( '.bfc-now__text' );
+		var names = slugs().filter( function ( slug ) {
+			return allowed( slug, rec.c );
+		} ).map( function ( slug ) {
+			return text.getAttribute( 'data-bfc-label-' + slug ) || slug;
+		} ).join( text.getAttribute( 'data-bfc-separator' ) );
+		text.textContent = grantsOptional( rec.c ) ? text.getAttribute( 'data-bfc-some' ).split( '%s' ).join( names ) : text.getAttribute( 'data-bfc-none' );
+	}
+
+	/**
+	 * Open the banner.
+	 *
+	 * @param {boolean}      person Whether a person asked for it. Then focus goes to its title.
+	 * @param {Element|null} from   The control they used, which gets focus back afterwards.
+	 */
+	function show( person, from ) {
+		var b = banner();
+		if ( ! b ) {
+			return;
+		}
+		if ( b.hidden || from ) {
+			opener = from;
+		}
+		showNow( b );
+		b.hidden = false;
+		saySaved();
+		showReopen( false );
+		watchBanner( b );
+		updateGuard();
+		markMore();
+		document.dispatchEvent( new CustomEvent( 'bfconsent:open' ) );
+		var title = document.getElementById( 'bfc-title' );
+		if ( person ) {
+			if ( title ) {
+				title.focus();
+			}
+		} else if ( ! nothingFocused() ) {
+			// It opened by itself: the field the visitor is typing in keeps
+			// focus, and is scrolled out from under the banner.
+			reveal( document.activeElement );
+		} else if ( title ) {
+			// Nothing has focus, and nothing gets it, but the next Tab goes to
+			// the banner's first control, not to the top of the page.
+			title.focus( { preventScroll: true } );
+			title.blur();
+		}
+	}
+
+	/** Focus was in the banner that has just closed: give it to the control that opened it, else to the floating button. */
+	function giveFocusBack( from ) {
+		[ from, reopenButton() ].some( function ( el ) {
+			if ( ! el || ! el.isConnected || ! el.getClientRects().length ) {
+				return false;
+			}
+			el.focus();
+			return document.activeElement === el;
+		} );
+	}
+
 	var api = {
 		get: current,
 		granted: function ( slug ) {
-			var rec = current();
-			var c = rec ? rec.c : defaults;
-			return !! ( cats[ slug ] && ( cats[ slug ].required || ( c && c[ slug ] === true ) ) );
+			return allowed( slug, choicesNow() );
 		},
 		set: function ( choices, source ) {
 			var prev = current();
@@ -1175,7 +1372,9 @@
 			};
 			writeCookie( rec );
 			defaults = null;
-			var kept = readCookie();
+			forced = false;
+			var kept = JSON.stringify( readCookie() ) === JSON.stringify( rec );
+			unsaved = kept ? null : rec;
 			slugs().forEach( function ( slug ) {
 				if ( ! next[ slug ] && ( ! prev || prev.c[ slug ] !== false ) ) {
 					deleteCookies( slug );
@@ -1183,8 +1382,10 @@
 			} );
 			apply( next );
 			api.close();
+			// Not for a Reject the browser's GPC signal made: nobody chose just now.
+			saySaved( kept && rec.s !== 'gpc' );
 			document.dispatchEvent( new CustomEvent( 'bfconsent:change', {
-				detail: { choices: next, previous: prev ? prev.c : null, source: rec.s, id: rec.id, version: rec.v, stored: !! ( kept && kept.id === rec.id && kept.t === rec.t ) }
+				detail: { choices: next, previous: prev ? prev.c : null, source: rec.s, id: rec.id, version: rec.v, stored: kept }
 			} ) );
 			return rec;
 		},
@@ -1204,33 +1405,28 @@
 				return false;
 			}
 			defaults = normalise( choices || {} );
+			forced = !! force;
 			apply( defaults );
 			document.dispatchEvent( new CustomEvent( 'bfconsent:default', { detail: { choices: defaults } } ) );
 			return true;
 		},
 		open: function () {
-			var b = banner();
-			if ( ! b ) {
-				return;
-			}
-			b.hidden = false;
-			showReopen( false );
-			watchBanner( b );
-			updateGuard();
-			markMore();
-			document.dispatchEvent( new CustomEvent( 'bfconsent:open' ) );
-			var title = document.getElementById( 'bfc-title' );
-			if ( title ) {
-				title.focus();
-			}
+			var el = pressed();
+			show( !! el, el );
 		},
 		close: function () {
 			var b = banner();
+			var inside = !! b && ! b.hidden && b.contains( document.activeElement );
+			var from = opener;
+			opener = null;
 			if ( b ) {
 				b.hidden = true;
 			}
 			releaseGuard();
 			showReopen( true );
+			if ( inside ) {
+				giveFocusBack( from );
+			}
 		}
 	};
 	window.BFConsent = api;
@@ -1246,9 +1442,13 @@
 				api.acceptAll();
 			} else if ( action === 'reject' ) {
 				api.rejectAll();
+			} else if ( action === 'close' ) {
+				if ( current() ) {
+					api.close();
+				}
 			} else if ( ! action ) {
 				e.preventDefault();
-				api.open();
+				show( true, t );
 			}
 		} );
 		document.addEventListener( 'focusin', function ( e ) {
@@ -1342,17 +1542,13 @@
 			}, 5000 );
 		} else {
 			api.open();
-			// Opening on load must not steal focus from the page.
-			if ( document.activeElement && document.activeElement.id === 'bfc-title' ) {
-				document.activeElement.blur();
-			}
 		}
 		if ( location.hash === '#bfc-settings' ) {
-			api.open();
+			show( true, null );
 		}
 		window.addEventListener( 'hashchange', function () {
 			if ( location.hash === '#bfc-settings' ) {
-				api.open();
+				show( true, null );
 			}
 		} );
 	}

@@ -68,6 +68,11 @@ That is WooCommerce's Order Attribution. Tick **Turn off WooCommerce order attri
 * The default message now points to Cookie list for the list of cookies (it said Cookie settings) and says you can change your mind from the floating button, by its label, in all four languages; with the floating button off that sentence is left out. A saved message that is word for word the old default is updated once; one you edited is kept.
 * German, French and Spanish sites that saved their settings before 1.3.0: the banner title, the buttons and the Settings link text now follow the site language if you never changed them. A text you edited is kept.
 * In English the default message now puts the floating button's name in quotation marks, as the other languages do.
+* A visitor's choice now counts at once for the scripts you hold for consent: choosing Reject All while one of them is still loading stops the ones waiting behind it, and choosing Accept All twice no longer runs a script twice. A script that does not answer no longer holds up the others for good.
+* Keyboard and screen reader visitors: after a choice, focus goes back to the link or button that opened the banner, or to the floating button, and a screen reader says that the choice was saved. A banner that opens by itself no longer takes focus from a field the visitor is typing in.
+* The outline that shows keyboard focus on the floating button can now be seen on dark pages as well as light ones.
+* After you raise the policy version, a visitor who has chosen again is no longer asked once more on pages your page cache still holds from before the change.
+* A visitor who has already chosen and opens the banner again now sees what they allow and a Close button, so they can read it without choosing again. It is not shown before a choice is made.
 * Checked in Safari's engine (WebKit) as well as Chrome's before release.
 
 = 1.3.0 =

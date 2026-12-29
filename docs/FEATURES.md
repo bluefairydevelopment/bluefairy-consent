@@ -21,8 +21,9 @@ The default wording is a template for you to review with your own legal adviser.
 The banner appears on the first visit and stays until the visitor chooses. Its title, message, button labels and accent colour are all editable, and it can sit bottom-left, bottom-right or across the bottom.
 
 - **The choice is remembered** in a first-party cookie, `bfc_consent`, for 182 days (six months) by default (you can set 1 to 395).
-- **Raise the policy version** in the settings to ask every visitor again, for example after you change your privacy policy.
+- **Raise the policy version** in the settings to ask every visitor again, for example after you change your privacy policy. Then clear your page cache: a page cached before the change does not ask again. A visitor who has chosen on a new page is not asked again on an older cached one.
 - **Reopen at any time** from the small floating button, the `[bluefairy_consent_settings]` shortcode, or any link to `#bfc-settings` (for example a "Cookie settings" link in your footer).
+- **Close, for a visitor who has already chosen.** When they open the banner again, a line under the title says what they allow now, for example "You allow these cookies: Necessary, Analytics.", with a **Close** button beside it. Closing changes nothing. A visitor who has not chosen yet sees neither, so there is no way round the choice.
 - **The floating button keeps page links clear.** A link or form field that a keyboard user reaches with the Tab key under the floating button is scrolled clear of it. A link or form field clicked or tapped is left where it is, so the click lands on it. If a bar is pinned to the bottom of the screen in the button's corner (a theme's phone footer bar, a "Call us" bar, a chat button), the button moves up to sit 8px above it, and moves back down when the bar is hidden or scrolled away. A box taller than half the screen, such as a phone menu drawer, does not move the button: it stays over that box. If a link near the very end of the page sits in the button's corner, the plugin adds just enough empty space after it for it to be scrolled above the button and clicked: at most 68px (the button's 60px plus 8px), or while the button is moved up above a bar fixed to the screen, 68px plus the distance it moved up (never more than half the screen plus 60px). A bar that scrolls with your theme's page and only sticks to the bottom (`position: sticky`) still moves the button up, and so does a fixed bar inside a page wrapper to which your theme applies a CSS `transform`. If a link sits just above such a bar in the button's corner, the space added at the end of the page (at most 68px) lets visitors scroll the bar above the button's usual place: the button moves back down and the link can be clicked. A keyboard user who jumps straight to such a link, for example with Shift+Tab from the top of a long page, or with Tab out of an embedded video or the browser's address bar, finds it scrolled clear too. A footer your theme attaches to the bottom of the page (or pushes to the bottom of a short page) moves down with any space added after it, so no space is added for it; choose the other corner if a link sits there. Pages whose last links are clear of the corner, and pages where the button is turned off, are not changed.
 - **Right-to-left languages.** On a site in a language written right to left, such as Arabic or Hebrew, the Cookie list reads from the right: each cell's text starts at its right edge. The position you choose still names a corner of the screen: bottom-left stays at the left.
 
@@ -34,6 +35,12 @@ The banner never covers the whole page, however small the window or however far 
 - **Phones held upright.** In an upright window up to 480px wide, such as a phone, the banner is compact: smaller margins, a 16px title, and the message, the buttons and the opened Cookie list in 13px text. The buttons sit side by side while they fit, in their reading order, and are at least 36px tall. With the default message the banner is at most 320px tall on a typical phone, so all its buttons show at once. The message is never cut short: a longer one makes the banner taller. In an upright window taller than 480px it reaches no higher than 64px below the top of the screen, and stays lower still if your theme has a sticky header that sets `scroll-padding-top`, so a strip of the page always shows.
 - **What does not fit scrolls inside the banner.** While there is more to read below, a line in your accent colour runs along the banner's bottom edge, and a soft shadow shows at the edge with more to scroll to.
 - **Links are not hidden behind it.** While the banner is open, a link or form field that a keyboard user reaches with the Tab key is scrolled clear of the banner, and below your theme's sticky header if the theme declares one with `scroll-padding-top`. The page goes back to normal when the banner closes.
+
+## Keyboard and screen readers
+
+- **After a choice, focus goes back to where the visitor was.** It returns to the link or button that opened the banner. If the banner opened by itself, or that link is no longer on the page, it goes to the floating settings button. A screen reader says "Your cookie choice was saved."
+- **The banner does not interrupt typing.** When it opens by itself, a form field the visitor is typing in keeps focus. If nothing on the page has focus, the first press of Tab goes to the banner.
+- **The floating button's focus ring shows on any page.** It is dark and light, so it can be seen on light and dark designs.
 
 ## Cookie list
 
@@ -86,6 +93,8 @@ Any script can wait for consent. Write it as
 ```
 
 or, for an external file, `<script type="text/plain" data-bfc-category="analytics" data-bfc-src="https://…"></script>`. It runs only once that category is allowed.
+
+Held scripts run one at a time, in the order they have in the page, each at most once. An external file is waited for before the next one runs, unless you add `async` to it; a file that does not answer is waited for 10 seconds. The visitor's choice counts at once: if they choose **Reject All** while one file is still loading, the scripts waiting behind it do not run.
 
 ## Settings reference
 

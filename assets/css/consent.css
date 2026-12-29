@@ -41,7 +41,7 @@
 	box-shadow: 0 10px 30px rgba(0, 0, 0, .18);
 	padding: 20px;
 }
-#bfc-banner[hidden], .bfc-reopen[hidden], .bfc-spacer[hidden], .bfc-reopen-room[hidden] { display: none; }
+#bfc-banner[hidden], .bfc-now[hidden], .bfc-reopen[hidden], .bfc-spacer[hidden], .bfc-reopen-room[hidden] { display: none; }
 /* A narrow portrait window (a phone held upright) is tall enough for the
    whole banner; only keep a strip of page above it (WPMAP-543). */
 @media (orientation: portrait) and (min-height: 481px) {
@@ -61,6 +61,26 @@
 .bfc-title:focus { outline: none; }
 .bfc-message { margin: 0 0 16px; color: var(--bfc-muted); }
 .bfc-message a, .bfc-privacy { color: var(--bfc-accent); text-decoration: underline; }
+/* For a visitor who has chosen: what they allow now, and Close. Plainer than
+   Accept and Reject, and below the title, never over it. */
+.bfc-now { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
+.bfc-now__text { flex: 1 1 0; min-width: 0; margin: 0; overflow-wrap: anywhere; color: var(--bfc-fg); }
+.bfc-close {
+	flex: none;
+	min-width: 44px;
+	min-height: 44px;
+	margin: 0;
+	padding: 6px 12px;
+	font: inherit;
+	font-weight: 400;
+	color: var(--bfc-fg);
+	background: transparent;
+	border: 1px solid var(--bfc-muted);
+	border-radius: 6px;
+	cursor: pointer;
+}
+.bfc-close:hover { background: transparent; color: var(--bfc-fg); text-decoration: underline; }
+.bfc-close:focus-visible { outline: 3px solid var(--bfc-fg); outline-offset: 2px; }
 .bfc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .bfc-btn {
 	flex: 1 1 0;
@@ -103,6 +123,9 @@
 	place-items: center;
 }
 .bfc-reopen.bfc--bottom { left: 16px; }
+/* The button lies on the page, whose colour is not known: a dark ring between
+   two light ones, so one of them shows on any page. */
+.bfc-reopen:focus-visible { box-shadow: 0 0 0 8px var(--bfc-bg); }
 .bfc-settings-link {
 	background: none;
 	border: 0;
@@ -112,7 +135,9 @@
 	text-decoration: underline;
 	cursor: pointer;
 }
-@media (prefers-reduced-motion: no-preference) {
+@media/* Read out by screen readers after a choice, never drawn. Fixed, so it takes no room at the end of the page. */
+.bfc-status { position: fixed; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+ (prefers-reduced-motion: no-preference) {
 	#bfc-banner { animation: bfc-in .2s ease-out; }
 	@keyframes bfc-in { from { opacity: 0; } to { opacity: 1; } }
 }
@@ -146,6 +171,8 @@
 	#bfc-banner .bfc-title { font-size: 16px; margin-bottom: 4px; }
 	#bfc-banner .bfc-message { font-size: 13px; line-height: 1.45; margin-bottom: 8px; }
 	#bfc-banner .bfc-cookies { margin-bottom: 8px; }
+	#bfc-banner .bfc-now { margin-bottom: 6px; font-size: 13px; line-height: 1.45; }
+	#bfc-banner .bfc-close { min-height: 36px; padding: 4px 10px; }
 	#bfc-banner .bfc-actions { gap: 6px; }
 	#bfc-banner .bfc-btn { flex: 1 1 auto; min-width: auto; min-height: 36px; padding: 6px 8px; font-size: 13px; }
 	/* The opened Cookie list too (12px elsewhere); the cookie names' monospace
