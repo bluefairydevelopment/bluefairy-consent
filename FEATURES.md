@@ -3,7 +3,7 @@
 | Feature | Where |
 | :--- | :--- |
 | Banner, Accept and Reject with identical styling | `includes/Frontend.php`, `assets/css/consent.css` |
-| Choice cookie `bfc_consent` (`{v, c, id, t, s}`), policy version re-prompt | `assets/js/consent.js` |
+| Choice cookie `bfc_consent` (`{v, c, id, t, s}`), policy version re-prompt: a choice counts on a page whose version is the same or older (`current`), so pages cached before a raise do not ask again (WPMAP-595) | `assets/js/consent.js`, `assets/js/consent-mode.js` |
 | Consent Mode v2 default denied, stored choice applied in the first head script | `assets/js/consent-mode.js` |
 | GPC treated as Reject All | `assets/js/consent.js` |
 | GA4 / GTM requested only after consent; a choice changed while they load takes their start commands out of `dataLayer` and, if still allowed, queues them again after the newer consent update (`loadTag`) (WPMAP-595) | `assets/js/consent.js` |
@@ -19,6 +19,6 @@
 | Default message follows the floating button: `Settings::all()` shows the translated message plus `reopen_sentence( settings_label )` while `reopen_button` is on, the message alone while it is off; a saved message equal to the default as shown before the save or as it reads after it is not stored (`sanitize`) (WPMAP-543, a11y N-4) | `includes/Settings.php` (`all`, `default_message`, `reopen_sentence`, `with_reopen_sentence`, `sanitize`) |
 | A deleted "change your mind" sentence stays deleted: the default message without the sentence, submitted while the settings before the save composed it with the sentence (button on, a label), or a message already so marked saved unchanged, is stored with `message_as_written` (`Settings::MESSAGE_AS_WRITTEN`) and `all()` shows it as written (WPMAP-543 cure 3, review M-1) | `includes/Settings.php` (`all`, `sanitize`) |
 | Update to 1.3.1: a stored text exactly equal to an old default (`Settings::OLD_TEXTS`: title, labels, and the messages of `OLD_MESSAGES`, English 1.0.0 and 1.1.0 to 1.3.0 plus the 1.3.0 de/fr/es) is removed once per site, version in option `bfconsent_db_version` (WPMAP-591, WPMAP-595) | `includes/Settings.php` (`upgrade`), `includes/Plugin.php` (`boot`), `uninstall.php` |
-| Add-on browser API: `BFConsent.applyDefault()`, events `bfconsent:default`, `bfconsent:first-visit` (cancelable) | `assets/js/consent.js` |
+| Add-on browser API: `BFConsent.applyDefault()` (with force it is what `granted()` answers for the page view, WPMAP-595), events `bfconsent:default`, `bfconsent:first-visit` (cancelable) | `assets/js/consent.js` |
 | Settings > Consent | `includes/Admin.php`, `includes/Settings.php` |
 | Hooks for add-ons: `bfconsent_loaded`, `bfconsent_categories`, `bfconsent_config`, `bfconsent_banner_body`, `bfconsent_banner_actions`, `bfconsent_settings_rows`; JS `window.BFConsent`, events `bfconsent:change`, `bfconsent:open`, `bfconsent:default`, `bfconsent:first-visit` | |

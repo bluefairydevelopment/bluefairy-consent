@@ -3,7 +3,8 @@
  *
  * Printed inline as the first script in <head>, after window.bfconsentConfig.
  * Every signal starts denied (security_storage granted). If the visitor already
- * chose, for the current policy version, the stored choice is applied at once
+ * chose, for this page's policy version or a newer one (the page can come from
+ * a cache filled before the version was raised), the stored choice is applied at once
  * so tags that load later see it.
  */
 ( function () {
@@ -35,7 +36,7 @@
 	} catch ( e ) {
 		return;
 	}
-	if ( ! stored || stored.v !== cfg.version || ! stored.c ) {
+	if ( ! stored || ! ( stored.v >= cfg.version ) || ! stored.c ) {
 		return;
 	}
 	// GPC switched on after an opt-in made without it: stay denied (consent.js records the reject).

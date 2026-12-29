@@ -69,6 +69,7 @@ That is WooCommerce's Order Attribution. Tick **Turn off WooCommerce order attri
 * A visitor's choice now counts at once for the scripts you hold for consent: choosing Reject All while one of them is still loading stops the ones waiting behind it, and choosing Accept All twice no longer runs a script twice. A script that does not answer no longer holds up the others for good.
 * Keyboard and screen reader visitors: after a choice, focus goes back to the link or button that opened the banner, or to the floating button, and a screen reader says that the choice was saved. A banner that opens by itself no longer takes focus from a field the visitor is typing in.
 * The outline that shows keyboard focus on the floating button can now be seen on dark pages as well as light ones.
+* After you raise the policy version, a visitor who has chosen again is no longer asked once more on pages your page cache still holds from before the change.
 * Checked in Safari's engine (WebKit) as well as Chrome's before release.
 
 = 1.3.0 =

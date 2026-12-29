@@ -8,12 +8,13 @@
  *   get()                -> the visitor's choice {v, c, id, t, s, g} or null: the
  *                          stored record or, when the browser keeps no cookie,
  *                          the choice made on this page
- *   granted(slug)        -> bool
+ *   granted(slug)        -> bool: what counts now on this page view
  *   set(choices, source) -> save a choice ({slug: bool}) and apply it
  *   applyDefault(choices, force) -> apply choices for this page view only,
  *                          without storing them (add-ons: region rules,
- *                          cookie scanner). Ignored while a stored choice
- *                          exists unless force is true. Returns bool.
+ *                          cookie scanner). Ignored after the visitor has
+ *                          chosen unless force is true: then granted() answers
+ *                          these choices until the next set(). Returns bool.
  *   acceptAll(source) / rejectAll(source)
  *   open()               -> open the banner. Focus goes to its title only when a
  *                          person's click or key press is being handled; else
@@ -40,6 +41,8 @@
 	var heldLoading = null;
 	// Choices applied for this page view without being stored (applyDefault).
 	var defaults = null;
+	// Whether that default also stands before a stored choice (force).
+	var forced = false;
 	// The visitor's choice on this page when the browser did not keep the cookie, else null.
 	var unsaved = null;
 
@@ -60,15 +63,20 @@
 		}
 	}
 
-	/** The visitor's choice: the stored one or, when the browser keeps no cookie, the one made on this page. */
+	/**
+	 * The visitor's choice: the stored one or, when the browser keeps no
+	 * cookie, the one made on this page. One made under a newer policy version
+	 * than this page's counts: a page cache can still hold pages from before
+	 * the version was raised. One made under an older version does not.
+	 */
 	function current() {
 		var rec = unsaved || readCookie();
-		return rec && rec.v === cfg.version ? rec : null;
+		return rec && rec.v >= cfg.version ? rec : null;
 	}
 
-	/** The choices that count now: the stored one, else this page view's default, else null. */
+	/** The choices that count now: a forced default, else the visitor's choice, else this page view's default, else null. */
 	function choicesNow() {
-		var rec = current();
+		var rec = forced ? null : current();
 		return rec ? rec.c : defaults;
 	}
 
@@ -1340,6 +1348,7 @@
 			};
 			writeCookie( rec );
 			defaults = null;
+			forced = false;
 			var kept = JSON.stringify( readCookie() ) === JSON.stringify( rec );
 			unsaved = kept ? null : rec;
 			slugs().forEach( function ( slug ) {
@@ -1372,6 +1381,7 @@
 				return false;
 			}
 			defaults = normalise( choices || {} );
+			forced = !! force;
 			apply( defaults );
 			document.dispatchEvent( new CustomEvent( 'bfconsent:default', { detail: { choices: defaults } } ) );
 			return true;
