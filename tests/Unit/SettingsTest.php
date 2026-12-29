@@ -785,33 +785,36 @@ final class SettingsTest extends TestCase {
 
 	/*
 	 * Up to 1.3.0 a save stored the default Cookie list too, with Google's
-	 * cookies in it. Unedited it goes, so the list follows the Google IDs.
+	 * cookies in it. The update keeps it, edited or not: only the owner knows
+	 * whether the site loads Google Analytics another way.
 	 */
 
 	private const COOKIE_LIST_130 = "_ga|analytics|Google Analytics|Distinguishes visitors|2 years\n_ga_*|analytics|Google Analytics|Keeps the visit (session) state|2 years";
 
-	public function test_upgrade_removes_the_unedited_cookie_list_so_it_follows_the_google_id(): void {
-		foreach ( [ '' => [], 'G-ABC1234' => [ '_ga', '_ga_*' ] ] as $id => $names ) {
-			delete_option( Settings::DB_VERSION_OPTION );
-			update_option( Settings::OPTION, [ 'ga4_id' => $id, 'cookie_list' => self::COOKIE_LIST_130 ] );
-			$this->assertSame( [ '_ga', '_ga_*' ], $this->listed(), 'control: stored, so shown whatever the ID is' );
-			Settings::upgrade();
-			$this->assertSame( [ 'ga4_id' => $id ], get_option( Settings::OPTION ), 'the old default list is gone' );
-			$this->assertSame( $names, $this->listed(), 'ID: ' . $id );
-		}
-	}
-
-	public function test_upgrade_keeps_a_cookie_list_the_owner_changed(): void {
+	public function test_upgrade_keeps_the_stored_cookie_list(): void {
 		foreach ( [
+			'unedited'      => self::COOKIE_LIST_130,
 			'one character' => self::COOKIE_LIST_130 . '.',
 			'a line more'   => self::COOKIE_LIST_130 . "\nown|necessary|P|W|D",
 			'a line less'   => '_ga|analytics|Google Analytics|Distinguishes visitors|2 years',
 			'emptied'       => '',
 		] as $what => $list ) {
 			delete_option( Settings::DB_VERSION_OPTION );
-			update_option( Settings::OPTION, [ 'ga4_id' => '', 'cookie_list' => $list ] );
+			update_option( Settings::OPTION, [ 'title' => 'We respect your privacy', 'ga4_id' => '', 'cookie_list' => $list ] );
 			Settings::upgrade();
-			$this->assertSame( $list, get_option( Settings::OPTION )['cookie_list'] ?? null, $what );
+			$this->assertSame( [ 'ga4_id' => '', 'cookie_list' => $list ], get_option( Settings::OPTION ), $what . ' (control: the old default title went)' );
+		}
+	}
+
+	public function test_a_list_that_names_googles_cookies_without_a_google_id_is_noticed(): void {
+		$none = [ 'ga4_id' => '', 'gtm_id' => '' ];
+		foreach ( [ self::COOKIE_LIST_130, "x|necessary|P|W|D\n_ga_ABC|analytics|G|W|D" ] as $list ) {
+			$this->assertTrue( Settings::lists_google_without_id( [ 'cookie_list' => $list ] + $none ) );
+			$this->assertFalse( Settings::lists_google_without_id( [ 'cookie_list' => $list, 'ga4_id' => 'G-ABC1234' ] + $none ), 'with an Analytics ID' );
+			$this->assertFalse( Settings::lists_google_without_id( [ 'cookie_list' => $list, 'gtm_id' => 'GTM-ABC123' ] + $none ), 'with a Tag Manager ID' );
+		}
+		foreach ( [ '', 'my_ga|analytics|P|W|D' ] as $list ) {
+			$this->assertFalse( Settings::lists_google_without_id( [ 'cookie_list' => $list ] + $none ), 'list: ' . $list );
 		}
 	}
 

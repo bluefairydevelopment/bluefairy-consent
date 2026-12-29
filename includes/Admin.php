@@ -204,9 +204,10 @@ final class Admin {
 		}
 		/* translators: %s: the category words, for example necessary, analytics */
 		$words                 = sprintf( __( 'Category words you can use: %s.', 'bluefairy-consent' ), implode( ', ', array_keys( Categories::all() ) ) );
+		$hint                  = Settings::lists_google_without_id( $s ) ? __( 'The list names Google Analytics’ cookies (_ga), and no Google ID is set above. If your site does not use Google Analytics, delete those lines. If it loads Google Analytics in another way, keep them.', 'bluefairy-consent' ) . ' ' : '';
 		$fields['cookie_list'] = [
 			__( 'Cookie list', 'bluefairy-consent' ),
-			'<textarea class="large-text code" rows="6"' . self::attributes( 'cookie_list', true ) . '>' . esc_textarea( (string) $s['cookie_list'] ) . '</textarea>' . self::help( 'cookie_list', __( 'Every cookie your site sets, one per line: name | category | provider | purpose | duration. Shown under Cookie list in the banner and by the [bluefairy_consent_cookie_list] shortcode. The consent cookie is listed automatically. Do not use | inside a field. Keep this list complete: the banner tells visitors it lists all cookies.', 'bluefairy-consent' ) . ' ' . $words, 'p' ),
+			'<textarea class="large-text code" rows="6"' . self::attributes( 'cookie_list', true ) . '>' . esc_textarea( (string) $s['cookie_list'] ) . '</textarea>' . self::help( 'cookie_list', $hint . __( 'Every cookie your site sets, one per line: name | category | provider | purpose | duration. Shown under Cookie list in the banner and by the [bluefairy_consent_cookie_list] shortcode. The consent cookie is listed automatically. Do not use | inside a field. Keep this list complete: the banner tells visitors it lists all cookies.', 'bluefairy-consent' ) . ' ' . $words, 'p' ),
 		];
 		return $fields;
 	}

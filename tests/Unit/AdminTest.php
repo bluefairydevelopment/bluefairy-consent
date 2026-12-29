@@ -130,6 +130,13 @@ final class AdminTest extends TestCase {
 		$this->assertMatchesRegularExpression( '/id="bfc-message-help">The default follows your other settings: [^<]+ Once you change the text, it stays as you wrote it[^<]+ Empty the box and save to go back to the default\. [^<]+<\/p>/', $out, 'what the box holds' );
 	}
 
+	public function test_the_cookie_list_hints_at_googles_cookies_only_without_a_google_id(): void {
+		foreach ( [ '' => 1, 'G-ABC1234' => 0 ] as $id => $times ) {
+			update_option( Settings::OPTION, [ 'ga4_id' => $id, 'cookie_list' => '_ga|analytics|Google|Visitors|2 years' ] );
+			$this->assertSame( $times, substr_count( $this->capture( [ Admin::class, 'render' ] ), '<p class="description" id="bfc-cookie_list-help">The list names Google Analytics’ cookies (_ga), and no Google ID is set above.' ), 'ID: ' . $id );
+		}
+	}
+
 	/** Planted break: in Admin::banner_fields() end the help text of policy_version after "again." and "what to do about a page cache" goes red. */
 	public function test_the_policy_version_says_to_clear_the_page_cache(): void {
 		$out = $this->capture( [ Admin::class, 'render' ] );

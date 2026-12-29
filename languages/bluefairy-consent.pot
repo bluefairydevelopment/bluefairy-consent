@@ -375,3 +375,7 @@ msgstr ""
 msgid "Policy version: %1$d was saved, and it was %2$d before. Visitors who made their choice under version %2$d are asked again only when the number is higher than %2$d."
 msgstr ""
 
+#: includes/Admin.php:207
+msgid "The list names Google Analytics’ cookies (_ga), and no Google ID is set above. If your site does not use Google Analytics, delete those lines. If it loads Google Analytics in another way, keep them."
+msgstr ""
+

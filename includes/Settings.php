@@ -72,11 +72,12 @@ final class Settings {
 	];
 
 	/**
-	 * The defaults older versions stored on save, word for word, by
+	 * The default texts older versions stored on save, word for word, by
 	 * setting. 1.0.0 to 1.2.x stored every text, edited or not, and shipped no
-	 * translations, so the title and the labels are English only. Up to 1.3.0
-	 * the default Cookie list was stored too, with Google's cookies in it
-	 * whether a Google ID was set or not.
+	 * translations, so the title and the labels are English only. The Cookie
+	 * list they stored is not here on purpose: a site that loads Google
+	 * Analytics another way would stop telling its visitors about _ga. The
+	 * settings screen shows a hint instead (lists_google_without_id()).
 	 */
 	public const OLD_TEXTS = [
 		'title'          => [ 'We respect your privacy' ],
@@ -84,7 +85,6 @@ final class Settings {
 		'accept_label'   => [ 'Accept All' ],
 		'reject_label'   => [ 'Reject All' ],
 		'settings_label' => [ 'Cookie settings' ],
-		'cookie_list'    => [ "_ga|analytics|Google Analytics|Distinguishes visitors|2 years\n_ga_*|analytics|Google Analytics|Keeps the visit (session) state|2 years" ],
 	];
 
 	/**
@@ -187,6 +187,25 @@ final class Settings {
 	}
 
 	/**
+	 * Whether the Cookie list names Google Analytics' cookies while no Google
+	 * ID is set: right for a site that loads Google Analytics another way, a
+	 * leftover of the old default list for any other.
+	 *
+	 * @param array<string, string|int|bool> $s Settings.
+	 */
+	public static function lists_google_without_id( array $s ): bool {
+		if ( self::uses_google( $s ) ) {
+			return false;
+		}
+		foreach ( self::parse_cookies( (string) $s['cookie_list'] ) as $cookie ) {
+			if ( str_starts_with( $cookie['name'], '_ga' ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Whether the banner offers another optional category than Analytics. An
 	 * add-on that adds categories may read these settings while it is asked:
 	 * the question is not asked again inside itself.
@@ -221,9 +240,8 @@ final class Settings {
 	/**
 	 * Once per site, on the first request after an update to 1.3.1: every
 	 * stored text that is exactly one of OLD_TEXTS is removed from the option,
-	 * so the current default shows: a text in the site language, as for any
-	 * text left unchanged since 1.3.0, and the Cookie list that fits the
-	 * Google IDs. A text or list that differs by even one character
+	 * so the current default shows, in the site language, as for any text
+	 * left unchanged since 1.3.0. A text that differs by even one character
 	 * is kept. A site without the option gets an empty one, which means the
 	 * defaults. Writes no output and asks for no translation. Runs on
 	 * plugins_loaded, before the settings screen registers its sanitiser.

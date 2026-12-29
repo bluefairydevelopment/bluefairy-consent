@@ -118,7 +118,7 @@ In the plugin, beside each one: `assets/js/consent.js` for `consent.min.js`, `as
 * Scripts you hold for consent also work on a site with a content security policy (nonce), keep their own onload and onerror, and load faster when there are several, without slowing the page's own content. A held file marked `nomodule` no longer holds up the scripts behind it.
 * An emptied number box can no longer shorten how long a choice is remembered to one day or ask every visitor again. Remember choice for (days) goes back to 182, Policy version keeps its number, and a message says what was saved.
 * When Accept All allows more than analytics cookies, for example Marketing with BlueFairy Consent Pro, the default message now says optional cookies. A message you edited is kept.
-* The default Cookie list names Google Analytics' cookies only while a Google ID is set. Earlier versions stored the default list when you saved the settings; if you never changed it, it follows your IDs again. A list you changed is kept.
+* The default Cookie list names Google Analytics' cookies only while a Google ID is set. Earlier versions stored the default list when you saved the settings. A stored list is kept; if it names Google Analytics' cookies and no Google ID is set, the settings screen tells you, so you can delete those lines.
 * Percent signs followed by two letters or digits, as in `a%20b`, are kept in the Cookie list, the title and the button labels.
 * Help text for the Message box: when the text follows your other settings, and how to get the default back.
 * The banner opens as it should on a page whose content has a copy of the banner's id.
