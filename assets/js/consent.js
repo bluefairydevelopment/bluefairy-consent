@@ -255,10 +255,16 @@
 		} );
 	}
 
+	/** Whether a held script is a module. */
+	function isModule( old ) {
+		return /^module$/i.test( old.getAttribute( 'data-bfc-type' ) || '' );
+	}
+
 	/**
 	 * Run one held script. An external script that is not async must finish
 	 * loading before the next held script runs: heldLoading says that one is
-	 * on its way.
+	 * on its way. A browser that knows modules skips a nomodule script and
+	 * reports nothing about it, so nothing waits for that one.
 	 */
 	function runScript( old ) {
 		old.setAttribute( 'data-bfc-done', '1' );
@@ -280,7 +286,8 @@
 		var src = old.getAttribute( 'data-bfc-src' );
 		if ( src ) {
 			s.async = old.hasAttribute( 'async' );
-			if ( ! s.async ) {
+			var skipped = 'noModule' in s && old.hasAttribute( 'nomodule' ) && ! isModule( old );
+			if ( ! s.async && ! skipped ) {
 				heldLoading = s;
 				var goOn = function () {
 					// Once only: a script given up on can still arrive.
@@ -305,12 +312,14 @@
 	 * Have the browser fetch the external scripts that wait behind the one that
 	 * is loading, so they do not download one after another. Only those allowed
 	 * now. Fetching runs nothing: the queue decides that, in its own order.
+	 * They wait anyway, so the page's own content is fetched before them, unless
+	 * the script asks for another priority.
 	 */
 	function preloadHeld() {
 		allowedHeld().forEach( function ( old ) {
 			var src = old.getAttribute( 'data-bfc-src' );
 			// A module is fetched in another way, and nomodule scripts do not run.
-			if ( ! src || old.hasAttribute( 'data-bfc-preloaded' ) || old.hasAttribute( 'nomodule' ) || /^module$/i.test( old.getAttribute( 'data-bfc-type' ) || '' ) ) {
+			if ( ! src || old.hasAttribute( 'data-bfc-preloaded' ) || old.hasAttribute( 'nomodule' ) || isModule( old ) ) {
 				return;
 			}
 			old.setAttribute( 'data-bfc-preloaded', '1' );
@@ -326,6 +335,7 @@
 			if ( old.nonce ) {
 				link.nonce = old.nonce;
 			}
+			link.setAttribute( 'fetchpriority', old.getAttribute( 'fetchpriority' ) || 'low' );
 			link.href = src;
 			document.head.appendChild( link );
 		} );
@@ -1440,27 +1450,35 @@
 
 	/**
 	 * Focus the page's main content, else its first heading, without scrolling:
-	 * the next Tab goes on from there. Neither is a control, so it can take focus
-	 * only as long as it has it.
+	 * the next Tab goes on from there. One that is hidden (in a closed menu,
+	 * say) is passed over. Neither is a control, so it can take focus only as
+	 * long as it has it.
 	 */
 	function focusContent() {
 		[ 'main,[role="main"]', 'h1,h2,h3' ].some( function ( selector ) {
-			var el = document.querySelector( selector );
-			if ( ! el || ! el.getClientRects().length ) {
-				return false;
-			}
-			if ( ! el.hasAttribute( 'tabindex' ) ) {
-				el.setAttribute( 'tabindex', '-1' );
-				el.addEventListener( 'blur', function left() {
-					// Not when only the window lost focus: it comes back to el.
-					if ( document.activeElement !== el ) {
-						el.removeAttribute( 'tabindex' );
-						el.removeEventListener( 'blur', left );
-					}
-				} );
-			}
-			el.focus( { preventScroll: true } );
-			return document.activeElement === el;
+			return Array.prototype.some.call( document.querySelectorAll( selector ), function ( el ) {
+				if ( inBanner( el ) || ! el.getClientRects().length ) {
+					return false;
+				}
+				var plain = ! el.hasAttribute( 'tabindex' );
+				if ( plain ) {
+					el.setAttribute( 'tabindex', '-1' );
+				}
+				el.focus( { preventScroll: true } );
+				var took = document.activeElement === el;
+				if ( plain && ! took ) {
+					el.removeAttribute( 'tabindex' );
+				} else if ( plain ) {
+					el.addEventListener( 'blur', function left() {
+						// Not when only the window lost focus: it comes back to el.
+						if ( document.activeElement !== el ) {
+							el.removeAttribute( 'tabindex' );
+							el.removeEventListener( 'blur', left );
+						}
+					} );
+				}
+				return took;
+			} );
 		} );
 	}
 
@@ -1546,7 +1564,9 @@
 		},
 		close: function () {
 			var b = banner();
-			var inside = !! b && ! b.hidden && b.contains( document.activeElement );
+			// Safari gives no focus to a button that is pressed with a mouse or by
+			// touch: then nothing has it, and the press was in the banner.
+			var inside = !! b && ! b.hidden && ( b.contains( document.activeElement ) || ( nothingFocused() && b.contains( pressed() ) ) );
 			var from = opener;
 			opener = null;
 			if ( b ) {
