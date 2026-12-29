@@ -21,7 +21,9 @@
  *                          the control in use keeps focus
  *   close()              -> close it; focus that was in it goes back to the
  *                          control that opened it, else to the floating button
- * Event: document 'bfconsent:change' with detail {choices, previous, source, id, version}.
+ * Event: document 'bfconsent:open' each time the banner opens.
+ * Event: document 'bfconsent:change' with detail {choices, previous, source, id, version,
+ *   stored}; stored is false when the browser did not keep the cookie.
  * Event: document 'bfconsent:default' with detail {choices} after applyDefault().
  * Event: document 'bfconsent:first-visit' (cancelable) when there is no stored
  *   choice and no GPC signal, just before the banner opens. An add-on that
