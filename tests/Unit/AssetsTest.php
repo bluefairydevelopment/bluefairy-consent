@@ -29,13 +29,13 @@ final class AssetsTest extends TestCase {
 		$this->assertSame( 'assets/js/consent.js', Assets::path( 'assets/js/consent.js' ), 'the source' );
 	}
 
-	/** Planted break: in Assets::path() put `true` for `is_readable( ... )` and "no copy: the source" goes red. */
+	/** Planted break: in Assets::path() put `true` for `is_readable( BFCONSENT_DIR . $minified )` and "no copy: the source" goes red. */
 	public function test_a_missing_copy_does_not_break_the_page(): void {
 		$GLOBALS['bfct']['suffix'] = '.min';
 		$this->assertSame( 'assets/js/no-copy.js', Assets::path( 'assets/js/no-copy.js' ), 'no copy: the source' );
 	}
 
-	/** Planted break: in Frontend::enqueue() put the plain path for `Assets::path( ... )` of the script and "the script" goes red. */
+	/** Planted break: in Frontend::enqueue() put the plain path for `Assets::path( 'assets/js/consent.js' )` and "the script" goes red. */
 	public function test_the_page_gets_the_minified_files_under_the_same_handles(): void {
 		$GLOBALS['bfct']['suffix'] = '.min';
 		Frontend::enqueue();

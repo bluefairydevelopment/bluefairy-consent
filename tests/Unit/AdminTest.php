@@ -5,7 +5,7 @@
  * Planted breaks, each with the assertion it turns red:
  * - Admin::cookie_fields(): move the cookie_list row to google_fields() ->
  *   "the group of cookie_list".
- * - Admin::render(): delete the `echo '<h2>' ... $rows` line -> "rows of an
+ * - Admin::render(): delete the `echo '<h2>' . esc_html__( 'Add-on settings'` line -> "rows of an
  *   older add-on are still shown".
  * - Admin::attributes(): put '' for the aria-describedby part -> "the help text
  *   is linked to its field".

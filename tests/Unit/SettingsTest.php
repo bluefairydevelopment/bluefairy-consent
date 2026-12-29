@@ -317,8 +317,8 @@ final class SettingsTest extends TestCase {
 	 * Settings::default_message() drop the `empty( $s['reopen_button'] )`
 	 * test and "no sentence with the button off" goes red; pass
 	 * __( 'Cookie settings', 'bluefairy-consent' ) instead of $label to reopen_sentence() and
-	 * "names the renamed button" goes red; remove the `foreach ( [ $before,
-	 * $out ] ...` block in sanitize() and the three "not stored" assertions
+	 * "names the renamed button" goes red; remove the
+	 * `foreach ( [ $before, $out ] as $shown ) {` block in sanitize() and the three "not stored" assertions
 	 * in test_sanitize_does_not_store_the_default_message_as_shown go red.
 	 */
 
