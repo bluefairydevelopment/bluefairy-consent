@@ -66,6 +66,7 @@ That is WooCommerce's Order Attribution. Tick **Turn off WooCommerce order attri
 * The default message now points to Cookie list for the list of cookies (it said Cookie settings) and says you can change your mind from the floating button, by its label, in all four languages; with the floating button off that sentence is left out. A saved message that is word for word the old default is updated once; one you edited is kept.
 * German, French and Spanish sites that saved their settings before 1.3.0: the banner title, the buttons and the Settings link text now follow the site language if you never changed them. A text you edited is kept.
 * In English the default message now puts the floating button's name in quotation marks, as the other languages do.
+* A visitor's choice now counts at once for the scripts you hold for consent: choosing Reject All while one of them is still loading stops the ones waiting behind it, and choosing Accept All twice no longer runs a script twice. A script that does not answer no longer holds up the others for good.
 * Checked in Safari's engine (WebKit) as well as Chrome's before release.
 
 = 1.3.0 =

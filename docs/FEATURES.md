@@ -87,6 +87,8 @@ Any script can wait for consent. Write it as
 
 or, for an external file, `<script type="text/plain" data-bfc-category="analytics" data-bfc-src="https://…"></script>`. It runs only once that category is allowed.
 
+Held scripts run one at a time, in the order they have in the page, each at most once. An external file is waited for before the next one runs, unless you add `async` to it; a file that does not answer is waited for 10 seconds. The visitor's choice counts at once: if they choose **Reject All** while one file is still loading, the scripts waiting behind it do not run.
+
 ## Settings reference
 
 | Setting | What it does |
