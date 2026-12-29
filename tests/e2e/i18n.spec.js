@@ -32,8 +32,8 @@ test.afterAll( () => {
 // translated "You can change your mind at any time from “%s”." with the floating
 // button's translated label (a11y N-4). It names the Cookie list and the
 // Cookie settings control by their translated labels.
-// Planted break: leave the 1.3.0 compiled .mo and .l10n.php in languages/
-// (today's state until the coordinator regenerates them on the rig): their key
+// Planted break: put back the compiled files of 1.3.0
+// (`git checkout dc928ea -- languages/*.mo languages/*.l10n.php`): their key
 // is the old English msgid, so WordPress finds no translation for the new one
 // and the message shows in English; each locale goes red at "message in
 // <locale>", and "not the old clause" stays green (it is English).

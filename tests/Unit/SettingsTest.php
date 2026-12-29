@@ -123,7 +123,7 @@ final class SettingsTest extends TestCase {
 	 * WPMAP-595: the default message says only what is true of this site.
 	 * Planted breaks, in Settings::bare_message(): put `if ( false ) {` for the
 	 * test of the two Google IDs and "no Google without an ID" goes red; pass
-	 * __( 'Accept All' ) in place of $accept and "names the renamed buttons"
+	 * __( 'Accept All', 'bluefairy-consent' ) in place of $accept and "names the renamed buttons"
 	 * goes red. In sanitize() put `[ $out ]` for `[ $before, $out ]` and "an
 	 * unchanged default is not stored" goes red.
 	 */
@@ -316,7 +316,7 @@ final class SettingsTest extends TestCase {
 	 * out while the button is off. Planted breaks: in
 	 * Settings::default_message() drop the `empty( $s['reopen_button'] )`
 	 * test and "no sentence with the button off" goes red; pass
-	 * __( 'Cookie settings' ) instead of $label to reopen_sentence() and
+	 * __( 'Cookie settings', 'bluefairy-consent' ) instead of $label to reopen_sentence() and
 	 * "names the renamed button" goes red; remove the `foreach ( [ $before,
 	 * $out ] ...` block in sanitize() and the three "not stored" assertions
 	 * in test_sanitize_does_not_store_the_default_message_as_shown go red.
@@ -378,12 +378,16 @@ final class SettingsTest extends TestCase {
 	 * - in Settings::all() drop `&& empty( $saved[ self::MESSAGE_AS_WRITTEN ] )`:
 	 *   "shown as written" goes red (the sentence comes back);
 	 * - in Settings::sanitize() replace the first clause of the `$as_written`
-	 *   condition (`( $out['message'] === $bare && ... )`) with `false`:
+	 *   condition
+	 *   (`( $out['message'] === $bare && self::default_message( $before ) !== self::bare_message( $before ) )`)
+	 *   with `false`:
 	 *   "stored as the owner's own" goes red in the delete, rename and
 	 *   button-off tests;
-	 * - in that clause drop `&& self::default_message( $before ) !== ...`:
+	 * - in that clause drop
+	 *   `&& self::default_message( $before ) !== self::bare_message( $before )`:
 	 *   "not stored when the screen showed no sentence" goes red;
-	 * - replace the second clause (`( ! empty( $stored[ self::MESSAGE_AS_WRITTEN ] ) ... )`)
+	 * - replace the second clause (it starts
+	 *   `( ! empty( $stored[ self::MESSAGE_AS_WRITTEN ] ) && isset( $stored['message'] )`)
 	 *   with `false`: "still the owner's own after an unchanged save" goes
 	 *   red in the button-off test (with the button on the first clause
 	 *   still holds, by design);

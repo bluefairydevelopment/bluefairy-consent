@@ -77,9 +77,8 @@ test( 'the default message names the banner control that opens the cookie list, 
  *   $old, true )` with `str_starts_with( (string)
  *   $kept[ $key ], 'We use cookies' )`: red at "the edited message is
  *   shown as written".
- * - T-08-3: put back "... is available under Cookie list, and you can change
- *   your mind at any time.": red at "the sentence about changing your mind
- *   names the reopen control".
+ * - T-08-3: in default_message() put `return $message;` after its first line:
+ *   red at "the message has a sentence about changing your mind".
  * T-08-1 and T-08-2 need wp-cli on the rig (WP_TEST_PATH) to store the
  * settings as 1.2.0 did.
  */
@@ -129,8 +128,8 @@ test.describe( 'after an update from 1.2.0 (rig only)', () => {
 		expect( message, `the banner shows the new wording; it reads "${ message }"` ).toContain( 'A list of all the cookies we use is available under Cookie list.' );
 		expect( message ).not.toContain( 'available in Cookie settings' );
 		// It stays done. Read with plugins skipped so this read cannot run the
-		// update itself (kit T-08-1, cure 2). Planted break: delete the last line
-		// of Settings::upgrade(); red at "the update recorded 1.3.1".
+		// update itself. Planted break: in Settings::upgrade()
+		// delete `update_option( self::DB_VERSION_OPTION, self::DB_VERSION );`; red at "the update recorded 1.3.1".
 		const { execFileSync } = require( 'child_process' );
 		const cli = ( ...a ) => {
 			try {
