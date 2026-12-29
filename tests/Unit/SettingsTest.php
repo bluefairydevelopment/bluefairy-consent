@@ -104,13 +104,10 @@ final class SettingsTest extends TestCase {
 		$this->assertArrayNotHasKey( 'onclick', $allowed['a'] );
 	}
 
-	public function test_defaults_remember_six_months_and_disclose_consent_mode_and_the_cookie_list(): void {
+	public function test_defaults_remember_six_months_and_the_message_names_the_cookie_list(): void {
 		$d = Settings::defaults();
 		$this->assertSame( 182, $d['cookie_days'] );
-		$this->assertStringContainsString( 'Google Consent Mode', (string) $d['message'] );
-		$this->assertStringContainsString( 'list of all the cookies', (string) $d['message'] );
 		// WPMAP-591: the sentence about the list names the banner control that opens it, not the reopen control.
-		$this->assertStringContainsString( 'A list of all the cookies we use is available under Cookie list.', (string) $d['message'] );
 		$this->assertStringNotContainsString( 'available in Cookie settings', (string) $d['message'] );
 		// The translated message stops at the list; the sentence about the floating button is added to it (a11y N-4).
 		$this->assertStringEndsWith( 'A list of all the cookies we use is available under Cookie list.', (string) $d['message'] );
@@ -120,6 +117,74 @@ final class SettingsTest extends TestCase {
 		$this->assertNotContains( Settings::get( 'message' ), Settings::OLD_MESSAGES );
 		$this->assertStringContainsString( '_ga|analytics|Google Analytics', (string) $d['cookie_list'] );
 		$this->assertSame( [ '_ga', '_ga_*' ], array_column( Settings::parse_cookies( (string) $d['cookie_list'] ), 'name' ) );
+	}
+
+	/*
+	 * WPMAP-595: the default message says only what is true of this site.
+	 * Planted breaks, in Settings::bare_message(): put `if ( false ) {` for the
+	 * test of the two Google IDs and "no Google without an ID" goes red; pass
+	 * __( 'Accept All' ) in place of $accept and "names the renamed buttons"
+	 * goes red. In sanitize() put `[ $out ]` for `[ $before, $out ]` and "an
+	 * unchanged default is not stored" goes red.
+	 */
+
+	public function test_the_default_message_names_google_only_while_a_google_id_is_set(): void {
+		$without = 'We use cookies to run this site and, with your permission, optional cookies as well. Choose Accept All to allow optional cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available under Cookie list. You can change your mind at any time from “Cookie settings”.';
+		$with    = 'We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose Accept All to allow analytics cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available under Cookie list. You can change your mind at any time from “Cookie settings”.';
+		$this->assertSame( $without, Settings::get( 'message' ), 'no Google without an ID' );
+		update_option( Settings::OPTION, [ 'ga4_id' => 'G-ABC1234' ] );
+		$this->assertSame( $with, Settings::get( 'message' ), 'Google Analytics' );
+		update_option( Settings::OPTION, [ 'gtm_id' => 'GTM-ABC1234' ] );
+		$this->assertSame( $with, Settings::get( 'message' ), 'Tag Manager' );
+	}
+
+	public function test_the_default_message_names_the_buttons_as_the_owner_named_them(): void {
+		foreach ( [ '', 'G-ABC1234' ] as $id ) {
+			update_option( Settings::OPTION, [ 'ga4_id' => $id, 'accept_label' => 'Yes to 100% of it', 'reject_label' => 'No, thanks' ] );
+			$message = (string) Settings::get( 'message' );
+			$this->assertStringContainsString( 'Choose Yes to 100% of it to allow ', $message, 'names the renamed buttons' );
+			$this->assertStringContainsString( ' or No, thanks to decline everything', $message );
+			$this->assertStringNotContainsString( 'Accept All', $message );
+		}
+		update_option( Settings::OPTION, [ 'accept_label' => ' ', 'reject_label' => '' ] );
+		$this->assertStringContainsString( 'Choose Accept All to allow optional cookies or Reject All to', (string) Settings::get( 'message' ), 'a label that is empty' );
+	}
+
+	public function test_an_unchanged_default_message_follows_ids_and_labels_changed_in_the_same_save(): void {
+		$shown = (string) Settings::get( 'message' );
+		$out   = Settings::sanitize( [ 'message' => $shown, 'reopen_button' => '1', 'ga4_id' => 'G-ABC1234', 'accept_label' => 'Allow' ] );
+		$this->assertArrayNotHasKey( 'message', $out, 'an unchanged default is not stored' );
+		update_option( Settings::OPTION, $out );
+		$shown = (string) Settings::get( 'message' );
+		$this->assertStringContainsString( 'Google Consent Mode', $shown );
+		$this->assertStringContainsString( 'Choose Allow to allow analytics cookies', $shown );
+		// The ID is taken out again.
+		$out = Settings::sanitize( [ 'message' => $shown, 'reopen_button' => '1', 'accept_label' => 'Allow' ] );
+		$this->assertArrayNotHasKey( 'message', $out );
+		update_option( Settings::OPTION, $out );
+		$this->assertStringNotContainsString( 'Google', (string) Settings::get( 'message' ) );
+	}
+
+	public function test_a_message_the_owner_edited_stays_as_written_whatever_the_ids_and_labels(): void {
+		$own = str_replace( 'We use Google Consent Mode, which', 'Google Consent Mode', Settings::default_message( [ 'ga4_id' => 'G-ABC1234' ] ) );
+		update_option( Settings::OPTION, Settings::sanitize( [ 'message' => $own, 'accept_label' => 'Allow' ] ) );
+		$this->assertSame( $own, Settings::get( 'message' ), 'an edited message is shown as written' );
+		// The sentence about the button deleted, with an ID set: the owner's own, also when the ID goes.
+		update_option( Settings::OPTION, [ 'ga4_id' => 'G-ABC1234' ] );
+		$bare = Settings::default_message( [ 'ga4_id' => 'G-ABC1234' ] );
+		$out  = Settings::sanitize( [ 'message' => $bare, 'reopen_button' => '1' ] );
+		$this->assertTrue( $out[ Settings::MESSAGE_AS_WRITTEN ] ?? false );
+		update_option( Settings::OPTION, $out );
+		$this->assertSame( $bare, Settings::get( 'message' ) );
+	}
+
+	/** Planted break: put 1 for 2.4 in Settings::contrast_with_white() and "the lightest grey that passes" goes red. */
+	public function test_the_contrast_of_a_colour_with_white(): void {
+		$this->assertEqualsWithDelta( 21.0, Settings::contrast_with_white( '#000000' ), 0.001 );
+		$this->assertEqualsWithDelta( 1.0, Settings::contrast_with_white( '#fff' ), 0.001 );
+		$this->assertEqualsWithDelta( 4.54, Settings::contrast_with_white( '#767676' ), 0.01, 'the lightest grey that passes' );
+		$this->assertEqualsWithDelta( 4.48, Settings::contrast_with_white( '#777' ), 0.01, 'the first that does not, in short form' );
+		$this->assertGreaterThan( 4.5, Settings::contrast_with_white( (string) Settings::defaults()['accent_color'] ), 'the brand blue' );
 	}
 
 	public function test_sanitize_without_cookie_days_defaults_to_182(): void {
@@ -249,7 +314,7 @@ final class SettingsTest extends TestCase {
 	 * a11y N-4, Jennifer's decision "follow the real label": the default
 	 * message names the floating button by its label, and leaves the sentence
 	 * out while the button is off. Planted breaks: in
-	 * Settings::with_reopen_sentence() drop the `empty( $s['reopen_button'] )`
+	 * Settings::default_message() drop the `empty( $s['reopen_button'] )`
 	 * test and "no sentence with the button off" goes red; pass
 	 * __( 'Cookie settings' ) instead of $label to reopen_sentence() and
 	 * "names the renamed button" goes red; remove the `foreach ( [ $before,
@@ -316,7 +381,7 @@ final class SettingsTest extends TestCase {
 	 *   condition (`( $out['message'] === $bare && ... )`) with `false`:
 	 *   "stored as the owner's own" goes red in the delete, rename and
 	 *   button-off tests;
-	 * - in that clause drop `&& self::with_reopen_sentence( ... $before ) !== ...`:
+	 * - in that clause drop `&& self::default_message( $before ) !== ...`:
 	 *   "not stored when the screen showed no sentence" goes red;
 	 * - replace the second clause (`( ! empty( $stored[ self::MESSAGE_AS_WRITTEN ] ) ... )`)
 	 *   with `false`: "still the owner's own after an unchanged save" goes
@@ -437,9 +502,10 @@ final class SettingsTest extends TestCase {
 		$this->assertSame( 'Our own <b>message</b>.', get_option( Settings::OPTION )['message'] );
 	}
 
-	public function test_upgrade_on_a_site_with_no_settings_or_no_message_writes_only_the_version(): void {
+	/** Planted break: delete the add_option() line in Settings::upgrade() and "an empty option" goes red. */
+	public function test_upgrade_on_a_site_with_no_settings_adds_an_empty_option_and_no_message_changes_nothing(): void {
 		Settings::upgrade();
-		$this->assertFalse( get_option( Settings::OPTION ), 'no settings option is created' );
+		$this->assertSame( [], get_option( Settings::OPTION ), 'an empty option, so WordPress need not look for it on every request' );
 		$this->assertSame( Settings::DB_VERSION, get_option( Settings::DB_VERSION_OPTION ) );
 
 		bfconsent_test_reset();

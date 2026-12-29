@@ -30,6 +30,14 @@
 - Windows high contrast (WPMAP-595): the banner's scroll shadows left light bands behind the visitor's own text colour. They are dropped while forced colours are on.
 - The words for screen readers after a choice, "Your cookie choice was saved.", are not drawn on the page, and the banner fades in again (WPMAP-595): a misplaced line in the stylesheet had switched both rules off.
 - What loads from where (WPMAP-595): the readme and the guide said that everything is served from your own site. The plugin's own files are; Google's scripts load from Google, only with an ID entered and only after consent. The readme has an External services section with what Google receives and links to its terms and privacy policy.
+- Settings > Consent has groups (WPMAP-595): Banner, Google and Cookies, each with a heading, through the WordPress Settings API; add-ons add theirs on the new action `bfconsent_settings_fields`. Rows printed on `bfconsent_settings_rows`, as Consent Pro 1.4.0 does, are shown under Add-on settings. Option names and saved values are unchanged.
+- Accent colour contrast (WPMAP-595): a colour on which the buttons' white text is hard to read (contrast below 4.5 to 1) is saved with a warning that names the contrast.
+- The default message says only what is true of the site (WPMAP-595): it speaks of Google Consent Mode and analytics cookies only while a Google Analytics or Tag Manager ID is set, and names the Accept and Reject buttons by the labels the owner gave them, in all four languages. A message the owner edited is shown as written.
+- Help texts on Settings > Consent are linked to their fields with `aria-describedby`, so a screen reader reads them with the field (WPMAP-595).
+- The banner's positions are named in words, "Bottom left corner", and can be translated (WPMAP-595). The saved values are the same.
+- A Settings link on the Plugins screen (WPMAP-595).
+- The privacy policy URL is filled in on the settings screen from the site's privacy policy page until the settings have been saved once (WPMAP-595). The banner links to it after Save Changes; an address left empty stays empty.
+- A site that has never saved its settings gets an empty settings option (WPMAP-595), so WordPress no longer asks the database for it on every request.
 
 ## 1.3.0 - 2026-11-10
 

@@ -174,6 +174,7 @@ function get_option( string $name, mixed $default = false ): mixed {
 	return array_key_exists( $name, $GLOBALS['bfct']['options'] ) ? $GLOBALS['bfct']['options'][ $name ] : $default;
 }
 function update_option( string $name, mixed $value, mixed $autoload = null ): bool {
+	$GLOBALS['bfct']['autoload'][ $name ] = $autoload;
 	$GLOBALS['bfct']['options'][ $name ] = $value;
 	return true;
 }
@@ -274,6 +275,30 @@ function add_submenu_page( string $parent, string $t, string $m, string $cap, st
 	$GLOBALS['bfct']['pages'][ $slug ] = [ 'parent' => $parent, 'cap' => $cap, 'cb' => $cb ];
 	return 'page_' . $slug;
 }
+// Core's Settings API: titles are printed as they are, like core does.
+function add_settings_section( string $id, string $title, callable|string $callback, string $page, array $args = [] ): void {
+	$GLOBALS['bfct']['sections'][ $page ][ $id ] = $title;
+}
+function add_settings_field( string $id, string $title, callable $callback, string $page, string $section = 'default', array $args = [] ): void {
+	$GLOBALS['bfct']['fields'][ $page ][ $section ][ $id ] = [ $title, $callback, $args ];
+}
+function do_settings_sections( string $page ): void {
+	foreach ( $GLOBALS['bfct']['sections'][ $page ] ?? [] as $id => $title ) {
+		echo "<h2>$title</h2>\n";
+		if ( empty( $GLOBALS['bfct']['fields'][ $page ][ $id ] ) ) {
+			continue;
+		}
+		echo '<table class="form-table" role="presentation">';
+		foreach ( $GLOBALS['bfct']['fields'][ $page ][ $id ] as [ $label, $callback, $args ] ) {
+			echo '<tr><th scope="row">' . ( empty( $args['label_for'] ) ? $label : '<label for="' . esc_attr( $args['label_for'] ) . '">' . $label . '</label>' ) . '</th><td>';
+			$callback( $args );
+			echo '</td></tr>';
+		}
+		echo '</table>';
+	}
+}
+function get_privacy_policy_url(): string { return (string) ( $GLOBALS['bfct']['privacy_page'] ?? '' ); }
+function number_format_i18n( float $number, int $decimals = 0 ): string { return number_format( $number, $decimals ); }
 // Core's settings messages, collected for the request.
 function add_settings_error( string $setting, string $code, string $message, string $type = 'error' ): void {
 	$GLOBALS['bfct']['settings_errors'][] = compact( 'setting', 'code', 'message', 'type' );

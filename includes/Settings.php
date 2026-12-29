@@ -43,6 +43,12 @@ final class Settings {
 	public const MESSAGE_AS_WRITTEN = 'message_as_written';
 
 	/**
+	 * The least contrast between text of this size and its background (WCAG 2,
+	 * level AA).
+	 */
+	private const LEAST_CONTRAST = 4.5;
+
+	/**
 	 * The default messages older versions stored on save, word for word: the
 	 * one of 1.1.0 to 1.3.0, in English and in the German, French and Spanish
 	 * shipped with 1.3.0, then the one of 1.0.0 (English only). They sent
@@ -78,8 +84,7 @@ final class Settings {
 	public static function defaults(): array {
 		return [
 			'title'                        => __( 'We respect your privacy', 'bluefairy-consent' ),
-			/* translators: "Cookie list" is the label of the banner control that opens the list of cookies: use the same translation as that label. While the floating button is on, the sentence "You can change your mind at any time from “%s”." follows this message. */
-			'message'                      => __( 'We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose Accept All to allow analytics cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available under Cookie list.', 'bluefairy-consent' ),
+			'message'                      => self::bare_message( [] ),
 			'accept_label'                 => __( 'Accept All', 'bluefairy-consent' ),
 			'reject_label'                 => __( 'Reject All', 'bluefairy-consent' ),
 			'settings_label'               => __( 'Cookie settings', 'bluefairy-consent' ),
@@ -110,7 +115,7 @@ final class Settings {
 		$defaults = self::defaults();
 		$all      = array_merge( $defaults, array_intersect_key( $saved, $defaults ) );
 		if ( $all['message'] === $defaults['message'] && empty( $saved[ self::MESSAGE_AS_WRITTEN ] ) ) {
-			$all['message'] = self::with_reopen_sentence( (string) $defaults['message'], $all );
+			$all['message'] = self::default_message( $all );
 		}
 		return $all;
 	}
@@ -121,10 +126,35 @@ final class Settings {
 	 * its label. With the button off the sentence is left out, so the message
 	 * never names a control that is not there.
 	 *
-	 * @param array<string, mixed> $s Settings (reopen_button, settings_label).
+	 * @param array<string, mixed> $s Settings (accept_label, reject_label, ga4_id, gtm_id, reopen_button, settings_label).
 	 */
 	public static function default_message( array $s ): string {
-		return self::with_reopen_sentence( (string) self::defaults()['message'], $s );
+		$message = self::bare_message( $s );
+		$label   = trim( (string) ( $s['settings_label'] ?? '' ) );
+		if ( empty( $s['reopen_button'] ) || '' === $label ) {
+			return $message;
+		}
+		return $message . ' ' . self::reopen_sentence( $label );
+	}
+
+	/**
+	 * The default message without the sentence about the floating button. It
+	 * names the Accept and Reject buttons by their labels, and Google only
+	 * while a Google ID is set.
+	 *
+	 * @param array<string, mixed> $s Settings (accept_label, reject_label, ga4_id, gtm_id).
+	 */
+	private static function bare_message( array $s ): string {
+		$accept = trim( (string) ( $s['accept_label'] ?? '' ) );
+		$accept = '' !== $accept ? $accept : __( 'Accept All', 'bluefairy-consent' );
+		$reject = trim( (string) ( $s['reject_label'] ?? '' ) );
+		$reject = '' !== $reject ? $reject : __( 'Reject All', 'bluefairy-consent' );
+		if ( empty( $s['ga4_id'] ) && empty( $s['gtm_id'] ) ) {
+			/* translators: The default message while no Google ID is set. 1: the label of the Accept button, 2: the label of the Reject button, as the site owner set them. Put them in the quotation marks this language uses around labels. "Cookie list" is the label of the banner control that opens the list of cookies: use the same translation as that label. While the floating button is on, the sentence "You can change your mind at any time from “%s”." follows this message. */
+			return sprintf( __( 'We use cookies to run this site and, with your permission, optional cookies as well. Choose %1$s to allow optional cookies or %2$s to decline everything that is not essential. A list of all the cookies we use is available under Cookie list.', 'bluefairy-consent' ), $accept, $reject );
+		}
+		/* translators: The default message while a Google Analytics or Tag Manager ID is set. 1: the label of the Accept button, 2: the label of the Reject button, as the site owner set them. Put them in the quotation marks this language uses around labels. "Cookie list" is the label of the banner control that opens the list of cookies: use the same translation as that label. While the floating button is on, the sentence "You can change your mind at any time from “%s”." follows this message. */
+		return sprintf( __( 'We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose %1$s to allow analytics cookies or %2$s to decline everything that is not essential. A list of all the cookies we use is available under Cookie list.', 'bluefairy-consent' ), $accept, $reject );
 	}
 
 	/**
@@ -138,25 +168,12 @@ final class Settings {
 	}
 
 	/**
-	 * A message followed by the reopen sentence when the button is on.
-	 *
-	 * @param string               $message The message without the sentence.
-	 * @param array<string, mixed> $s       Settings (reopen_button, settings_label).
-	 */
-	private static function with_reopen_sentence( string $message, array $s ): string {
-		$label = trim( (string) ( $s['settings_label'] ?? '' ) );
-		if ( empty( $s['reopen_button'] ) || '' === $label ) {
-			return $message;
-		}
-		return $message . ' ' . self::reopen_sentence( $label );
-	}
-
-	/**
 	 * Once per site, on the first request after an update to 1.3.1: every
 	 * stored text that is exactly one of OLD_TEXTS is removed from the option,
 	 * so the current default shows, in the site language, as for any text
 	 * left unchanged since 1.3.0. A text that differs by even one character
-	 * is kept. Writes no output and asks for no translation. Runs on
+	 * is kept. A site without the option gets an empty one, which means the
+	 * defaults. Writes no output and asks for no translation. Runs on
 	 * plugins_loaded, before the settings screen registers its sanitiser.
 	 */
 	public static function upgrade(): void {
@@ -175,6 +192,10 @@ final class Settings {
 			if ( $kept !== $saved ) {
 				update_option( self::OPTION, $kept );
 			}
+		}
+		if ( null === $saved ) {
+			// Without a row WordPress asks the database for the option on every request.
+			add_option( self::OPTION, [] );
 		}
 		update_option( self::DB_VERSION_OPTION, self::DB_VERSION );
 	}
@@ -229,7 +250,7 @@ final class Settings {
 		$out['disable_wc_order_attribution'] = ! empty( $input['disable_wc_order_attribution'] );
 		$defaults                            = self::defaults();
 		$submitted                           = isset( $input['message'] ) && '' !== trim( (string) $input['message'] );
-		$bare                                = wp_kses( (string) $defaults['message'], self::allowed_html() );
+		$bare                                = wp_kses( self::bare_message( $before ), self::allowed_html() );
 		// The owner's own message, shown as written even though it reads like
 		// the default: either the bare default (without the "change your mind"
 		// sentence) is saved while the settings before the save would add that
@@ -237,17 +258,17 @@ final class Settings {
 		// sentence, or the message was already kept that way and is saved
 		// unchanged. A deleted sentence stays deleted (WPMAP-543 cure 3, M-1).
 		$as_written = $submitted && (
-			( $out['message'] === $bare && self::with_reopen_sentence( (string) $defaults['message'], $before ) !== (string) $defaults['message'] )
+			( $out['message'] === $bare && self::default_message( $before ) !== self::bare_message( $before ) )
 			|| ( ! empty( $stored[ self::MESSAGE_AS_WRITTEN ] ) && isset( $stored['message'] ) && wp_kses( (string) $stored['message'], self::allowed_html() ) === $out['message'] )
 		);
 		if ( $as_written ) {
 			$out[ self::MESSAGE_AS_WRITTEN ] = true;
 		} else {
-			// The default message as the screen showed it, or as it reads with the
-			// button and label just saved, is still the default: not stored, so it
-			// keeps following the site language, the label and the button.
+			// The default message as the screen showed it, or as it reads with what
+			// was just saved, is still the default: not stored, so it keeps following
+			// the site language, the labels, the Google IDs and the button.
 			foreach ( [ $before, $out ] as $shown ) {
-				if ( wp_kses( self::with_reopen_sentence( (string) $defaults['message'], $shown ), self::allowed_html() ) === $out['message'] ) {
+				if ( wp_kses( self::default_message( $shown ), self::allowed_html() ) === $out['message'] ) {
 					$out['message'] = $defaults['message'];
 				}
 			}
@@ -322,7 +343,32 @@ final class Settings {
 		if ( '' !== $typed( 'accent_color' ) && ! sanitize_hex_color( $typed( 'accent_color' ) ) ) {
 			/* translators: 1: what the site owner typed, in quotation marks, 2: the colour used instead */
 			SaveMessages::add( 'bfconsent_accent_color', sprintf( __( 'Accent colour: %1$s was not saved, and the colour is %2$s now. A colour is # followed by 3 or 6 of the characters 0-9 and a-f.', 'bluefairy-consent' ), SaveMessages::quote( [ $typed( 'accent_color' ) ] ), (string) $out['accent_color'] ) );
+		} elseif ( '' !== $typed( 'accent_color' ) ) {
+			$contrast = self::contrast_with_white( (string) $out['accent_color'] );
+			if ( $contrast < self::LEAST_CONTRAST ) {
+				/* translators: 1: the colour, for example #ffcc00, 2: the contrast, for example 1.4, 3: the least contrast, 4.5 */
+				SaveMessages::add( 'bfconsent_accent_contrast', sprintf( __( 'Accent colour: %1$s was saved, but the white text on the Accept and Reject buttons is hard to read on it. The contrast is %2$s to 1, and text needs at least %3$s to 1. Choose a darker colour.', 'bluefairy-consent' ), (string) $out['accent_color'], number_format_i18n( floor( $contrast * 10 ) / 10, 1 ), number_format_i18n( self::LEAST_CONTRAST, 1 ) ), 'warning' );
+			}
 		}
+	}
+
+	/**
+	 * The contrast between a colour and white, from 1 (white) to 21 (black),
+	 * as WCAG 2 defines it.
+	 *
+	 * @param string $color # and 3 or 6 hexadecimal digits.
+	 */
+	public static function contrast_with_white( string $color ): float {
+		$hex = ltrim( $color, '#' );
+		if ( 3 === strlen( $hex ) ) {
+			$hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+		}
+		$luminance = 0.0;
+		foreach ( [ 0.2126, 0.7152, 0.0722 ] as $i => $weight ) {
+			$part       = hexdec( substr( $hex, 2 * $i, 2 ) ) / 255;
+			$luminance += $weight * ( $part <= 0.04045 ? $part / 12.92 : ( ( $part + 0.055 ) / 1.055 ) ** 2.4 );
+		}
+		return 1.05 / ( $luminance + 0.05 );
 	}
 
 	/**
