@@ -1,4 +1,4 @@
-// Playwright config for the consent E2E suite (run on the AWS test rig).
+// Playwright config for the consent E2E suite (run on the test rig).
 module.exports = {
 	testDir: __dirname,
 	testIgnore: [ 'live/**' ],

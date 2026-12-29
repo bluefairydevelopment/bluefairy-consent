@@ -1,6 +1,8 @@
 // @ts-check
 /**
- * BlueFairy Consent (free) browser E2E. Run on the AWS test rig:
+ * BlueFairy Consent (free) browser E2E, the older copy of wp-testkit's
+ * suites/consent/tests/03-frontend.spec.js, which is what a release is
+ * certified with. Run on the test rig:
  *   BFC_BASE=https://wp-testing.test npx playwright test -c tests/e2e
  *
  * The site must have BlueFairy Consent active with GA4 ID BFC_GA4 (default G-TEST12345).
