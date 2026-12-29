@@ -19,6 +19,10 @@ namespace BlueFairy\Consent;
  */
 final class Frontend {
 
+	/**
+	 * The choice cookie's name, and how the name of every site's own cookie
+	 * starts (see cookie_name()).
+	 */
 	public const COOKIE = 'bfc_consent';
 
 	/**
@@ -30,6 +34,18 @@ final class Frontend {
 		add_action( 'wp_footer', [ self::class, 'print_banner' ], 5 );
 		add_shortcode( 'bluefairy_consent_settings', [ self::class, 'shortcode' ] );
 		add_shortcode( 'bluefairy_consent_cookie_list', [ self::class, 'cookie_list_shortcode' ] );
+	}
+
+	/**
+	 * The name of this site's choice cookie. The sites of a subdirectory network
+	 * share one address, so a browser would send them all the same cookie: each
+	 * site but the main one has its number in the name.
+	 */
+	public static function cookie_name(): string {
+		if ( is_multisite() && ! is_subdomain_install() && ! is_main_site() ) {
+			return self::COOKIE . '_' . get_current_blog_id();
+		}
+		return self::COOKIE;
 	}
 
 	/**
@@ -48,7 +64,7 @@ final class Frontend {
 			];
 		}
 		$config = [
-			'cookie'     => self::COOKIE,
+			'cookie'     => self::cookie_name(),
 			'days'       => (int) $settings['cookie_days'],
 			'version'    => (int) $settings['policy_version'],
 			'gpc'        => (bool) $settings['respect_gpc'],
@@ -82,7 +98,10 @@ final class Frontend {
 	 * Enqueue the banner script and stylesheet.
 	 */
 	public static function enqueue(): void {
-		wp_enqueue_style( 'bfconsent', BFCONSENT_URL . Assets::path( 'assets/css/consent.css' ), [], BFCONSENT_VERSION );
+		$css = Assets::path( 'assets/css/consent.css' );
+		wp_enqueue_style( 'bfconsent', BFCONSENT_URL . $css, [], BFCONSENT_VERSION );
+		// The file's place on the server: WordPress may then print a small stylesheet in the page instead of a request for it.
+		wp_style_add_data( 'bfconsent', 'path', BFCONSENT_DIR . $css );
 		wp_add_inline_style( 'bfconsent', '.bfc{--bfc-accent:' . (string) Settings::get( 'accent_color' ) . '}' );
 		wp_enqueue_script(
 			'bfconsent',
@@ -191,7 +210,7 @@ final class Frontend {
 		$categories = Categories::all();
 		$rows       = [
 			[
-				'name'     => self::COOKIE,
+				'name'     => self::cookie_name(),
 				'category' => 'necessary',
 				'provider' => __( 'This site', 'bluefairy-consent' ),
 				'purpose'  => __( 'Remembers your cookie choice', 'bluefairy-consent' ),

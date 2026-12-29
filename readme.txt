@@ -14,7 +14,7 @@ Cookie banner with equal Accept and Reject buttons, Google Consent Mode v2, Glob
 
 BlueFairy Consent shows a small banner the first time someone visits. **Accept All** and **Reject All** look the same and sit side by side, so neither is pushed.
 
-* **The choice is remembered** in a first-party cookie, `bfc_consent`, for 182 days (six months) by default (1 to 395). Raise the policy version in the settings to ask everyone again.
+* **The choice is remembered** in a first-party cookie, `bfc_consent`, for 182 days (six months) by default (1 to 395). On a network with sites in subdirectories each site but the main one has its own, `bfc_consent_` and the site's number, so a choice on one site does not count on another. Raise the policy version in the settings to ask everyone again.
 * **Reopen at any time** from the small floating button, the `[bluefairy_consent_settings]` shortcode, or any link to `#bfc-settings`. The floating button keeps page links clear: a link a keyboard user tabs to under it is scrolled clear, it moves up above a bar pinned to the bottom of the screen in its corner (not above a box taller than half the screen), and a link at the very end of the page in its corner gets the room it needs to be scrolled above it (up to 68px, more while the button is moved up above a bar).
 * **Google Consent Mode v2.** Every signal starts `denied` (only `security_storage` is granted) before any tag runs, and is updated the moment the visitor chooses. A returning visitor's stored choice is applied in the same first script.
 * **Global Privacy Control.** A browser that sends GPC is treated as Reject All, without showing the banner, including for a visitor who had accepted before turning GPC on. The visitor can still opt in from Cookie settings while GPC is on, and that explicit choice is kept. You can switch this off.
@@ -106,6 +106,13 @@ In the plugin, beside each one: `assets/js/consent.js` for `consent.min.js`, `as
 * Pages load faster: the plugin's scripts and stylesheet are sent in minified copies. The readable files are in the plugin too.
 * Only the banner's own buttons store a choice. A link or button in a post can no longer accept cookies for the visitor.
 * The Policy version setting reminds you to clear your page cache after you raise it.
+* A Global Privacy Control signal the visitor switches on after accepting counts from the first moment of the next page.
+* With the floating button off, keyboard focus goes to the page's content after a choice instead of being lost.
+* Networks with sites in subdirectories: each site now keeps its own choice. Visitors of those sites, except the main one, are asked once more after this update.
+* A visitor who changes their choice on an older cached page is not asked again on the next page.
+* Scripts you hold for consent also work on a site with a content security policy (nonce), keep their own onload and onerror, and load faster when there are several.
+* The banner opens as it should on a page whose content has a copy of the banner's id.
+* The buttons stay easy to read under the mouse, links in the banner show a clear focus outline, and with a Windows high contrast theme you can see that there is more to scroll to.
 
 = 1.3.0 =
 * Translations: German, French and Spanish for what visitors see (banner, buttons, categories, cookie table headings; the lines of your Cookie list are shown as you wrote them), plus a `.pot` template for other languages. On a new install, or once you save the settings with a default text unchanged, that text follows the site language; texts you have customised are kept as you wrote them.

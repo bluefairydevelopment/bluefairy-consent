@@ -43,6 +43,7 @@ final class AssetsTest extends TestCase {
 		$this->assertSame( BFCONSENT_URL . 'assets/js/consent.min.js', $script['src'], 'the script' );
 		$this->assertSame( 'defer', $script['args']['strategy'] );
 		$this->assertSame( BFCONSENT_URL . 'assets/css/consent.min.css', $GLOBALS['bfct']['styles']['bfconsent']['src'], 'the stylesheet' );
+		$this->assertSame( BFCONSENT_DIR . 'assets/css/consent.min.css', $GLOBALS['bfct']['style_data']['bfconsent']['path'], 'WordPress knows where the served stylesheet is' );
 		$this->assertArrayHasKey( 'style:bfconsent', $GLOBALS['bfct']['inline'], 'the accent colour goes with it' );
 		$mode = (string) file_get_contents( BFCONSENT_DIR . 'assets/js/consent-mode.min.js' );
 		$this->assertNotSame( '', $mode );

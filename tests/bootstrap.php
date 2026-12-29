@@ -104,6 +104,12 @@ function switch_to_blog( int $id ): bool {
 	bfconsent_test_select_blog( $id );
 	return true;
 }
+// 'subdomains': a network whose sites have addresses of their own.
+function is_subdomain_install(): bool { return ! empty( $GLOBALS['bfct']['subdomains'] ); }
+if ( ! getenv( 'BFCONSENT_TEST_FREE_DIR' ) ) { // The Pro suite has its own two.
+	function get_current_blog_id(): int { return (int) $GLOBALS['bfct']['blog']; }
+	function is_main_site(): bool { return ! is_multisite() || 1 === get_current_blog_id(); }
+}
 function restore_current_blog(): bool {
 	$prev = array_pop( $GLOBALS['bfct']['blogstack'] );
 	if ( null === $prev ) {
@@ -248,6 +254,10 @@ function wp_enqueue_script( string $h, string $src = '', array $deps = [], mixed
 }
 function wp_enqueue_style( string $h, string $src = '', array $deps = [], mixed $ver = false ): void {
 	$GLOBALS['bfct']['styles'][ $h ] = compact( 'src', 'deps', 'ver' );
+}
+function wp_style_add_data( string $h, string $key, mixed $value ): bool {
+	$GLOBALS['bfct']['style_data'][ $h ][ $key ] = $value;
+	return true;
 }
 function wp_add_inline_style( string $h, string $css ): bool {
 	$GLOBALS['bfct']['inline'][ 'style:' . $h ] = $css;

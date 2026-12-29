@@ -20,10 +20,12 @@
  *                          person's click or key press is being handled; else
  *                          the control in use keeps focus
  *   close()              -> close it; focus that was in it goes back to the
- *                          control that opened it, else to the floating button
+ *                          control that opened it, else to the floating button,
+ *                          else to the page's main content
  * Event: document 'bfconsent:open' each time the banner opens.
  * Event: document 'bfconsent:change' with detail {choices, previous, source, id, version,
- *   stored}; stored is false when the browser did not keep the cookie.
+ *   stored}; version is the policy version of the page the choice was made on;
+ *   stored is false when the browser did not keep the cookie.
  * Event: document 'bfconsent:default' with detail {choices} after applyDefault().
  * Event: document 'bfconsent:first-visit' (cancelable) when there is no stored
  *   choice and no GPC signal, just before the banner opens. An add-on that
@@ -76,9 +78,26 @@
 		return rec && rec.v >= cfg.version ? rec : null;
 	}
 
-	/** The choices that count now: a forced default, else the visitor's choice, else this page view's default, else null. */
+	/**
+	 * Whether the GPC signal wins over this stored choice: an opt-in made before
+	 * the visitor switched GPC on. One made while GPC was already on (rec.g) is
+	 * the visitor's explicit choice.
+	 */
+	function overruled( rec ) {
+		return gpcOn() && ! rec.g && grantsOptional( rec.c );
+	}
+
+	/**
+	 * The choices that count now: a forced default, else the visitor's choice,
+	 * else this page view's default, else null. An overruled choice does not
+	 * count, also not for an add-on that asks before start-up has stored the
+	 * reject.
+	 */
 	function choicesNow() {
 		var rec = forced ? null : current();
+		if ( rec && overruled( rec ) ) {
+			return null;
+		}
 		return rec ? rec.c : defaults;
 	}
 
@@ -225,18 +244,15 @@
 	}
 
 	/**
-	 * The next script held as <script type="text/plain" data-bfc-category="slug">,
-	 * in document order, that has not run and whose category is allowed now.
+	 * The scripts held as <script type="text/plain" data-bfc-category="slug">,
+	 * in document order, that have not run and whose category is allowed now.
 	 */
-	function nextHeld() {
+	function allowedHeld() {
 		var list = document.querySelectorAll( 'script[type="text/plain"][data-bfc-category]:not([data-bfc-done])' );
 		var c = choicesNow();
-		for ( var i = 0; i < list.length; i++ ) {
-			if ( allowed( list[ i ].getAttribute( 'data-bfc-category' ), c ) ) {
-				return list[ i ];
-			}
-		}
-		return null;
+		return Array.prototype.filter.call( list, function ( old ) {
+			return allowed( old.getAttribute( 'data-bfc-category' ), c );
+		} );
 	}
 
 	/**
@@ -253,6 +269,10 @@
 			}
 			s.setAttribute( a.name, a.value );
 		} );
+		// Browsers empty the nonce attribute once the script is in the page; the property keeps it.
+		if ( old.nonce ) {
+			s.nonce = old.nonce;
+		}
 		var type = old.getAttribute( 'data-bfc-type' );
 		if ( type ) {
 			s.type = type;
@@ -269,7 +289,9 @@
 						activateScripts();
 					}
 				};
-				s.onload = s.onerror = goOn;
+				// Listeners: the script's own onload and onerror, copied above, run first.
+				s.addEventListener( 'load', goOn );
+				s.addEventListener( 'error', goOn );
 				window.setTimeout( goOn, HELD_WAIT );
 			}
 			s.src = src;
@@ -280,6 +302,36 @@
 	}
 
 	/**
+	 * Have the browser fetch the external scripts that wait behind the one that
+	 * is loading, so they do not download one after another. Only those allowed
+	 * now. Fetching runs nothing: the queue decides that, in its own order.
+	 */
+	function preloadHeld() {
+		allowedHeld().forEach( function ( old ) {
+			var src = old.getAttribute( 'data-bfc-src' );
+			// A module is fetched in another way, and nomodule scripts do not run.
+			if ( ! src || old.hasAttribute( 'data-bfc-preloaded' ) || old.hasAttribute( 'nomodule' ) || /^module$/i.test( old.getAttribute( 'data-bfc-type' ) || '' ) ) {
+				return;
+			}
+			old.setAttribute( 'data-bfc-preloaded', '1' );
+			var link = document.createElement( 'link' );
+			link.rel = 'preload';
+			link.as = 'script';
+			// The browser uses the fetched file only when these are the same.
+			[ 'crossorigin', 'integrity', 'referrerpolicy' ].forEach( function ( name ) {
+				if ( old.hasAttribute( name ) ) {
+					link.setAttribute( name, old.getAttribute( name ) );
+				}
+			} );
+			if ( old.nonce ) {
+				link.nonce = old.nonce;
+			}
+			link.href = src;
+			document.head.appendChild( link );
+		} );
+	}
+
+	/**
 	 * Run the held scripts, one at a time in document order. The page has one
 	 * queue: a choice made while a script loads only changes which scripts are
 	 * allowed when the queue goes on, so each script runs at most once, and none
@@ -287,8 +339,11 @@
 	 */
 	function activateScripts() {
 		var old;
-		while ( ! heldLoading && ( old = nextHeld() ) ) {
+		while ( ! heldLoading && ( old = allowedHeld()[ 0 ] ) ) {
 			runScript( old );
+		}
+		if ( heldLoading ) {
+			preloadHeld();
 		}
 	}
 
@@ -308,19 +363,30 @@
 		} );
 	}
 
+	/**
+	 * The plugin's own banner, else null. Anyone who may write a post can put a
+	 * copy of the banner's id in it. The plugin prints its banner in the footer,
+	 * after the content, so the last one is its own.
+	 */
 	function banner() {
-		return document.getElementById( 'bfc-banner' );
+		var list = document.querySelectorAll( '#bfc-banner' );
+		return list.length ? list[ list.length - 1 ] : null;
+	}
+
+	/** The banner's title, else null. */
+	function bannerTitle() {
+		var b = banner();
+		return b && b.querySelector( '#bfc-title' );
 	}
 
 	/**
 	 * Whether el is in the plugin's own banner. Only there does a
 	 * data-bfc-action count as the visitor's choice: anyone who may write a post
-	 * can put that attribute on a link, or a copy of the banner's id. The plugin
-	 * prints its banner in the footer, after the content, so the last one is its own.
+	 * can put that attribute on a link.
 	 */
 	function inBanner( el ) {
-		var list = document.querySelectorAll( '#bfc-banner' );
-		return !! list.length && list[ list.length - 1 ].contains( el );
+		var b = banner();
+		return !! b && b.contains( el );
 	}
 
 	function showReopen( show ) {
@@ -1348,7 +1414,7 @@
 		updateGuard();
 		markMore();
 		document.dispatchEvent( new CustomEvent( 'bfconsent:open' ) );
-		var title = document.getElementById( 'bfc-title' );
+		var title = bannerTitle();
 		if ( person ) {
 			if ( title ) {
 				title.focus();
@@ -1372,15 +1438,47 @@
 		}
 	}
 
-	/** Focus was in the banner that has just closed: give it to the control that opened it, else to the floating button. */
+	/**
+	 * Focus the page's main content, else its first heading, without scrolling:
+	 * the next Tab goes on from there. Neither is a control, so it can take focus
+	 * only as long as it has it.
+	 */
+	function focusContent() {
+		[ 'main,[role="main"]', 'h1,h2,h3' ].some( function ( selector ) {
+			var el = document.querySelector( selector );
+			if ( ! el || ! el.getClientRects().length ) {
+				return false;
+			}
+			if ( ! el.hasAttribute( 'tabindex' ) ) {
+				el.setAttribute( 'tabindex', '-1' );
+				el.addEventListener( 'blur', function left() {
+					// Not when only the window lost focus: it comes back to el.
+					if ( document.activeElement !== el ) {
+						el.removeAttribute( 'tabindex' );
+						el.removeEventListener( 'blur', left );
+					}
+				} );
+			}
+			el.focus( { preventScroll: true } );
+			return document.activeElement === el;
+		} );
+	}
+
+	/**
+	 * Focus was in the banner that has just closed: give it to the control that
+	 * opened it, else to the floating button, else to the page's content.
+	 */
 	function giveFocusBack( from ) {
-		[ from, reopenButton() ].some( function ( el ) {
+		var given = [ from, reopenButton() ].some( function ( el ) {
 			if ( ! el || ! el.isConnected || ! el.getClientRects().length ) {
 				return false;
 			}
 			el.focus();
 			return document.activeElement === el;
 		} );
+		if ( ! given ) {
+			focusContent();
+		}
 	}
 
 	var api = {
@@ -1392,7 +1490,9 @@
 			var prev = current();
 			var next = normalise( choices || {} );
 			var rec = {
-				v: cfg.version,
+				// A page from a cache can be older than the visitor's last choice:
+				// the newer version stays, or the next page would ask again.
+				v: prev ? prev.v : cfg.version,
 				c: next,
 				id: prev && prev.id ? prev.id : ( readCookie() || {} ).id || randomId(),
 				t: Math.floor( Date.now() / 1000 ),
@@ -1414,7 +1514,8 @@
 			// Not for a Reject the browser's GPC signal made: nobody chose just now.
 			saySaved( kept && rec.s !== 'gpc' );
 			document.dispatchEvent( new CustomEvent( 'bfconsent:change', {
-				detail: { choices: next, previous: prev ? prev.c : null, source: rec.s, id: rec.id, version: rec.v, stored: kept }
+				// The version whose words the visitor had before them, for a record of the choice.
+				detail: { choices: next, previous: prev ? prev.c : null, source: rec.s, id: rec.id, version: cfg.version, stored: kept }
 			} ) );
 			return rec;
 		},
@@ -1557,14 +1658,12 @@
 			if ( e.key === 'Tab' && ! e.shiftKey && firstTab && b && ! b.hidden && nothingFocused() ) {
 				// Only the start: the browser's own Tab then moves on from the
 				// title to the banner's first control.
-				document.getElementById( 'bfc-title' ).focus( { preventScroll: true } );
+				bannerTitle().focus( { preventScroll: true } );
 			}
 		} );
 
 		var rec = current();
-		if ( rec && gpcOn() && ! rec.g && grantsOptional( rec.c ) ) {
-			// GPC switched on after an earlier opt-in: GPC wins. An opt-in made
-			// while GPC was already on (rec.g) is the visitor's explicit choice.
+		if ( rec && overruled( rec ) ) {
 			api.rejectAll( 'gpc' );
 		} else if ( rec ) {
 			apply( normalise( rec.c ) );

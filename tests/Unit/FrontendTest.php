@@ -79,6 +79,22 @@ final class FrontendTest extends TestCase {
 		$this->assertArrayNotHasKey( 'label', $config['categories']['analytics'] );
 	}
 
+	/**
+	 * Planted break: in cookie_name() put `return self::COOKIE;` first; "a
+	 * subsite has its own" goes red.
+	 */
+	public function test_each_site_of_a_subdirectory_network_has_its_own_choice_cookie(): void {
+		$this->assertSame( 'bfc_consent', Frontend::cookie_name(), 'a single site' );
+		$GLOBALS['bfct']['multisite'] = true;
+		$this->assertSame( 'bfc_consent', Frontend::cookie_name(), 'the main site' );
+		switch_to_blog( 7 );
+		$this->assertSame( 'bfc_consent_7', Frontend::cookie_name(), 'a subsite has its own' );
+		$this->assertSame( 'bfc_consent_7', Frontend::config()['cookie'], 'the scripts use it' );
+		$this->assertSame( 'bfc_consent_7', Frontend::cookies()[0]['name'], 'the Cookie list names it' );
+		$GLOBALS['bfct']['subdomains'] = true;
+		$this->assertSame( 'bfc_consent', Frontend::cookie_name(), 'a site with an address of its own' );
+	}
+
 	public function test_config_filter_garbage_falls_back(): void {
 		add_filter( 'bfconsent_config', static fn() => null );
 		$this->assertSame( 'bfc_consent', Frontend::config()['cookie'] );

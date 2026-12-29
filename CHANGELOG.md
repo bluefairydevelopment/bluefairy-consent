@@ -42,6 +42,16 @@
 - Minified files (WPMAP-595): the banner's script, its stylesheet and the script in the page's head are sent in minified copies (`consent.min.js`, `consent.min.css`, `consent-mode.min.js`). The readable files ship beside them and are sent with `SCRIPT_DEBUG` on, or when a copy is missing. Handles and versions are the same.
 - Only the banner's own buttons store a choice (WPMAP-595): a link or button in a post with `data-bfc-action="accept"` counted as the visitor's Accept All. `data-bfc-action` now counts only inside the plugin's banner; the `[bluefairy_consent_settings]` button, links to `#bfc-settings` and `BFConsent.acceptAll()` from a theme's script work as before.
 - The Policy version help text says to clear the page cache after raising it (WPMAP-595).
+- Global Privacy Control over an earlier opt-in, from the first moment (WPMAP-595): the banner script stored the refusal when it started, and until then `BFConsent.granted()` still answered from the opt-in. It now answers "not allowed" at once.
+- Focus after a choice with the floating button off (WPMAP-595): there was nothing to give focus to, so the next Tab started at the top of the page. Focus now goes to the page's main content (`main` or `role="main"`), else its first heading, without scrolling and only until it moves on.
+- Networks in subdirectories (WPMAP-595): the sites share one address, so a choice made on one counted on all of them, with other cookies and another policy version. Each site but the main one now has its own cookie, `bfc_consent_` and the site's number (`Frontend::cookie_name()`). Visitors of those sites are asked once more after the update. Single sites, main sites and networks on subdomains keep `bfc_consent`.
+- A choice made on an older cached page (WPMAP-595): it was stored under that page's older policy version, so a visitor who had already chosen under the new one was asked again on the next page. The cookie now keeps the newer version. `bfconsent:change` still gives the version of the page the choice was made on.
+- Held scripts on a site with a content security policy (WPMAP-595): a held script's `nonce` was lost when it ran, so the browser refused it. It is kept.
+- A held script's own `onload` and `onerror` run (WPMAP-595); the queue replaced them.
+- Held external scripts are fetched ahead (WPMAP-595): while one loads, the allowed ones behind it are preloaded. They still run one at a time, in the page's order, and one whose category is not allowed is not fetched.
+- Page content that carries a copy of the banner's `id` no longer keeps the real banner closed (WPMAP-595).
+- Colours and outlines (WPMAP-595): the banner's buttons are underlined under the mouse instead of getting lighter, which made their white text harder to read; the links in the banner have the same focus outline as its buttons; with a Windows high contrast theme the line that says there is more to read below is drawn as a border.
+- One request less (WPMAP-595): WordPress is told where the stylesheet is on the server, so it can print it in the page.
 
 ## 1.3.0 - 2026-11-10
 

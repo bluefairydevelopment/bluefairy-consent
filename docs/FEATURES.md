@@ -20,7 +20,7 @@ The default wording is a template for you to review with your own legal adviser.
 
 The banner appears on the first visit and stays until the visitor chooses. Its title, message, button labels and accent colour are all editable, and it can sit bottom-left, bottom-right or across the bottom.
 
-- **The choice is remembered** in a first-party cookie, `bfc_consent`, for 182 days (six months) by default (you can set 1 to 395).
+- **The choice is remembered** in a first-party cookie, `bfc_consent`, for 182 days (six months) by default (you can set 1 to 395). On a network with sites in subdirectories each site but the main one has its own, `bfc_consent_` and the site's number, so a choice on one site does not count on another.
 - **Raise the policy version** in the settings to ask every visitor again, for example after you change your privacy policy. Then clear your page cache: a page cached before the change does not ask again. A visitor who has chosen on a new page is not asked again on an older cached one.
 - **Reopen at any time** from the small floating button, the `[bluefairy_consent_settings]` shortcode, or any link to `#bfc-settings` (for example a "Cookie settings" link in your footer).
 - **Only the visitor chooses.** Only the buttons in the banner store a choice. A link or button in a post or comment cannot do it, whatever attributes its author gives it. A developer who wants a button of the theme's own calls `BFConsent.acceptAll()` or `BFConsent.rejectAll()` from the theme's script.
@@ -49,7 +49,7 @@ The banner never covers the whole page, however small the window or however far 
 
 ## Keyboard and screen readers
 
-- **After a choice, focus goes back to where the visitor was.** It returns to the link or button that opened the banner. If the banner opened by itself, or that link is no longer on the page, it goes to the floating settings button. A screen reader says "Your cookie choice was saved."
+- **After a choice, focus goes back to where the visitor was.** It returns to the link or button that opened the banner. If the banner opened by itself, or that link is no longer on the page, it goes to the floating settings button. With the floating button off it goes to the page's main content, so the next press of Tab continues there. A screen reader says "Your cookie choice was saved."
 - **The banner does not interrupt typing.** When it opens by itself, a form field the visitor is typing in keeps focus. If nothing on the page has focus, the first press of Tab goes to the banner.
 - **The floating button's focus ring shows on any page.** It is dark and light, so it can be seen on light and dark designs.
 - **Windows high contrast.** With a high contrast theme the banner is drawn in the visitor's own colours and every button has an edge.
@@ -63,7 +63,7 @@ name | category | provider | purpose | duration
 _ga|analytics|Google Analytics|Distinguishes visitors|2 years
 ```
 
-The banner shows the list under **Cookie list**, with the consent cookie `bfc_consent` added automatically at the lifetime you chose. The category is one of the words listed under the box (`necessary` and `analytics`; BlueFairy Consent Pro adds `functional` and `marketing`). When you save, a message names each line that was not saved and why, and each line whose category does not exist on your site: such a line is kept but not shown. Put the same table on your privacy policy page with the shortcode `[bluefairy_consent_cookie_list]`. There it has the caption "Cookies used on this site" and lines in the colour of your text. On a phone each cookie is shown as a block with one line per column, so nobody has to scroll sideways.
+The banner shows the list under **Cookie list**, with the consent cookie (`bfc_consent`, or this site's own name for it on a network) added automatically at the lifetime you chose. The category is one of the words listed under the box (`necessary` and `analytics`; BlueFairy Consent Pro adds `functional` and `marketing`). When you save, a message names each line that was not saved and why, and each line whose category does not exist on your site: such a line is kept but not shown. Put the same table on your privacy policy page with the shortcode `[bluefairy_consent_cookie_list]`. There it has the caption "Cookies used on this site" and lines in the colour of your text. On a phone each cookie is shown as a block with one line per column, so nobody has to scroll sideways.
 
 ## Google Analytics, Tag Manager and Consent Mode v2
 
@@ -108,7 +108,7 @@ Any script can wait for consent. Write it as
 <script type="text/plain" data-bfc-category="analytics">…</script>
 ```
 
-or, for an external file, `<script type="text/plain" data-bfc-category="analytics" data-bfc-src="https://…"></script>`. It runs only once that category is allowed.
+or, for an external file, `<script type="text/plain" data-bfc-category="analytics" data-bfc-src="https://…"></script>`. It runs only once that category is allowed. Held scripts run one at a time, in the order they have on the page. While one loads, the browser already fetches the allowed ones behind it. A script's `nonce`, `onload` and `onerror` are kept.
 
 Held scripts run one at a time, in the order they have in the page, each at most once. An external file is waited for before the next one runs, unless you add `async` to it; a file that does not answer is waited for 10 seconds. The visitor's choice counts at once: if they choose **Reject All** while one file is still loading, the scripts waiting behind it do not run.
 
@@ -126,7 +126,7 @@ The settings are in three groups: **Banner**, **Google** and **Cookies**. BlueFa
 | Remember choice for (days) | 1 to 395; default 182 (six months). |
 | Cookie list | Every cookie your site sets, shown in the banner and by `[bluefairy_consent_cookie_list]`. |
 | Policy version | Raise it to ask everyone again. Then clear your page cache, if you have one: pages it holds from before the change do not ask again. |
-| Accent colour | The background of the Accept and Reject buttons. Their text is white: if the colour is too light to read it, a message says so when you save. |
+| Accent colour | The background of the Accept and Reject buttons, and with BlueFairy Consent Pro 1.4.1 of the Allow and load button on held embeds. Their text is white: if the colour is too light to read it, a message says so when you save. |
 | Floating settings button | Shows the small reopen button. |
 | Global Privacy Control | Treat GPC as Reject All (on by default). |
 | WooCommerce order attribution | Shown only with WooCommerce. Turns off WooCommerce order attribution and its `sbjs_*` cookies (off by default). |

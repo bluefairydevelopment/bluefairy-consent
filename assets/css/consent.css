@@ -61,6 +61,7 @@
 .bfc-title:focus { outline: none; }
 .bfc-message { margin: 0 0 16px; color: var(--bfc-muted); }
 .bfc-message a, .bfc-privacy { color: var(--bfc-accent); text-decoration: underline; }
+#bfc-banner a:focus-visible { outline: 3px solid var(--bfc-fg); outline-offset: 2px; }
 /* For a visitor who has chosen: what they allow now, and Close. Plainer than
    Accept and Reject, and below the title, never over it. */
 .bfc-now { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
@@ -95,7 +96,8 @@
 	border-radius: 6px;
 	cursor: pointer;
 }
-.bfc-btn:hover { filter: brightness(1.08); }
+/* Not a lighter button: its white text must stay as easy to read. */
+.bfc-btn:hover { text-decoration: underline; }
 .bfc-btn:focus-visible, .bfc-reopen:focus-visible {
 	outline: 3px solid var(--bfc-fg);
 	outline-offset: 2px;
@@ -196,8 +198,10 @@
 	#bfc-banner .bfc-cookies table, #bfc-banner .bfc-cookie-table, #bfc-banner .bfc-cookie-table code { font-size: 13px; }
 }
 /* Windows High Contrast and other forced colours change the text but keep the
-   banner's scroll shadows, which are made of its light background: drop them.
+   banner's scroll shadows, which are made of its light background: drop them. They
+   also drop the line that says there is more below, a shadow too: draw a border.
    The buttons and focus outlines keep their edges without help. */
 @media (forced-colors: active) {
 	#bfc-banner { background: Canvas; }
+	#bfc-banner.bfc--more { border-bottom: 3px solid Highlight; }
 }
