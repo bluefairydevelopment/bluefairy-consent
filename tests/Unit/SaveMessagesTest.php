@@ -9,6 +9,8 @@
  * - SaveMessages::add(): add $message instead of esc_html( $message ) ->
  *   "no markup from the box reaches the screen".
  * - Settings::parse_cookie(): drop strtolower() -> "typed in capitals".
+ * - Settings::report_values(): put `if ( false ) {` for the test of $contrast ->
+ *   "a light colour is saved with a warning".
  * - Settings::lines(): preg_split( '/\R/', $text ) -> "a letter with the byte 0x85".
  *
  * @package BlueFairy\Consent
@@ -45,12 +47,12 @@ final class SaveMessagesTest extends TestCase {
 			[
 				'ga4_id'       => 'g-abcd1234',
 				'gtm_id'       => '',
-				'accent_color' => ' #fff ',
+				'accent_color' => ' #125 ',
 				'cookie_list'  => "a|analytics|P|W|D\r\n\r\nb|necessary|P|W|D\r\n",
 			]
 		);
 		$this->assertSame( [], get_settings_errors() );
-		$this->assertSame( '#fff', Settings::sanitize( [ 'accent_color' => ' #fff ' ] )['accent_color'] );
+		$this->assertSame( '#125', Settings::sanitize( [ 'accent_color' => ' #125 ' ] )['accent_color'] );
 	}
 
 	public function test_fields_left_empty_or_absent_are_not_reported(): void {
@@ -72,6 +74,22 @@ final class SaveMessagesTest extends TestCase {
 		$this->assertSame( 'error', $said['bfconsent_ga4_id']['type'] );
 		$this->assertSame( Settings::OPTION, $said['bfconsent_ga4_id']['setting'] );
 		$this->assertSame( 'success', $said['settings_updated']['type'], 'the rest was saved' );
+	}
+
+	public function test_a_colour_too_light_for_the_white_button_text_is_saved_with_a_warning(): void {
+		$this->in_the_form();
+		$out = Settings::sanitize( [ 'accent_color' => '#ffcc00' ] );
+		$this->assertSame( '#ffcc00', $out['accent_color'] );
+		$said = $this->messages()['bfconsent_accent_contrast'] ?? [ 'type' => '', 'message' => '' ];
+		$this->assertSame( 'warning', $said['type'], 'a light colour is saved with a warning' );
+		$this->assertStringContainsString( 'Accent colour: #ffcc00 was saved, but the white text', $said['message'] );
+		$this->assertStringContainsString( 'The contrast is 1.5 to 1, and text needs at least 4.5 to 1.', $said['message'] );
+	}
+
+	public function test_a_contrast_just_under_the_limit_is_not_rounded_up_to_it(): void {
+		$this->in_the_form();
+		Settings::sanitize( [ 'accent_color' => '#777777' ] );
+		$this->assertStringContainsString( 'The contrast is 4.4 to 1, and text needs at least 4.5 to 1.', $this->messages()['bfconsent_accent_contrast']['message'] );
 	}
 
 	public function test_cookie_lines_are_named_with_the_reason(): void {
@@ -139,7 +157,7 @@ final class SaveMessagesTest extends TestCase {
 		$this->assertStringContainsString( '(it has necessary, analytics)', $this->messages()['bfconsent_cookie_list_unknown']['message'] );
 	}
 
-	/** Planted break: put 'analytics' for array_keys( Categories::all() ) in Admin::render() and "the words of this site" goes red. */
+	/** Planted break: put 'analytics' for array_keys( Categories::all() ) in Admin::cookie_fields() and "the words of this site" goes red. */
 	public function test_the_help_text_lists_the_category_words_of_this_site(): void {
 		add_filter( 'bfconsent_categories', static fn( array $c ): array => $c + [ 'extra' => [ 'label' => 'Extra' ] ] );
 		$this->assertStringContainsString( 'Category words you can use: necessary, analytics, extra.', $this->capture( [ Admin::class, 'render' ] ), 'the words of this site' );
