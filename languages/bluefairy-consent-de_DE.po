@@ -371,3 +371,9 @@ msgstr ""
 msgid "%1$s: %2$d was saved. Enter a whole number from %3$d to %4$d."
 msgstr ""
 
+#. translators: 1: the number that was saved, 2: the higher number it had before
+#: includes/Settings.php:454
+#, php-format
+msgid "Policy version: %1$d was saved, and it was %2$d before. Visitors who made their choice under version %2$d are asked again only when the number is higher than %2$d."
+msgstr ""
+

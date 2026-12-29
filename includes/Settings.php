@@ -72,9 +72,11 @@ final class Settings {
 	];
 
 	/**
-	 * The default texts older versions stored on save, word for word, by
+	 * The defaults older versions stored on save, word for word, by
 	 * setting. 1.0.0 to 1.2.x stored every text, edited or not, and shipped no
-	 * translations, so the title and the labels are English only.
+	 * translations, so the title and the labels are English only. Up to 1.3.0
+	 * the default Cookie list was stored too, with Google's cookies in it
+	 * whether a Google ID was set or not.
 	 */
 	public const OLD_TEXTS = [
 		'title'          => [ 'We respect your privacy' ],
@@ -82,6 +84,7 @@ final class Settings {
 		'accept_label'   => [ 'Accept All' ],
 		'reject_label'   => [ 'Reject All' ],
 		'settings_label' => [ 'Cookie settings' ],
+		'cookie_list'    => [ "_ga|analytics|Google Analytics|Distinguishes visitors|2 years\n_ga_*|analytics|Google Analytics|Keeps the visit (session) state|2 years" ],
 	];
 
 	/**
@@ -218,8 +221,9 @@ final class Settings {
 	/**
 	 * Once per site, on the first request after an update to 1.3.1: every
 	 * stored text that is exactly one of OLD_TEXTS is removed from the option,
-	 * so the current default shows, in the site language, as for any text
-	 * left unchanged since 1.3.0. A text that differs by even one character
+	 * so the current default shows: a text in the site language, as for any
+	 * text left unchanged since 1.3.0, and the Cookie list that fits the
+	 * Google IDs. A text or list that differs by even one character
 	 * is kept. A site without the option gets an empty one, which means the
 	 * defaults. Writes no output and asks for no translation. Runs on
 	 * plugins_loaded, before the settings screen registers its sanitiser.
@@ -273,7 +277,7 @@ final class Settings {
 		$out    = self::defaults();
 		foreach ( [ 'title', 'accept_label', 'reject_label', 'settings_label' ] as $key ) {
 			if ( isset( $input[ $key ] ) && '' !== trim( (string) $input[ $key ] ) ) {
-				$out[ $key ] = sanitize_text_field( (string) $input[ $key ] );
+				$out[ $key ] = self::plain_text( (string) $input[ $key ] );
 			}
 		}
 		if ( isset( $input['message'] ) && '' !== trim( (string) $input['message'] ) ) {
@@ -291,7 +295,7 @@ final class Settings {
 		$out['accent_color']   = $color ? $color : '#1863dc';
 		$out['cookie_list']    = isset( $input['cookie_list'] ) ? self::cookies_to_text( self::parse_cookies( (string) $input['cookie_list'] ) ) : (string) $before['cookie_list'];
 		if ( SaveMessages::wanted() ) {
-			self::report_values( $input, $out );
+			self::report_values( $input, $out, (int) $before['policy_version'] );
 			self::report_cookie_list( (string) ( $input['cookie_list'] ?? '' ) );
 		}
 
@@ -419,12 +423,14 @@ final class Settings {
 	/**
 	 * Tell the owner which single values were not saved as typed. An empty text
 	 * field is not reported: it means none, or the default. An empty number is,
-	 * with the number that was saved.
+	 * with the number that was saved. A lower policy version is saved, with a
+	 * warning about the visitors it does not ask.
 	 *
-	 * @param array<string, mixed>           $input Submitted settings.
-	 * @param array<string, string|int|bool> $out   Sanitised settings.
+	 * @param array<string, mixed>           $input   Submitted settings.
+	 * @param array<string, string|int|bool> $out     Sanitised settings.
+	 * @param int                            $version The policy version stored before.
 	 */
-	private static function report_values( array $input, array $out ): void {
+	private static function report_values( array $input, array $out, int $version ): void {
 		$typed = static fn( string $key ): string => trim( (string) ( $input[ $key ] ?? '' ) );
 		if ( '' !== $typed( 'ga4_id' ) && '' === $out['ga4_id'] ) {
 			/* translators: %s: what the site owner typed, in quotation marks */
@@ -442,6 +448,10 @@ final class Settings {
 				/* translators: 1: setting name, 2: the number that was saved, 3: smallest number, 4: largest number */
 				SaveMessages::add( 'bfconsent_' . $key, sprintf( __( '%1$s: %2$d was saved. Enter a whole number from %3$d to %4$d.', 'bluefairy-consent' ), $label, $out[ $key ], self::NUMBERS[ $key ][0], self::NUMBERS[ $key ][1] ) );
 			}
+		}
+		if ( $out['policy_version'] < $version ) {
+			/* translators: 1: the number that was saved, 2: the higher number it had before */
+			SaveMessages::add( 'bfconsent_policy_version_lower', sprintf( __( 'Policy version: %1$d was saved, and it was %2$d before. Visitors who made their choice under version %2$d are asked again only when the number is higher than %2$d.', 'bluefairy-consent' ), (int) $out['policy_version'], $version ), 'warning' );
 		}
 		if ( '' !== $typed( 'accent_color' ) && ! sanitize_hex_color( $typed( 'accent_color' ) ) ) {
 			/* translators: 1: what the site owner typed, in quotation marks, 2: the colour used instead */
@@ -551,6 +561,19 @@ final class Settings {
 	}
 
 	/**
+	 * One line of plain text, as sanitize_text_field() makes it, with every
+	 * percent sign kept: WordPress takes "%20" and the like out, so a cookie
+	 * name or a label would not be saved as typed. A character of Unicode's
+	 * private use area stands in for the sign meanwhile.
+	 *
+	 * @param string $text Text as typed.
+	 */
+	private static function plain_text( string $text ): string {
+		$sign = "\u{E000}";
+		return str_replace( $sign, '%', sanitize_text_field( str_replace( [ $sign, '%' ], [ '', $sign ], $text ) ) );
+	}
+
+	/**
 	 * One cookie-list line. The category may be typed in capitals.
 	 *
 	 * @param string $line Line.
@@ -558,7 +581,7 @@ final class Settings {
 	 */
 	private static function parse_cookie( string $line ): array|string {
 		$parts = array_map( 'trim', explode( '|', $line ) );
-		$name  = sanitize_text_field( $parts[0] );
+		$name  = self::plain_text( $parts[0] );
 		if ( 5 !== count( $parts ) || '' === $name ) {
 			return 'parts';
 		}
@@ -569,9 +592,9 @@ final class Settings {
 		return [
 			'name'     => $name,
 			'category' => $category,
-			'provider' => sanitize_text_field( $parts[2] ),
-			'purpose'  => sanitize_text_field( $parts[3] ),
-			'duration' => sanitize_text_field( $parts[4] ),
+			'provider' => self::plain_text( $parts[2] ),
+			'purpose'  => self::plain_text( $parts[3] ),
+			'duration' => self::plain_text( $parts[4] ),
 		];
 	}
 

@@ -90,6 +90,29 @@ final class SaveMessagesTest extends TestCase {
 		$this->assertSame( [], get_settings_errors(), 'control: good numbers' );
 	}
 
+	public function test_a_lower_policy_version_is_saved_with_a_warning_about_who_is_not_asked(): void {
+		update_option( Settings::OPTION, [ 'policy_version' => 5 ] );
+		$this->in_the_form();
+		$this->assertSame( 3, Settings::sanitize( [ 'cookie_days' => '182', 'policy_version' => '3' ] )['policy_version'] );
+		$said = $this->messages()['bfconsent_policy_version_lower'] ?? [ 'type' => '', 'message' => '' ];
+		$this->assertSame( 'warning', $said['type'], 'the owner is warned' );
+		$this->assertSame( 'Policy version: 3 was saved, and it was 5 before. Visitors who made their choice under version 5 are asked again only when the number is higher than 5.', $said['message'] );
+		$this->assertCount( 2, get_settings_errors(), 'that, and that the settings were saved' );
+	}
+
+	public function test_a_policy_version_that_is_not_lower_has_no_such_warning(): void {
+		$this->in_the_form();
+		Settings::sanitize( Settings::sanitize( [ 'cookie_days' => '182', 'policy_version' => '1' ] ) );
+		$this->assertSame( [], get_settings_errors(), 'the first save' );
+		update_option( Settings::OPTION, [ 'policy_version' => 5 ] );
+		foreach ( [ '5', '6' ] as $version ) {
+			Settings::sanitize( [ 'cookie_days' => '182', 'policy_version' => $version ] );
+			$this->assertSame( [], get_settings_errors(), 'saved: ' . $version );
+		}
+		Settings::sanitize( [ 'cookie_days' => '182', 'policy_version' => '' ] );
+		$this->assertArrayNotHasKey( 'bfconsent_policy_version_lower', $this->messages(), 'an emptied box keeps the number' );
+	}
+
 	public function test_a_colour_too_light_for_the_white_button_text_is_saved_with_a_warning(): void {
 		$this->in_the_form();
 		$out = Settings::sanitize( [ 'accent_color' => '#ffcc00' ] );

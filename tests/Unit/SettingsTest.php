@@ -235,6 +235,21 @@ final class SettingsTest extends TestCase {
 		$this->assertArrayNotHasKey( 'cookie_list', Settings::sanitize( [] ), 'the default is not stored' );
 	}
 
+	/** Planted break: in Settings::plain_text() put `return sanitize_text_field( $text );` and "the sign stays" goes red (the test double removes "%20" and the like, as WordPress does). */
+	public function test_percent_signs_are_saved_as_typed(): void {
+		$out = Settings::sanitize(
+			[
+				'title'       => '100%ab <b>ours</b>',
+				'cookie_list' => 'a%20b|analytics|50%ff|Q%3D1|100% of a day',
+			]
+		);
+		$this->assertSame( '100%ab ours', $out['title'], 'the sign stays, the tag does not' );
+		$this->assertSame( 'a%20b|analytics|50%ff|Q%3D1|100% of a day', $out['cookie_list'] );
+		$this->assertSame( 'a%20b', Settings::parse_cookies( $out['cookie_list'] )[0]['name'], 'also when the list is shown' );
+		// The stand-in for the sign is not a way to type one.
+		$this->assertSame( '20', Settings::sanitize( [ 'title' => "\u{E000}20" ] )['title'] );
+	}
+
 	/*
 	 * The default Cookie list names Google's cookies only while a Google ID is
 	 * set, and a list the owner saved is never changed. Planted breaks, in
@@ -765,6 +780,38 @@ final class SettingsTest extends TestCase {
 		$this->assertArrayNotHasKey( 'message', $saved );
 		foreach ( $edited as $key => $text ) {
 			$this->assertSame( $text, $saved[ $key ] ?? null, $key . ' edited by one character is kept' );
+		}
+	}
+
+	/*
+	 * Up to 1.3.0 a save stored the default Cookie list too, with Google's
+	 * cookies in it. Unedited it goes, so the list follows the Google IDs.
+	 */
+
+	private const COOKIE_LIST_130 = "_ga|analytics|Google Analytics|Distinguishes visitors|2 years\n_ga_*|analytics|Google Analytics|Keeps the visit (session) state|2 years";
+
+	public function test_upgrade_removes_the_unedited_cookie_list_so_it_follows_the_google_id(): void {
+		foreach ( [ '' => [], 'G-ABC1234' => [ '_ga', '_ga_*' ] ] as $id => $names ) {
+			delete_option( Settings::DB_VERSION_OPTION );
+			update_option( Settings::OPTION, [ 'ga4_id' => $id, 'cookie_list' => self::COOKIE_LIST_130 ] );
+			$this->assertSame( [ '_ga', '_ga_*' ], $this->listed(), 'control: stored, so shown whatever the ID is' );
+			Settings::upgrade();
+			$this->assertSame( [ 'ga4_id' => $id ], get_option( Settings::OPTION ), 'the old default list is gone' );
+			$this->assertSame( $names, $this->listed(), 'ID: ' . $id );
+		}
+	}
+
+	public function test_upgrade_keeps_a_cookie_list_the_owner_changed(): void {
+		foreach ( [
+			'one character' => self::COOKIE_LIST_130 . '.',
+			'a line more'   => self::COOKIE_LIST_130 . "\nown|necessary|P|W|D",
+			'a line less'   => '_ga|analytics|Google Analytics|Distinguishes visitors|2 years',
+			'emptied'       => '',
+		] as $what => $list ) {
+			delete_option( Settings::DB_VERSION_OPTION );
+			update_option( Settings::OPTION, [ 'ga4_id' => '', 'cookie_list' => $list ] );
+			Settings::upgrade();
+			$this->assertSame( $list, get_option( Settings::OPTION )['cookie_list'] ?? null, $what );
 		}
 	}
 
