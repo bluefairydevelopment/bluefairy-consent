@@ -115,8 +115,6 @@ final class SettingsTest extends TestCase {
 		$this->assertStringEndsWith( 'You can change your mind at any time from “Cookie settings”.', (string) Settings::get( 'message' ) );
 		$this->assertNotContains( $d['message'], Settings::OLD_MESSAGES );
 		$this->assertNotContains( Settings::get( 'message' ), Settings::OLD_MESSAGES );
-		$this->assertStringContainsString( '_ga|analytics|Google Analytics', (string) $d['cookie_list'] );
-		$this->assertSame( [ '_ga', '_ga_*' ], array_column( Settings::parse_cookies( (string) $d['cookie_list'] ), 'name' ) );
 	}
 
 	/*
@@ -148,6 +146,35 @@ final class SettingsTest extends TestCase {
 		}
 		update_option( Settings::OPTION, [ 'accept_label' => ' ', 'reject_label' => '' ] );
 		$this->assertStringContainsString( 'Choose Accept All to allow optional cookies or Reject All to', (string) Settings::get( 'message' ), 'a label that is empty' );
+	}
+
+	/**
+	 * The default message never says less than Accept All allows. Planted
+	 * breaks, in Settings: `return false;` first in offers_more_than_analytics()
+	 * and "speaks of optional cookies" goes red; delete the test of
+	 * $asking_categories and the add-on that reads the settings never comes back.
+	 */
+	public function test_with_another_optional_category_the_default_message_speaks_of_optional_cookies(): void {
+		update_option( Settings::OPTION, [ 'ga4_id' => 'G-ABC1234' ] );
+		$analytics = (string) Settings::get( 'message' );
+		$optional  = 'We use cookies to run this site and, with your permission, optional cookies as well, for example to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose Accept All to allow optional cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available under Cookie list. You can change your mind at any time from “Cookie settings”.';
+		$required  = true;
+		// Like Consent Pro, the add-on reads these settings while it is asked for its categories.
+		add_filter(
+			'bfconsent_categories',
+			static function ( array $c ) use ( &$required ): array {
+				return $c + [ 'extra' => [ 'label' => (string) Settings::all()['title'], 'required' => $required ] ];
+			}
+		);
+		$this->assertSame( $analytics, Settings::get( 'message' ), 'a category that is always on changes nothing' );
+		$required = false;
+		$this->assertSame( $optional, Settings::get( 'message' ), 'speaks of optional cookies' );
+		$this->assertArrayNotHasKey( 'message', Settings::sanitize( [ 'message' => $optional, 'reopen_button' => '1', 'ga4_id' => 'G-ABC1234' ] ), 'and it is the default: not stored' );
+		update_option( Settings::OPTION, [ 'ga4_id' => 'G-ABC1234', 'message' => 'Our own.' ] );
+		$this->assertSame( 'Our own.', Settings::get( 'message' ), 'an edited message is kept' );
+		update_option( Settings::OPTION, [ 'ga4_id' => 'G-ABC1234' ] );
+		remove_all_filters( 'bfconsent_categories' );
+		$this->assertSame( $analytics, Settings::get( 'message' ), 'and back, without the category' );
 	}
 
 	public function test_an_unchanged_default_message_follows_ids_and_labels_changed_in_the_same_save(): void {
@@ -205,7 +232,73 @@ final class SettingsTest extends TestCase {
 
 	public function test_sanitize_cleans_the_cookie_list_and_keeps_the_default_when_absent(): void {
 		$this->assertSame( 'x|analytics|P|W|D', Settings::sanitize( [ 'cookie_list' => "x|analytics|P|W|D\njunk" ] )['cookie_list'] );
-		$this->assertSame( Settings::default_cookie_list(), Settings::sanitize( [] )['cookie_list'] );
+		$this->assertArrayNotHasKey( 'cookie_list', Settings::sanitize( [] ), 'the default is not stored' );
+	}
+
+	/*
+	 * The default Cookie list names Google's cookies only while a Google ID is
+	 * set, and a list the owner saved is never changed. Planted breaks, in
+	 * Settings: put `self::default_cookie_list( true )` in all() and "no Google
+	 * cookie without an ID" goes red; drop `! array_key_exists( 'cookie_list',
+	 * $stored ) &&` in sanitize() and "a stored list stays stored" goes red.
+	 */
+
+	/** @return list<string> The names in the Cookie list visitors see. */
+	private function listed(): array {
+		return array_column( Settings::parse_cookies( (string) Settings::get( 'cookie_list' ) ), 'name' );
+	}
+
+	public function test_the_default_cookie_list_names_googles_cookies_only_while_a_google_id_is_set(): void {
+		$this->assertSame( [], $this->listed(), 'no Google cookie without an ID' );
+		foreach ( [ 'ga4_id' => 'G-ABC1234', 'gtm_id' => 'GTM-ABC1234' ] as $key => $id ) {
+			$out = Settings::sanitize( [ $key => $id, 'cookie_list' => (string) Settings::get( 'cookie_list' ) ] );
+			$this->assertArrayNotHasKey( 'cookie_list', $out, 'the default as the screen showed it is not stored' );
+			update_option( Settings::OPTION, $out );
+			$this->assertSame( [ '_ga', '_ga_*' ], $this->listed(), $key );
+			// The first save of an option is sanitised twice.
+			$this->assertSame( $out, Settings::sanitize( Settings::sanitize( [ $key => $id ] ) ) );
+		}
+		$out = Settings::sanitize( [ 'cookie_list' => (string) Settings::get( 'cookie_list' ) ] );
+		update_option( Settings::OPTION, $out );
+		$this->assertSame( [], $this->listed(), 'the ID is taken out: its cookies go' );
+	}
+
+	public function test_a_cookie_list_the_owner_saved_is_never_changed(): void {
+		$google = Settings::default_cookie_list( true );
+		foreach ( [ $google, 'own|analytics|P|W|D', '' ] as $list ) {
+			foreach ( [ '', 'G-ABC1234' ] as $id ) {
+				update_option( Settings::OPTION, [ 'ga4_id' => $id, 'cookie_list' => $list ] );
+				$this->assertSame( $list, Settings::get( 'cookie_list' ), 'shown as saved' );
+				$this->assertSame( $list, Settings::sanitize( [ 'cookie_list' => $list ] )['cookie_list'] ?? null, 'a stored list stays stored' );
+				$this->assertSame( $list, Settings::sanitize( [] )['cookie_list'] ?? null, 'also when the form had no such field' );
+			}
+		}
+		// The owner deletes Google's lines while the ID is set: that is their list.
+		update_option( Settings::OPTION, [ 'ga4_id' => 'G-ABC1234' ] );
+		$this->assertSame( '', Settings::sanitize( [ 'ga4_id' => 'G-ABC1234', 'cookie_list' => '' ] )['cookie_list'] ?? null, 'an emptied list stays empty' );
+	}
+
+	/*
+	 * An emptied or impossible number. Planted breaks, in Settings: put
+	 * `max( $min, $days )` for the first choice in cookie_days() and "the
+	 * default, not one day" goes red; put `$min` for `max( $min, $before )` in
+	 * policy_version() and "the number stored before" goes red.
+	 */
+
+	public function test_an_impossible_number_never_shortens_the_choice_or_asks_everyone_again(): void {
+		update_option( Settings::OPTION, [ 'policy_version' => 4, 'cookie_days' => 30 ] );
+		foreach ( [ '', ' ', '0', '-3', '12.5', '1e2', 'abc' ] as $typed ) {
+			$out = Settings::sanitize( [ 'cookie_days' => $typed, 'policy_version' => $typed ] );
+			$this->assertSame( 182, $out['cookie_days'], 'the default, not one day: ' . $typed );
+			$this->assertSame( 4, $out['policy_version'], 'the number stored before: ' . $typed );
+		}
+		$out = Settings::sanitize( [ 'cookie_days' => '99999999999999999999', 'policy_version' => '99999999999999999999' ] );
+		$this->assertSame( [ 395, 4 ], [ $out['cookie_days'], $out['policy_version'] ], 'too large' );
+		$out = Settings::sanitize( [ 'cookie_days' => ' 1 ', 'policy_version' => '5' ] );
+		$this->assertSame( [ 1, 5 ], [ $out['cookie_days'], $out['policy_version'] ], 'control: good numbers' );
+		$this->assertSame( 4, Settings::sanitize( [] )['policy_version'], 'a save without the field' );
+		update_option( Settings::OPTION, [ 'policy_version' => 'junk' ] );
+		$this->assertSame( 1, Settings::sanitize( [ 'policy_version' => '' ] )['policy_version'] );
 	}
 
 	public function test_default_cookie_list_is_filterable_and_survives_a_bad_filter(): void {
@@ -213,7 +306,7 @@ final class SettingsTest extends TestCase {
 		$this->assertStringEndsWith( '_fbp|marketing|Meta|Ads|3 months', Settings::default_cookie_list() );
 		bfconsent_test_reset();
 		add_filter( 'bfconsent_default_cookie_list', fn() => 'nope' );
-		$this->assertStringStartsWith( '_ga|analytics', Settings::default_cookie_list() );
+		$this->assertStringStartsWith( '_ga|analytics', Settings::default_cookie_list( true ) );
 	}
 
 	public function test_sanitize_does_not_store_texts_equal_to_the_default_so_they_follow_the_site_language(): void {

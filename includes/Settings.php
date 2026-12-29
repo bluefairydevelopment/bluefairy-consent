@@ -49,6 +49,15 @@ final class Settings {
 	private const LEAST_CONTRAST = 4.5;
 
 	/**
+	 * The settings that are whole numbers: smallest and largest. The largest
+	 * policy version is what add-ons can store in a database column.
+	 */
+	public const NUMBERS = [
+		'cookie_days'    => [ 1, 395 ],
+		'policy_version' => [ 1, 2147483647 ],
+	];
+
+	/**
 	 * The default messages older versions stored on save, word for word: the
 	 * one of 1.1.0 to 1.3.0, in English and in the German, French and Spanish
 	 * shipped with 1.3.0, then the one of 1.0.0 (English only). They sent
@@ -117,6 +126,9 @@ final class Settings {
 		if ( $all['message'] === $defaults['message'] && empty( $saved[ self::MESSAGE_AS_WRITTEN ] ) ) {
 			$all['message'] = self::default_message( $all );
 		}
+		if ( ! array_key_exists( 'cookie_list', $saved ) ) {
+			$all['cookie_list'] = self::default_cookie_list( self::uses_google( $all ) );
+		}
 		return $all;
 	}
 
@@ -140,7 +152,8 @@ final class Settings {
 	/**
 	 * The default message without the sentence about the floating button. It
 	 * names the Accept and Reject buttons by their labels, and Google only
-	 * while a Google ID is set.
+	 * while a Google ID is set. It never says that Accept allows analytics
+	 * only while Accept allows more than that.
 	 *
 	 * @param array<string, mixed> $s Settings (accept_label, reject_label, ga4_id, gtm_id).
 	 */
@@ -149,12 +162,47 @@ final class Settings {
 		$accept = '' !== $accept ? $accept : __( 'Accept All', 'bluefairy-consent' );
 		$reject = trim( (string) ( $s['reject_label'] ?? '' ) );
 		$reject = '' !== $reject ? $reject : __( 'Reject All', 'bluefairy-consent' );
-		if ( empty( $s['ga4_id'] ) && empty( $s['gtm_id'] ) ) {
+		if ( ! self::uses_google( $s ) ) {
 			/* translators: The default message while no Google ID is set. 1: the label of the Accept button, 2: the label of the Reject button, as the site owner set them. Put them in the quotation marks this language uses around labels. "Cookie list" is the label of the banner control that opens the list of cookies: use the same translation as that label. While the floating button is on, the sentence "You can change your mind at any time from “%s”." follows this message. */
 			return sprintf( __( 'We use cookies to run this site and, with your permission, optional cookies as well. Choose %1$s to allow optional cookies or %2$s to decline everything that is not essential. A list of all the cookies we use is available under Cookie list.', 'bluefairy-consent' ), $accept, $reject );
 		}
-		/* translators: The default message while a Google Analytics or Tag Manager ID is set. 1: the label of the Accept button, 2: the label of the Reject button, as the site owner set them. Put them in the quotation marks this language uses around labels. "Cookie list" is the label of the banner control that opens the list of cookies: use the same translation as that label. While the floating button is on, the sentence "You can change your mind at any time from “%s”." follows this message. */
+		if ( self::offers_more_than_analytics() ) {
+			/* translators: The default message while a Google Analytics or Tag Manager ID is set and the banner offers another optional category than Analytics, for example Marketing. 1: the label of the Accept button, 2: the label of the Reject button, as the site owner set them. Put them in the quotation marks this language uses around labels. "Cookie list" is the label of the banner control that opens the list of cookies: use the same translation as that label. While the floating button is on, the sentence "You can change your mind at any time from “%s”." follows this message. */
+			return sprintf( __( 'We use cookies to run this site and, with your permission, optional cookies as well, for example to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose %1$s to allow optional cookies or %2$s to decline everything that is not essential. A list of all the cookies we use is available under Cookie list.', 'bluefairy-consent' ), $accept, $reject );
+		}
+		/* translators: The default message while a Google Analytics or Tag Manager ID is set and Analytics is the only optional category. 1: the label of the Accept button, 2: the label of the Reject button, as the site owner set them. Put them in the quotation marks this language uses around labels. "Cookie list" is the label of the banner control that opens the list of cookies: use the same translation as that label. While the floating button is on, the sentence "You can change your mind at any time from “%s”." follows this message. */
 		return sprintf( __( 'We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose %1$s to allow analytics cookies or %2$s to decline everything that is not essential. A list of all the cookies we use is available under Cookie list.', 'bluefairy-consent' ), $accept, $reject );
+	}
+
+	/**
+	 * Whether a Google Analytics or Tag Manager ID is set.
+	 *
+	 * @param array<string, mixed> $s Settings (ga4_id, gtm_id).
+	 */
+	private static function uses_google( array $s ): bool {
+		return ! empty( $s['ga4_id'] ) || ! empty( $s['gtm_id'] );
+	}
+
+	/**
+	 * Whether the banner offers another optional category than Analytics. An
+	 * add-on that adds categories may read these settings while it is asked:
+	 * the question is not asked again inside itself.
+	 */
+	private static function offers_more_than_analytics(): bool {
+		if ( self::$asking_categories ) {
+			return false;
+		}
+		self::$asking_categories = true;
+		try {
+			foreach ( Categories::all() as $slug => $category ) {
+				if ( 'analytics' !== $slug && ! $category['required'] ) {
+					return true;
+				}
+			}
+			return false;
+		} finally {
+			self::$asking_categories = false;
+		}
 	}
 
 	/**
@@ -235,16 +283,22 @@ final class Settings {
 		$out['position']       = in_array( $input['position'] ?? '', [ 'bottom-left', 'bottom-right', 'bottom' ], true ) ? (string) $input['position'] : 'bottom-left';
 		$out['ga4_id']         = self::match_id( $input['ga4_id'] ?? '', '/^G-[A-Z0-9]{4,16}$/' );
 		$out['gtm_id']         = self::match_id( $input['gtm_id'] ?? '', '/^GTM-[A-Z0-9]{4,12}$/' );
-		$out['cookie_days']    = max( 1, min( 395, (int) ( $input['cookie_days'] ?? 182 ) ) );
-		$out['policy_version'] = max( 1, (int) ( $input['policy_version'] ?? 1 ) );
+		$out['cookie_days']    = self::cookie_days( (string) ( $input['cookie_days'] ?? '' ) );
+		$out['policy_version'] = self::policy_version( (string) ( $input['policy_version'] ?? '' ), (int) $before['policy_version'] );
 		$out['reopen_button']  = ! empty( $input['reopen_button'] );
 		$out['respect_gpc']    = ! empty( $input['respect_gpc'] );
 		$color                 = sanitize_hex_color( trim( (string) ( $input['accent_color'] ?? '' ) ) );
 		$out['accent_color']   = $color ? $color : '#1863dc';
-		$out['cookie_list']    = isset( $input['cookie_list'] ) ? self::cookies_to_text( self::parse_cookies( (string) $input['cookie_list'] ) ) : (string) $out['cookie_list'];
+		$out['cookie_list']    = isset( $input['cookie_list'] ) ? self::cookies_to_text( self::parse_cookies( (string) $input['cookie_list'] ) ) : (string) $before['cookie_list'];
 		if ( SaveMessages::wanted() ) {
 			self::report_values( $input, $out );
 			self::report_cookie_list( (string) ( $input['cookie_list'] ?? '' ) );
+		}
+
+		// While the owner has saved no list of their own, the default one is not
+		// stored, so it keeps following the Google IDs.
+		if ( ! array_key_exists( 'cookie_list', $stored ) && in_array( $out['cookie_list'], [ $before['cookie_list'], self::default_cookie_list( self::uses_google( $out ) ) ], true ) ) {
+			unset( $out['cookie_list'] );
 		}
 
 		$out['disable_wc_order_attribution'] = ! empty( $input['disable_wc_order_attribution'] );
@@ -285,6 +339,42 @@ final class Settings {
 	}
 
 	/**
+	 * How long a choice is remembered, as it is saved: at most the largest
+	 * number, and the default for anything that is not a whole number of at
+	 * least one day.
+	 *
+	 * @param string $typed What the form sent.
+	 */
+	private static function cookie_days( string $typed ): int {
+		[ $min, $max ] = self::NUMBERS['cookie_days'];
+		$days          = self::whole_number( $typed );
+		return $days < $min ? (int) self::defaults()['cookie_days'] : min( $max, $days );
+	}
+
+	/**
+	 * The policy version as it is saved: the number stored before for anything
+	 * that is not a whole number in range, because another number makes the
+	 * banner ask every visitor again.
+	 *
+	 * @param string $typed  What the form sent.
+	 * @param int    $before The number stored before.
+	 */
+	private static function policy_version( string $typed, int $before ): int {
+		[ $min, $max ] = self::NUMBERS['policy_version'];
+		$version       = self::whole_number( $typed );
+		return $version < $min || $version > $max ? max( $min, $before ) : $version;
+	}
+
+	/**
+	 * A whole number as typed, or -1 for anything else.
+	 *
+	 * @param string $typed What the form sent.
+	 */
+	private static function whole_number( string $typed ): int {
+		return 1 === preg_match( '/^\d+$/', trim( $typed ) ) ? (int) trim( $typed ) : -1;
+	}
+
+	/**
 	 * Tags allowed in the banner message.
 	 *
 	 * @return array<string, array<string, bool>>
@@ -308,14 +398,17 @@ final class Settings {
 	 * "name|category|provider|purpose|duration". Add-ons extend it through the
 	 * bfconsent_default_cookie_list filter. The consent cookie itself is not
 	 * listed here: Frontend adds it with the configured lifetime.
+	 *
+	 * @param bool $google Name Google's cookies: a Google ID is set.
 	 */
-	public static function default_cookie_list(): string {
-		$lines = [
+	public static function default_cookie_list( bool $google = false ): string {
+		$lines = $google ? [
 			'_ga|analytics|Google Analytics|Distinguishes visitors|2 years',
 			'_ga_*|analytics|Google Analytics|Keeps the visit (session) state|2 years',
-		];
+		] : [];
 		/**
-		 * Filter the default cookie list lines.
+		 * Filter the default cookie list lines. The list is empty while no
+		 * Google ID is set.
 		 *
 		 * @param list<string> $lines "name|category|provider|purpose|duration" lines.
 		 */
@@ -324,8 +417,9 @@ final class Settings {
 	}
 
 	/**
-	 * Tell the owner which single values were not saved as typed. A field left
-	 * empty is not reported: it means none, or the default.
+	 * Tell the owner which single values were not saved as typed. An empty text
+	 * field is not reported: it means none, or the default. An empty number is,
+	 * with the number that was saved.
 	 *
 	 * @param array<string, mixed>           $input Submitted settings.
 	 * @param array<string, string|int|bool> $out   Sanitised settings.
@@ -339,6 +433,15 @@ final class Settings {
 		if ( '' !== $typed( 'gtm_id' ) && '' === $out['gtm_id'] ) {
 			/* translators: %s: what the site owner typed, in quotation marks */
 			SaveMessages::add( 'bfconsent_gtm_id', sprintf( __( 'Tag Manager ID: %s was not saved, and no ID is set now. An ID is GTM- followed by 4 to 12 letters and digits, for example GTM-ABC1234.', 'bluefairy-consent' ), SaveMessages::quote( [ $typed( 'gtm_id' ) ] ) ) );
+		}
+		foreach ( [
+			'cookie_days'    => __( 'Remember choice for (days)', 'bluefairy-consent' ),
+			'policy_version' => __( 'Policy version', 'bluefairy-consent' ),
+		] as $key => $label ) {
+			if ( isset( $input[ $key ] ) && self::whole_number( $typed( $key ) ) !== $out[ $key ] ) {
+				/* translators: 1: setting name, 2: the number that was saved, 3: smallest number, 4: largest number */
+				SaveMessages::add( 'bfconsent_' . $key, sprintf( __( '%1$s: %2$d was saved. Enter a whole number from %3$d to %4$d.', 'bluefairy-consent' ), $label, $out[ $key ], self::NUMBERS[ $key ][0], self::NUMBERS[ $key ][1] ) );
+			}
 		}
 		if ( '' !== $typed( 'accent_color' ) && ! sanitize_hex_color( $typed( 'accent_color' ) ) ) {
 			/* translators: 1: what the site owner typed, in quotation marks, 2: the colour used instead */
@@ -491,4 +594,11 @@ final class Settings {
 		$value = strtoupper( trim( (string) $value ) );
 		return 1 === preg_match( $pattern, $value ) ? $value : '';
 	}
+
+	/**
+	 * The categories are being asked for (see offers_more_than_analytics()).
+	 *
+	 * @var bool
+	 */
+	private static bool $asking_categories = false;
 }

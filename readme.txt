@@ -14,7 +14,7 @@ Cookie banner with equal Accept and Reject buttons, Google Consent Mode v2, Glob
 
 BlueFairy Consent shows a small banner the first time someone visits. **Accept All** and **Reject All** look the same and sit side by side, so neither is pushed.
 
-* **The choice is remembered** in a first-party cookie, `bfc_consent`, for 182 days (six months) by default (1 to 395). On a network with sites in subdirectories each site but the main one has its own, `bfc_consent_` and the site's number, so a choice on one site does not count on another. Raise the policy version in the settings to ask everyone again.
+* **The choice is remembered** in a first-party cookie, `bfc_consent`, for 182 days (six months) by default (1 to 395). On a network with sites in subdirectories each site but the main one has its own, `bfc_consent_` and the site's number, so a choice on one site does not count on another. Raise the policy version in the settings to ask everyone again; an emptied box never does.
 * **Reopen at any time** from the small floating button, the `[bluefairy_consent_settings]` shortcode, or any link to `#bfc-settings`. The floating button keeps page links clear: a link a keyboard user tabs to under it is scrolled clear, it moves up above a bar pinned to the bottom of the screen in its corner (not above a box taller than half the screen), and a link at the very end of the page in its corner gets the room it needs to be scrolled above it (up to 68px, more while the button is moved up above a bar).
 * **Google Consent Mode v2.** Every signal starts `denied` (only `security_storage` is granted) before any tag runs, and is updated the moment the visitor chooses. A returning visitor's stored choice is applied in the same first script.
 * **Global Privacy Control.** A browser that sends GPC is treated as Reject All, without showing the banner, including for a visitor who had accepted before turning GPC on. The visitor can still opt in from Cookie settings while GPC is on, and that explicit choice is kept. You can switch this off.
@@ -111,6 +111,10 @@ In the plugin, beside each one: `assets/js/consent.js` for `consent.min.js`, `as
 * Networks with sites in subdirectories: each site now keeps its own choice. Visitors of those sites, except the main one, are asked once more after this update.
 * A visitor who changes their choice on an older cached page is not asked again on the next page.
 * Scripts you hold for consent also work on a site with a content security policy (nonce), keep their own onload and onerror, and load faster when there are several.
+* An emptied number box can no longer shorten how long a choice is remembered to one day or ask every visitor again. Remember choice for (days) goes back to 182, Policy version keeps its number, and a message says what was saved.
+* When Accept All allows more than analytics cookies, for example Marketing with BlueFairy Consent Pro, the default message now says optional cookies. A message you edited is kept.
+* The default Cookie list names Google Analytics' cookies only while a Google ID is set. A list you have saved is kept.
+* Help text for the Message box: when the text follows your other settings, and how to get the default back.
 * The banner opens as it should on a page whose content has a copy of the banner's id.
 * The buttons stay easy to read under the mouse, links in the banner show a clear focus outline, and with a Windows high contrast theme you can see that there is more to scroll to.
 
