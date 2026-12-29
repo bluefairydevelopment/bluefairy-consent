@@ -272,6 +272,14 @@ function add_submenu_page( string $parent, string $t, string $m, string $cap, st
 	$GLOBALS['bfct']['pages'][ $slug ] = [ 'parent' => $parent, 'cap' => $cap, 'cb' => $cb ];
 	return 'page_' . $slug;
 }
+// Core's settings messages, collected for the request.
+function add_settings_error( string $setting, string $code, string $message, string $type = 'error' ): void {
+	$GLOBALS['bfct']['settings_errors'][] = compact( 'setting', 'code', 'message', 'type' );
+}
+function get_settings_errors( string $setting = '', bool $sanitize = false ): array {
+	$all = $GLOBALS['bfct']['settings_errors'] ?? [];
+	return '' === $setting ? $all : array_values( array_filter( $all, static fn( array $e ): bool => $setting === $e['setting'] ) );
+}
 function current_user_can( string $cap ): bool { return (bool) $GLOBALS['bfct']['can']; }
 function settings_fields( string $g ): void { echo '<input type="hidden" name="option_page" value="' . esc_attr( $g ) . '">'; }
 function submit_button( string $text = 'Save Changes' ): void { echo '<input type="submit" value="' . esc_attr( $text ) . '">'; }

@@ -218,9 +218,13 @@ final class Settings {
 		$out['policy_version'] = max( 1, (int) ( $input['policy_version'] ?? 1 ) );
 		$out['reopen_button']  = ! empty( $input['reopen_button'] );
 		$out['respect_gpc']    = ! empty( $input['respect_gpc'] );
-		$color                 = sanitize_hex_color( (string) ( $input['accent_color'] ?? '' ) );
+		$color                 = sanitize_hex_color( trim( (string) ( $input['accent_color'] ?? '' ) ) );
 		$out['accent_color']   = $color ? $color : '#1863dc';
 		$out['cookie_list']    = isset( $input['cookie_list'] ) ? self::cookies_to_text( self::parse_cookies( (string) $input['cookie_list'] ) ) : (string) $out['cookie_list'];
+		if ( SaveMessages::wanted() ) {
+			self::report_values( $input, $out );
+			self::report_cookie_list( (string) ( $input['cookie_list'] ?? '' ) );
+		}
 
 		$out['disable_wc_order_attribution'] = ! empty( $input['disable_wc_order_attribution'] );
 		$defaults                            = self::defaults();
@@ -299,6 +303,87 @@ final class Settings {
 	}
 
 	/**
+	 * Tell the owner which single values were not saved as typed. A field left
+	 * empty is not reported: it means none, or the default.
+	 *
+	 * @param array<string, mixed>           $input Submitted settings.
+	 * @param array<string, string|int|bool> $out   Sanitised settings.
+	 */
+	private static function report_values( array $input, array $out ): void {
+		$typed = static fn( string $key ): string => trim( (string) ( $input[ $key ] ?? '' ) );
+		if ( '' !== $typed( 'ga4_id' ) && '' === $out['ga4_id'] ) {
+			/* translators: %s: what the site owner typed, in quotation marks */
+			SaveMessages::add( 'bfconsent_ga4_id', sprintf( __( 'Google Analytics 4 ID: %s was not saved, and no ID is set now. An ID is G- followed by 4 to 16 letters and digits, for example G-ABC1234567.', 'bluefairy-consent' ), SaveMessages::quote( [ $typed( 'ga4_id' ) ] ) ) );
+		}
+		if ( '' !== $typed( 'gtm_id' ) && '' === $out['gtm_id'] ) {
+			/* translators: %s: what the site owner typed, in quotation marks */
+			SaveMessages::add( 'bfconsent_gtm_id', sprintf( __( 'Tag Manager ID: %s was not saved, and no ID is set now. An ID is GTM- followed by 4 to 12 letters and digits, for example GTM-ABC1234.', 'bluefairy-consent' ), SaveMessages::quote( [ $typed( 'gtm_id' ) ] ) ) );
+		}
+		if ( '' !== $typed( 'accent_color' ) && ! sanitize_hex_color( $typed( 'accent_color' ) ) ) {
+			/* translators: 1: what the site owner typed, in quotation marks, 2: the colour used instead */
+			SaveMessages::add( 'bfconsent_accent_color', sprintf( __( 'Accent colour: %1$s was not saved, and the colour is %2$s now. A colour is # followed by 3 or 6 of the characters 0-9 and a-f.', 'bluefairy-consent' ), SaveMessages::quote( [ $typed( 'accent_color' ) ] ), (string) $out['accent_color'] ) );
+		}
+	}
+
+	/**
+	 * Tell the owner which cookie-list lines were not saved, and why, and
+	 * which were saved for a category this site does not have.
+	 *
+	 * @param string $text Cookie list as typed.
+	 */
+	private static function report_cookie_list( string $text ): void {
+		/**
+		 * Filter the category words the settings being saved allow. An add-on
+		 * whose own switches in the same form add or remove a category
+		 * corrects the list here, because its option may not be saved yet.
+		 *
+		 * @param list<string> $words Category words.
+		 */
+		$filtered = apply_filters( 'bfconsent_valid_categories', array_keys( Categories::all() ) );
+		$words    = is_array( $filtered ) ? array_map( 'strval', $filtered ) : array_keys( Categories::all() );
+		$found    = [
+			'parts'    => [],
+			'category' => [],
+			'unknown'  => [],
+		];
+		foreach ( self::lines( $text ) as $line ) {
+			if ( '' === trim( $line ) ) {
+				continue;
+			}
+			$cookie = self::parse_cookie( $line );
+			if ( is_string( $cookie ) ) {
+				$found[ $cookie ][] = $line;
+			} elseif ( ! in_array( $cookie['category'], $words, true ) ) {
+				$found['unknown'][] = $line;
+			}
+		}
+		$list = implode( ', ', $words );
+		if ( [] !== $found['parts'] ) {
+			/* translators: %s: the lines, each in quotation marks. Keep the | signs. */
+			SaveMessages::add( 'bfconsent_cookie_list_parts', sprintf( __( 'Cookie list: not saved, because a line needs a cookie name and exactly five parts, name | category | provider | purpose | duration: %s', 'bluefairy-consent' ), SaveMessages::quote( $found['parts'] ) ) );
+		}
+		if ( [] !== $found['category'] ) {
+			/* translators: 1: the category words, for example necessary, analytics, 2: the lines, each in quotation marks */
+			SaveMessages::add( 'bfconsent_cookie_list_category', sprintf( __( 'Cookie list: not saved, because the second part must be a category word (%1$s): %2$s', 'bluefairy-consent' ), $list, SaveMessages::quote( $found['category'] ) ) );
+		}
+		if ( [] !== $found['unknown'] ) {
+			/* translators: 1: the category words, for example necessary, analytics, 2: the lines, each in quotation marks */
+			SaveMessages::add( 'bfconsent_cookie_list_unknown', sprintf( __( 'Cookie list: saved, but not shown to visitors, because this site has no such category (it has %1$s): %2$s', 'bluefairy-consent' ), $list, SaveMessages::quote( $found['unknown'] ) ), 'warning' );
+		}
+	}
+
+	/**
+	 * The lines of a text box. Only real line ends count: \R would also split
+	 * at the byte 0x85, which is part of letters such as "Å".
+	 *
+	 * @param string $text Text.
+	 * @return list<string>
+	 */
+	private static function lines( string $text ): array {
+		return explode( "\n", str_replace( [ "\r\n", "\r" ], "\n", $text ) );
+	}
+
+	/**
 	 * Parse cookie-list lines. Lines without five fields, a name and a valid
 	 * category slug are dropped.
 	 *
@@ -307,21 +392,38 @@ final class Settings {
 	 */
 	public static function parse_cookies( string $text ): array {
 		$cookies = [];
-		$lines   = preg_split( '/\R/', $text );
-		foreach ( false === $lines ? [] : $lines as $line ) {
-			$parts = array_map( 'trim', explode( '|', $line ) );
-			if ( 5 !== count( $parts ) || '' === $parts[0] || 1 !== preg_match( '/^[a-z][a-z0-9_]{0,31}$/', $parts[1] ) ) {
-				continue;
+		foreach ( self::lines( $text ) as $line ) {
+			$cookie = self::parse_cookie( $line );
+			if ( is_array( $cookie ) ) {
+				$cookies[] = $cookie;
 			}
-			$cookies[] = [
-				'name'     => sanitize_text_field( $parts[0] ),
-				'category' => $parts[1],
-				'provider' => sanitize_text_field( $parts[2] ),
-				'purpose'  => sanitize_text_field( $parts[3] ),
-				'duration' => sanitize_text_field( $parts[4] ),
-			];
 		}
 		return $cookies;
+	}
+
+	/**
+	 * One cookie-list line. The category may be typed in capitals.
+	 *
+	 * @param string $line Line.
+	 * @return array{name: string, category: string, provider: string, purpose: string, duration: string}|'parts'|'category' The cookie, or what is wrong with the line.
+	 */
+	private static function parse_cookie( string $line ): array|string {
+		$parts = array_map( 'trim', explode( '|', $line ) );
+		$name  = sanitize_text_field( $parts[0] );
+		if ( 5 !== count( $parts ) || '' === $name ) {
+			return 'parts';
+		}
+		$category = strtolower( $parts[1] );
+		if ( 1 !== preg_match( '/^[a-z][a-z0-9_]{0,31}$/', $category ) ) {
+			return 'category';
+		}
+		return [
+			'name'     => $name,
+			'category' => $category,
+			'provider' => sanitize_text_field( $parts[2] ),
+			'purpose'  => sanitize_text_field( $parts[3] ),
+			'duration' => sanitize_text_field( $parts[4] ),
+		];
 	}
 
 	/**
