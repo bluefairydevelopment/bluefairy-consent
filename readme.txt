@@ -74,6 +74,10 @@ That is WooCommerce's Order Attribution. Tick **Turn off WooCommerce order attri
 * After you raise the policy version, a visitor who has chosen again is no longer asked once more on pages your page cache still holds from before the change.
 * A visitor who has already chosen and opens the banner again now sees what they allow and a Close button, so they can read it without choosing again. It is not shown before a choice is made.
 * Checked in Safari's engine (WebKit) as well as Chrome's before release.
+* Settings > Consent is arranged in groups, names the banner's positions in words, reads its help texts out with the fields, and is linked from the Plugins screen. Your saved settings stay as they are.
+* A message warns you when the accent colour is too light for the white text on the buttons.
+* The default message speaks of Google only while a Google ID is set, and names the buttons by the labels you gave them. A message you edited is kept.
+* The privacy policy URL is filled in for you from your site's privacy policy page until you save the settings for the first time.
 
 = 1.3.0 =
 * Translations: German, French and Spanish for what visitors see (banner, buttons, categories, cookie table headings; the lines of your Cookie list are shown as you wrote them), plus a `.pot` template for other languages. On a new install, or once you save the settings with a default text unchanged, that text follows the site language; texts you have customised are kept as you wrote them.

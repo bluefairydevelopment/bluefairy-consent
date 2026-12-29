@@ -43,7 +43,7 @@ msgstr ""
 
 #: includes/Admin.php:47
 #: includes/Admin.php:48
-#: includes/Admin.php:64
+#: includes/Admin.php:65
 msgid "Consent"
 msgstr ""
 
@@ -228,10 +228,17 @@ msgstr "Dauer"
 msgid "We respect your privacy"
 msgstr "Wir respektieren Ihre Privatsphäre"
 
-#. translators: "Cookie list" is the label of the banner control that opens the list of cookies: use the same translation as that label. While the floating button is on, the sentence "You can change your mind at any time from “%s”." follows this message.
-#: includes/Settings.php:82
-msgid "We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose Accept All to allow analytics cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available under Cookie list."
-msgstr "Wir verwenden Cookies, um diese Website zu betreiben und, mit Ihrer Erlaubnis, um zu messen, wie sie genutzt wird. Wir verwenden den Google Consent Mode, der Google-Tags mitteilt, was Sie gewählt haben. Wählen Sie „Alle akzeptieren“, um Analyse-Cookies zu erlauben, oder „Alle ablehnen“, um alles abzulehnen, was nicht unbedingt erforderlich ist. Eine Liste aller Cookies, die wir verwenden, finden Sie unter „Cookie-Liste“."
+#. translators: The default message while a Google Analytics or Tag Manager ID is set. 1: the label of the Accept button, 2: the label of the Reject button, as the site owner set them. Put them in the quotation marks this language uses around labels. "Cookie list" is the label of the banner control that opens the list of cookies: use the same translation as that label. While the floating button is on, the sentence "You can change your mind at any time from “%s”." follows this message.
+#: includes/Settings.php:157
+#, php-format
+msgid "We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose %1$s to allow analytics cookies or %2$s to decline everything that is not essential. A list of all the cookies we use is available under Cookie list."
+msgstr "Wir verwenden Cookies, um diese Website zu betreiben und, mit Ihrer Erlaubnis, um zu messen, wie sie genutzt wird. Wir verwenden den Google Consent Mode, der Google-Tags mitteilt, was Sie gewählt haben. Wählen Sie „%1$s“, um Analyse-Cookies zu erlauben, oder „%2$s“, um alles abzulehnen, was nicht unbedingt erforderlich ist. Eine Liste aller Cookies, die wir verwenden, finden Sie unter „Cookie-Liste“."
+
+#. translators: The default message while no Google ID is set. 1: the label of the Accept button, 2: the label of the Reject button, as the site owner set them. Put them in the quotation marks this language uses around labels. "Cookie list" is the label of the banner control that opens the list of cookies: use the same translation as that label. While the floating button is on, the sentence "You can change your mind at any time from “%s”." follows this message.
+#: includes/Settings.php:154
+#, php-format
+msgid "We use cookies to run this site and, with your permission, optional cookies as well. Choose %1$s to allow optional cookies or %2$s to decline everything that is not essential. A list of all the cookies we use is available under Cookie list."
+msgstr "Wir verwenden Cookies, um diese Website zu betreiben und, mit Ihrer Erlaubnis, auch optionale Cookies. Wählen Sie „%1$s“, um optionale Cookies zu erlauben, oder „%2$s“, um alles abzulehnen, was nicht unbedingt erforderlich ist. Eine Liste aller Cookies, die wir verwenden, finden Sie unter „Cookie-Liste“."
 
 #: includes/Settings.php:83
 msgid "Accept All"
@@ -295,4 +302,50 @@ msgstr ""
 #: includes/Admin.php:87
 #, php-format
 msgid "Category words you can use: %s."
+msgstr ""
+
+#: includes/Admin.php:65
+msgid "Settings"
+msgstr ""
+
+#: includes/Admin.php:91
+msgid "Add-on settings"
+msgstr ""
+
+#: includes/Admin.php:107
+msgid "Banner"
+msgstr ""
+
+#: includes/Admin.php:108
+msgid "Google"
+msgstr ""
+
+#: includes/Admin.php:109
+msgid "Cookies"
+msgstr ""
+
+#: includes/Admin.php:156
+msgid "Bottom left corner"
+msgstr ""
+
+#: includes/Admin.php:157
+msgid "Bottom right corner"
+msgstr ""
+
+#: includes/Admin.php:158
+msgid "Across the bottom"
+msgstr ""
+
+#: includes/Admin.php:171
+msgid "The background of the Accept and Reject buttons, whose text is white. Choose a dark colour, so that the text can be read."
+msgstr ""
+
+#: includes/Admin.php:224
+msgid "Filled in from your site’s privacy policy page. The banner links to it once you press Save Changes."
+msgstr ""
+
+#. translators: 1: the colour, for example #ffcc00, 2: the contrast, for example 1.4, 3: the least contrast, 4.5
+#: includes/Settings.php:350
+#, php-format
+msgid "Accent colour: %1$s was saved, but the white text on the Accept and Reject buttons is hard to read on it. The contrast is %2$s to 1, and text needs at least %3$s to 1. Choose a darker colour."
 msgstr ""
