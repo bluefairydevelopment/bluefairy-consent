@@ -23,6 +23,7 @@ The banner appears on the first visit and stays until the visitor chooses. Its t
 - **The choice is remembered** in a first-party cookie, `bfc_consent`, for 182 days (six months) by default (you can set 1 to 395).
 - **Raise the policy version** in the settings to ask every visitor again, for example after you change your privacy policy. Then clear your page cache: a page cached before the change does not ask again. A visitor who has chosen on a new page is not asked again on an older cached one.
 - **Reopen at any time** from the small floating button, the `[bluefairy_consent_settings]` shortcode, or any link to `#bfc-settings` (for example a "Cookie settings" link in your footer).
+- **Only the visitor chooses.** Only the buttons in the banner store a choice. A link or button in a post or comment cannot do it, whatever attributes its author gives it. A developer who wants a button of the theme's own calls `BFConsent.acceptAll()` or `BFConsent.rejectAll()` from the theme's script.
 - **Close, for a visitor who has already chosen.** When they open the banner again, a line under the title says what they allow now, for example "You allow these cookies: Necessary, Analytics.", with a **Close** button beside it. Closing changes nothing. A visitor who has not chosen yet sees neither, so there is no way round the choice.
 - **The floating button keeps page links clear.** It moves up above a bar pinned in its corner, and a link a keyboard user reaches under it is scrolled clear. See *The floating button and your page* below.
 - **Right-to-left languages.** On a site in a language written right to left, such as Arabic or Hebrew, the Cookie list reads from the right: each cell's text starts at its right edge. The position you choose still names a corner of the screen: bottom-left stays at the left.
@@ -83,6 +84,8 @@ A browser that sends Global Privacy Control is treated as Reject All, without sh
 
 The server sends the same HTML to every visitor; the browser decides what to show and what to load. Cloudflare and caching plugins can cache your pages as usual.
 
+The plugin sends its scripts and stylesheet in minified copies, so they load faster (`consent.min.js` beside `consent.js`). The readable files are in the plugin too. If a copy is missing, the readable file is sent; developers get the readable ones with `SCRIPT_DEBUG` on. After you update the plugin, clear your page cache.
+
 ## WooCommerce shops: order attribution
 
 WooCommerce's Order Attribution feature loads a script (Sourcebuster) that sets `sbjs_*` cookies on the first page view, before the visitor has chosen anything. To stop it, tick **Turn off WooCommerce order attribution** under **Settings → Consent**. WooCommerce then loads no attribution script and sets no `sbjs_*` cookies; checkout works as before, and new orders show no Origin. It applies to every visitor, including those who accept. This plugin does not write WooCommerce's own Features setting: while the box is ticked, WooCommerce → Settings → Advanced → Features shows Order Attribution as off and changes made there have no effect; unticking the box hands the decision back to that setting.
@@ -122,7 +125,7 @@ The settings are in three groups: **Banner**, **Google** and **Cookies**. BlueFa
 | Google Analytics 4 ID, Tag Manager ID | Loaded only after consent. |
 | Remember choice for (days) | 1 to 395; default 182 (six months). |
 | Cookie list | Every cookie your site sets, shown in the banner and by `[bluefairy_consent_cookie_list]`. |
-| Policy version | Raise it to ask everyone again. |
+| Policy version | Raise it to ask everyone again. Then clear your page cache, if you have one: pages it holds from before the change do not ask again. |
 | Accent colour | The background of the Accept and Reject buttons. Their text is white: if the colour is too light to read it, a message says so when you save. |
 | Floating settings button | Shows the small reopen button. |
 | Global Privacy Control | Treat GPC as Reject All (on by default). |
@@ -133,7 +136,7 @@ The settings are in three groups: **Banner**, **Google** and **Cookies**. BlueFa
 - **Google Analytics loads before consent:** another plugin or your theme is adding it. Remove it there and use the GA4 ID setting here.
 - **Something you typed is gone after Save Changes:** read the messages at the top of the screen. They name each ID, colour or Cookie list line that was not saved and say why.
 - **The banner does not appear:** you have already chosen on this browser. Use the Cookie settings link, or open the site in a private window.
-- **Visitors are not asked again after a policy change:** raise the Policy version.
+- **Visitors are not asked again after a policy change:** raise the Policy version, then clear your page cache.
 
 ## Upgrade to BlueFairy Consent Pro
 

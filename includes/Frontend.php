@@ -71,7 +71,7 @@ final class Frontend {
 	 */
 	public static function print_head(): void {
 		$json = wp_json_encode( self::config() );
-		$mode = (string) file_get_contents( BFCONSENT_DIR . 'assets/js/consent-mode.js' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local plugin file.
+		$mode = (string) file_get_contents( BFCONSENT_DIR . Assets::path( 'assets/js/consent-mode.js' ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local plugin file.
 		wp_print_inline_script_tag(
 			'window.bfconsentConfig=' . $json . ";\n" . $mode,
 			[ 'id' => 'bfconsent-mode' ]
@@ -82,11 +82,11 @@ final class Frontend {
 	 * Enqueue the banner script and stylesheet.
 	 */
 	public static function enqueue(): void {
-		wp_enqueue_style( 'bfconsent', BFCONSENT_URL . 'assets/css/consent.css', [], BFCONSENT_VERSION );
+		wp_enqueue_style( 'bfconsent', BFCONSENT_URL . Assets::path( 'assets/css/consent.css' ), [], BFCONSENT_VERSION );
 		wp_add_inline_style( 'bfconsent', '.bfc{--bfc-accent:' . (string) Settings::get( 'accent_color' ) . '}' );
 		wp_enqueue_script(
 			'bfconsent',
-			BFCONSENT_URL . 'assets/js/consent.js',
+			BFCONSENT_URL . Assets::path( 'assets/js/consent.js' ),
 			[],
 			BFCONSENT_VERSION,
 			[

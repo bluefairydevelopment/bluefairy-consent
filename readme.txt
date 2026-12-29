@@ -69,6 +69,10 @@ Remove it there and enter the ID here, or wrap that plugin's tag in `type="text/
 
 That is WooCommerce's Order Attribution. Tick **Turn off WooCommerce order attribution** under Settings → Consent, or, if you keep attribution, list the `sbjs_*` cookies in the Cookie list.
 
+= Where is the readable source of the minified files? =
+
+In the plugin, beside each one: `assets/js/consent.js` for `consent.min.js`, `assets/js/consent-mode.js` for `consent-mode.min.js` and `assets/css/consent.css` for `consent.min.css`. They are made with esbuild. Set `SCRIPT_DEBUG` to `true` in `wp-config.php` to have your site send the readable files.
+
 == Screenshots ==
 
 1. The banner: Accept All and Reject All side by side, same size and colour (Customize appears with Pro).
@@ -99,6 +103,9 @@ That is WooCommerce's Order Attribution. Tick **Turn off WooCommerce order attri
 * A message warns you when the accent colour is too light for the white text on the buttons.
 * The default message speaks of Google only while a Google ID is set, and names the buttons by the labels you gave them. A message you edited is kept.
 * The privacy policy URL is filled in for you from your site's privacy policy page until you save the settings for the first time.
+* Pages load faster: the plugin's scripts and stylesheet are sent in minified copies. The readable files are in the plugin too.
+* Only the banner's own buttons store a choice. A link or button in a post can no longer accept cookies for the visitor.
+* The Policy version setting reminds you to clear your page cache after you raise it.
 
 = 1.3.0 =
 * Translations: German, French and Spanish for what visitors see (banner, buttons, categories, cookie table headings; the lines of your Cookie list are shown as you wrote them), plus a `.pot` template for other languages. On a new install, or once you save the settings with a default text unchanged, that text follows the site language; texts you have customised are kept as you wrote them.

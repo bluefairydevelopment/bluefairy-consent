@@ -6,6 +6,8 @@
 | Choice cookie `bfc_consent` (`{v, c, id, t, s}`), policy version re-prompt: a choice counts on a page whose version is the same or older (`current`), so pages cached before a raise do not ask again (WPMAP-595) | `assets/js/consent.js`, `assets/js/consent-mode.js` |
 | Consent Mode v2 default denied, stored choice applied in the first head script | `assets/js/consent-mode.js` |
 | GPC treated as Reject All | `assets/js/consent.js` |
+| `data-bfc-action` counts only inside the plugin's own banner, the last `#bfc-banner` in the page (`inBanner`) (WPMAP-595) | `assets/js/consent.js` |
+| Minified copies (`*.min.js`, `*.min.css`) made by `bin/build-assets.sh` (esbuild, exact version; `--check`, `--self-check`), sent unless `SCRIPT_DEBUG` is on or the copy is missing (`Assets::path`) (WPMAP-595) | `includes/Assets.php`, `bin/build-assets.sh` |
 | GA4 / GTM requested only after consent; a choice changed while they load takes their start commands out of `dataLayer` and, if still allowed, queues them again after the newer consent update (`loadTag`) (WPMAP-595) | `assets/js/consent.js` |
 | Analytics cookies deleted on withdrawal | `assets/js/consent.js` |
 | Reopen: floating button, `[bluefairy_consent_settings]`, `#bfc-settings` | `includes/Frontend.php`, `assets/js/consent.js` |

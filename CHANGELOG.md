@@ -38,6 +38,9 @@
 - A Settings link on the Plugins screen (WPMAP-595).
 - The privacy policy URL is filled in on the settings screen from the site's privacy policy page until the settings have been saved once (WPMAP-595). The banner links to it after Save Changes; an address left empty stays empty.
 - A site that has never saved its settings gets an empty settings option (WPMAP-595), so WordPress no longer asks the database for it on every request.
+- Minified files (WPMAP-595): the banner's script, its stylesheet and the script in the page's head are sent in minified copies (`consent.min.js`, `consent.min.css`, `consent-mode.min.js`). The readable files ship beside them and are sent with `SCRIPT_DEBUG` on, or when a copy is missing. Handles and versions are the same.
+- Only the banner's own buttons store a choice (WPMAP-595): a link or button in a post with `data-bfc-action="accept"` counted as the visitor's Accept All. `data-bfc-action` now counts only inside the plugin's banner; the `[bluefairy_consent_settings]` button, links to `#bfc-settings` and `BFConsent.acceptAll()` from a theme's script work as before.
+- The Policy version help text says to clear the page cache after raising it (WPMAP-595).
 
 ## 1.3.0 - 2026-11-10
 

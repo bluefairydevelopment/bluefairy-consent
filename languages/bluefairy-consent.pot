@@ -86,7 +86,7 @@ msgid "Policy version"
 msgstr ""
 
 #: includes/Admin.php:82
-msgid "Raise it to ask every visitor again."
+msgid "Raise it to ask every visitor again. Then clear your page cache, if you have one: pages it holds from before the change do not ask again."
 msgstr ""
 
 #: includes/Admin.php:83

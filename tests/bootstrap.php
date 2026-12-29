@@ -256,6 +256,8 @@ function wp_add_inline_style( string $h, string $css ): bool {
 function wp_print_inline_script_tag( string $js, array $attrs = [] ): void {
 	echo '<script id="' . esc_attr( $attrs['id'] ?? '' ) . '">' . $js . '</script>';
 }
+// '' as with SCRIPT_DEBUG on; a test of the minified files sets ['suffix'] to '.min'.
+function wp_scripts_get_suffix( string $type = '' ): string { return (string) ( $GLOBALS['bfct']['suffix'] ?? '' ); }
 function add_shortcode( string $tag, callable|array $cb ): void { $GLOBALS['bfct']['shortcodes'][ $tag ] = $cb; }
 function shortcode_atts( array $pairs, array $atts, string $sc = '' ): array {
 	$out = [];
