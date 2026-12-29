@@ -174,6 +174,7 @@ function get_option( string $name, mixed $default = false ): mixed {
 	return array_key_exists( $name, $GLOBALS['bfct']['options'] ) ? $GLOBALS['bfct']['options'][ $name ] : $default;
 }
 function update_option( string $name, mixed $value, mixed $autoload = null ): bool {
+	$GLOBALS['bfct']['autoload'][ $name ] = $autoload;
 	$GLOBALS['bfct']['options'][ $name ] = $value;
 	return true;
 }
