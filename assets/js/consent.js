@@ -1109,6 +1109,10 @@
 		// Clear the banner, but never push the element's top under a sticky
 		// header (the theme's scroll-padding-top) or off the window.
 		var top = Math.max( GAP, rootPadding( 'scrollPaddingTop' ) );
+		if ( br.top - r.height < top + GAP ) {
+			// Too little room for both gaps: being clear of the banner comes first.
+			top = Math.min( top, Math.max( rootPadding( 'scrollPaddingTop' ), Math.floor( br.top - r.height ) ) );
+		}
 		var by = Math.min( r.bottom - br.top + GAP, Math.max( 0, r.top - top ) );
 		if ( by <= 0 ) {
 			return;
@@ -1356,8 +1360,12 @@
 		} else if ( title ) {
 			// Nothing has focus, and nothing gets it, but the next Tab goes to
 			// the banner's first control, not to the top of the page.
-			title.focus( { preventScroll: true } );
-			title.blur();
+			// Not while focus is in another window or, for a page in a frame, in
+			// the page around it: it would be taken from there.
+			if ( document.hasFocus() ) {
+				title.focus( { preventScroll: true } );
+				title.blur();
+			}
 			// Safari's engine forgets that place: the Tab key itself is
 			// watched for as well (firstTab, in start-up).
 			firstTab = true;
