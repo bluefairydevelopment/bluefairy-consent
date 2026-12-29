@@ -109,12 +109,25 @@ final class AdminTest extends TestCase {
 		$GLOBALS['bfct']['privacy_page'] = 'https://example.com/privacy/';
 		$out                             = $this->capture( [ Admin::class, 'render' ] );
 		preg_match_all( '/class="description" id="bfc-(\w+)-help"/', $out, $helps );
-		$this->assertSame( [ 'privacy_url', 'accent_color', 'policy_version', 'ga4_id', 'gtm_id', 'disable_wc_order_attribution', 'cookie_list' ], $helps[1] );
+		$this->assertSame( [ 'message', 'privacy_url', 'accent_color', 'policy_version', 'ga4_id', 'gtm_id', 'disable_wc_order_attribution', 'cookie_list' ], $helps[1] );
 		$this->assertSame( substr_count( $out, 'class="description"' ), count( $helps[1] ), 'every help text can be linked' );
 		foreach ( $helps[1] as $key ) {
 			$this->assertStringContainsString( ' aria-describedby="bfc-' . $key . '-help" id="bfc-' . $key . '"', $out, 'the help text is linked to its field: ' . $key );
 		}
 		$this->assertSame( substr_count( $out, 'aria-describedby=' ), count( $helps[1] ), 'and no field points at a text that is not there' );
+	}
+
+	/** Planted break: put `max="395"` for the largest number in Admin::number() and "the largest policy version" goes red. */
+	public function test_the_number_boxes_carry_their_range(): void {
+		$out = $this->capture( [ Admin::class, 'render' ] );
+		$this->assertStringContainsString( '<input type="number" min="1" max="395" id="bfc-cookie_days" name="bfconsent_settings[cookie_days]" value="182">', $out );
+		$this->assertStringContainsString( '<input type="number" min="1" max="2147483647" aria-describedby="bfc-policy_version-help" id="bfc-policy_version" name="bfconsent_settings[policy_version]" value="1">', $out, 'the largest policy version' );
+	}
+
+	/** Planted break: in Admin::banner_fields() put '' for the help text of message and "what the box holds" goes red. */
+	public function test_the_message_box_says_when_the_text_follows_the_other_settings(): void {
+		$out = $this->capture( [ Admin::class, 'render' ] );
+		$this->assertMatchesRegularExpression( '/id="bfc-message-help">The default follows your other settings: [^<]+ Once you change the text, it stays as you wrote it[^<]+ Empty the box and save to go back to the default\. [^<]+<\/p>/', $out, 'what the box holds' );
 	}
 
 	/** Planted break: in Admin::banner_fields() end the help text of policy_version after "again." and "what to do about a page cache" goes red. */

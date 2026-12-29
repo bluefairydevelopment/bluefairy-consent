@@ -52,6 +52,10 @@
 - Page content that carries a copy of the banner's `id` no longer keeps the real banner closed (WPMAP-595).
 - Colours and outlines (WPMAP-595): the banner's buttons are underlined under the mouse instead of getting lighter, which made their white text harder to read; the links in the banner have the same focus outline as its buttons; with a Windows high contrast theme the line that says there is more to read below is drawn as a border.
 - One request less (WPMAP-595): WordPress is told where the stylesheet is on the server, so it can print it in the page.
+- Number boxes (WPMAP-595): an emptied Remember choice for (days) was saved as 1 day and an emptied Policy version as 1, which asks every visitor again. Empty, zero or anything that is not a whole number now gives the default 182, and for the policy version the number stored before; days above 395 are still saved as 395. A message says what was saved. The boxes carry their range (`Settings::NUMBERS`).
+- The default message never says less than Accept All allows (WPMAP-595): with a Google ID it spoke of analytics cookies also while an add-on offered other optional categories. It then says "optional cookies as well, for example to measure how it is used", in English, German, French and Spanish. An unedited message follows by itself; an edited one is kept.
+- The default Cookie list names `_ga` and `_ga_*` only while a Google Analytics or Tag Manager ID is set (WPMAP-595). It is not stored until the owner changes it; a stored list is never changed. The filter `bfconsent_default_cookie_list` gets an empty list while no ID is set.
+- Help text for the Message box (WPMAP-595).
 
 ## 1.3.0 - 2026-11-10
 

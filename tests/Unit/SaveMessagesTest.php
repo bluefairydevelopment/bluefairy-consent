@@ -76,6 +76,20 @@ final class SaveMessagesTest extends TestCase {
 		$this->assertSame( 'success', $said['settings_updated']['type'], 'the rest was saved' );
 	}
 
+	/** Planted break: delete the foreach over the two numbers in Settings::report_values() and "says what was saved" goes red. */
+	public function test_a_number_that_was_not_saved_as_typed_is_named_with_the_number_that_was(): void {
+		update_option( Settings::OPTION, [ 'policy_version' => 4 ] );
+		$this->in_the_form();
+		Settings::sanitize( Settings::sanitize( [ 'cookie_days' => '', 'policy_version' => '' ] ) );
+		$said = $this->messages();
+		$this->assertSame( 'Remember choice for (days): 182 was saved. Enter a whole number from 1 to 395.', $said['bfconsent_cookie_days']['message'] ?? '', 'says what was saved' );
+		$this->assertSame( 'Policy version: 4 was saved. Enter a whole number from 1 to 2147483647.', $said['bfconsent_policy_version']['message'] ?? '' );
+		$this->assertCount( 3, get_settings_errors(), 'once each, and that the rest was saved' );
+		$GLOBALS['bfct']['settings_errors'] = [];
+		Settings::sanitize( [ 'cookie_days' => ' 30 ', 'policy_version' => '5' ] );
+		$this->assertSame( [], get_settings_errors(), 'control: good numbers' );
+	}
+
 	public function test_a_colour_too_light_for_the_white_button_text_is_saved_with_a_warning(): void {
 		$this->in_the_form();
 		$out = Settings::sanitize( [ 'accent_color' => '#ffcc00' ] );

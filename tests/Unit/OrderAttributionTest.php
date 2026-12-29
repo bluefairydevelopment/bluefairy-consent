@@ -60,8 +60,16 @@ final class OrderAttributionTest extends TestCase {
 		$this->assertTrue( OrderAttribution::switched_on() );
 	}
 
+	/** Planted break: put `false` for the class_exists() call in OrderAttribution::woocommerce_active() and "with the WooCommerce class" goes red. */
+	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+	#[\PHPUnit\Framework\Attributes\PreserveGlobalState( false )]
 	public function test_woocommerce_active_reads_the_class_by_default(): void {
-		$this->assertSame( class_exists( 'WooCommerce', false ), OrderAttribution::woocommerce_active() );
+		$this->assertFalse( OrderAttribution::woocommerce_active(), 'without the WooCommerce class' );
+		class_alias( self::class, 'WooCommerce' );
+		$this->assertTrue( OrderAttribution::woocommerce_active(), 'with the WooCommerce class' );
+	}
+
+	public function test_the_answer_to_the_feature_check_is_no(): void {
 		$this->assertSame( 'no', OrderAttribution::feature_off() );
 	}
 

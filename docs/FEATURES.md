@@ -56,12 +56,14 @@ The banner never covers the whole page, however small the window or however far 
 
 ## Cookie list
 
-The default message names your Accept and Reject buttons by the labels you gave them, and speaks of Google Consent Mode and analytics cookies only while a Google Analytics 4 ID or Tag Manager ID is set. If you add Google Analytics in another way, say so in the message yourself. It also tells visitors that a list of all cookies is available under **Cookie list** in the banner, and that they can change their mind at any time from the floating button, named by its label (**Cookie settings** unless you change **Settings link text**). If you turn the floating button off, the default message leaves that sentence out, so it never points to a button that is not there; if you add your own link instead, add a sentence naming it to the message. A message you have edited is always shown exactly as you wrote it. That includes deleting only the sentence about changing your mind while the floating button is on: the message is then kept without it, even if you later rename the button or turn it off and on again. Like any message you have edited, it stays in the words you saved and no longer follows the site language. To go back to the default, clear the box and save. Keep the cookie list complete. Under **Settings → Consent → Cookie list** enter one cookie per line:
+The default message names your Accept and Reject buttons by the labels you gave them, and speaks of Google Consent Mode only while a Google Analytics 4 ID or Tag Manager ID is set. With an ID it says that **Accept All** allows analytics cookies while Analytics is the only optional category, and optional cookies as soon as you offer another one, for example Marketing with BlueFairy Consent Pro. If you add Google Analytics in another way, say so in the message yourself. It also tells visitors that a list of all cookies is available under **Cookie list** in the banner, and that they can change their mind at any time from the floating button, named by its label (**Cookie settings** unless you change **Settings link text**). If you turn the floating button off, the default message leaves that sentence out, so it never points to a button that is not there; if you add your own link instead, add a sentence naming it to the message. A message you have edited is always shown exactly as you wrote it. That includes deleting only the sentence about changing your mind while the floating button is on: the message is then kept without it, even if you later rename the button or turn it off and on again. Like any message you have edited, it stays in the words you saved and no longer follows the site language. To go back to the default, clear the box and save. Keep the cookie list complete. Under **Settings → Consent → Cookie list** enter one cookie per line:
 
 ```
 name | category | provider | purpose | duration
 _ga|analytics|Google Analytics|Distinguishes visitors|2 years
 ```
+
+Until you save a list of your own, the box holds Google Analytics' cookies while a Google Analytics 4 ID or Tag Manager ID is set, and is empty without one. A list you saved is never changed: if you add or remove an ID later, update the list yourself.
 
 The banner shows the list under **Cookie list**, with the consent cookie (`bfc_consent`, or this site's own name for it on a network) added automatically at the lifetime you chose. The category is one of the words listed under the box (`necessary` and `analytics`; BlueFairy Consent Pro adds `functional` and `marketing`). When you save, a message names each line that was not saved and why, and each line whose category does not exist on your site: such a line is kept but not shown. Put the same table on your privacy policy page with the shortcode `[bluefairy_consent_cookie_list]`. There it has the caption "Cookies used on this site" and lines in the colour of your text. On a phone each cookie is shown as a block with one line per column, so nobody has to scroll sideways.
 
@@ -118,14 +120,14 @@ The settings are in three groups: **Banner**, **Google** and **Cookies**. BlueFa
 
 | Setting | What it does |
 | :--- | :--- |
-| Banner title, Message | The banner text. The message may contain links. |
+| Banner title, Message | The banner text. The message may contain links and bold text. The default message follows your other settings (button names, categories, Google ID, floating button). Once you change it, it stays as you wrote it; empty the box and save to go back to the default. |
 | Accept / Reject button, Settings link text | Button and link labels. |
 | Privacy policy URL | Shown as a link in the banner when set. Until you have saved the settings once, the field is filled in from your site’s privacy policy page; press **Save Changes** to use it. |
 | Position | Bottom left corner, bottom right corner, or across the bottom. |
 | Google Analytics 4 ID, Tag Manager ID | Loaded only after consent. |
-| Remember choice for (days) | 1 to 395; default 182 (six months). |
-| Cookie list | Every cookie your site sets, shown in the banner and by `[bluefairy_consent_cookie_list]`. |
-| Policy version | Raise it to ask everyone again. Then clear your page cache, if you have one: pages it holds from before the change do not ask again. |
+| Remember choice for (days) | 1 to 395; default 182 (six months). If you empty the box, 182 is saved, and a message says so. |
+| Cookie list | Every cookie your site sets, shown in the banner and by `[bluefairy_consent_cookie_list]`. The default names Google Analytics' cookies while a Google ID is set. |
+| Policy version | A whole number. Raise it to ask everyone again. If you empty the box, the number it had is kept, and a message says so. After raising it clear your page cache, if you have one: pages it holds from before the change do not ask again. |
 | Accent colour | The background of the Accept and Reject buttons, and with BlueFairy Consent Pro 1.4.1 of the Allow and load button on held embeds. Their text is white: if the colour is too light to read it, a message says so when you save. |
 | Floating settings button | Shows the small reopen button. |
 | Global Privacy Control | Treat GPC as Reject All (on by default). |

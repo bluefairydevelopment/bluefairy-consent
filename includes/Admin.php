@@ -161,7 +161,7 @@ final class Admin {
 		}
 		return [
 			'title'          => [ __( 'Banner title', 'bluefairy-consent' ), self::input( 'title', (string) $s['title'] ) ],
-			'message'        => [ __( 'Message', 'bluefairy-consent' ), '<textarea class="large-text" rows="4"' . self::attributes( 'message' ) . '>' . esc_textarea( (string) $s['message'] ) . '</textarea>' ],
+			'message'        => [ __( 'Message', 'bluefairy-consent' ), '<textarea class="large-text" rows="4"' . self::attributes( 'message', true ) . '>' . esc_textarea( (string) $s['message'] ) . '</textarea>' . self::help( 'message', __( 'The default follows your other settings: the names of your buttons, the categories you offer, and Google only while a Google ID is set. Once you change the text, it stays as you wrote it, so check it when you change those settings. Empty the box and save to go back to the default. Links and bold text are allowed (HTML).', 'bluefairy-consent' ), 'p' ) ],
 			'privacy_url'    => [ __( 'Privacy policy URL', 'bluefairy-consent' ), self::privacy_url( (string) $s['privacy_url'] ) ],
 			'accept_label'   => [ __( 'Accept button', 'bluefairy-consent' ), self::input( 'accept_label', (string) $s['accept_label'] ) ],
 			'reject_label'   => [ __( 'Reject button', 'bluefairy-consent' ), self::input( 'reject_label', (string) $s['reject_label'] ) ],
@@ -169,8 +169,8 @@ final class Admin {
 			'settings_label' => [ __( 'Settings link text', 'bluefairy-consent' ), self::input( 'settings_label', (string) $s['settings_label'] ) ],
 			'position'       => [ __( 'Position', 'bluefairy-consent' ), '<select' . self::attributes( 'position' ) . '>' . $options . '</select>' ],
 			'accent_color'   => [ __( 'Accent colour', 'bluefairy-consent' ), '<input type="text"' . self::attributes( 'accent_color', true ) . ' value="' . esc_attr( (string) $s['accent_color'] ) . '"> ' . self::help( 'accent_color', __( 'The background of the Accept and Reject buttons, whose text is white. Choose a dark colour, so that the text can be read.', 'bluefairy-consent' ) ) ],
-			'cookie_days'    => [ __( 'Remember choice for (days)', 'bluefairy-consent' ), '<input type="number" min="1" max="395"' . self::attributes( 'cookie_days' ) . ' value="' . esc_attr( (string) $s['cookie_days'] ) . '">' ],
-			'policy_version' => [ __( 'Policy version', 'bluefairy-consent' ), '<input type="number" min="1"' . self::attributes( 'policy_version', true ) . ' value="' . esc_attr( (string) $s['policy_version'] ) . '"> ' . self::help( 'policy_version', __( 'Raise it to ask every visitor again. Then clear your page cache, if you have one: pages it holds from before the change do not ask again.', 'bluefairy-consent' ) ) ],
+			'cookie_days'    => [ __( 'Remember choice for (days)', 'bluefairy-consent' ), self::number( 'cookie_days', (int) $s['cookie_days'] ) ],
+			'policy_version' => [ __( 'Policy version', 'bluefairy-consent' ), self::number( 'policy_version', (int) $s['policy_version'], true ) . ' ' . self::help( 'policy_version', __( 'Raise it to ask every visitor again. Then clear your page cache, if you have one: pages it holds from before the change do not ask again.', 'bluefairy-consent' ) ) ],
 			'respect_gpc'    => [ __( 'Global Privacy Control', 'bluefairy-consent' ), self::checkbox( 'respect_gpc', (bool) $s['respect_gpc'], __( 'Treat a browser GPC signal as Reject All.', 'bluefairy-consent' ) ) ],
 		];
 	}
@@ -232,6 +232,18 @@ final class Admin {
 	 */
 	private static function input( string $key, string $value ): string {
 		return '<input type="text" class="regular-text"' . self::attributes( $key ) . ' value="' . esc_attr( $value ) . '">';
+	}
+
+	/**
+	 * A box for a whole number.
+	 *
+	 * @param key-of<Settings::NUMBERS> $key   Setting key.
+	 * @param int                       $value Value.
+	 * @param bool                      $help  The field has a help text (see help()).
+	 */
+	private static function number( string $key, int $value, bool $help = false ): string {
+		[ $min, $max ] = Settings::NUMBERS[ $key ];
+		return '<input type="number" min="' . $min . '" max="' . $max . '"' . self::attributes( $key, $help ) . ' value="' . $value . '">';
 	}
 
 	/**
