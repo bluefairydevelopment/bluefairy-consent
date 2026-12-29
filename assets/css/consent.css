@@ -80,7 +80,7 @@
 	border-radius: 6px;
 	cursor: pointer;
 }
-.bfc-close:hover { background: transparent; color: var(--bfc-fg); text-decoration: underline; }
+.bfc-close:hover { text-decoration: underline; }
 .bfc-close:focus-visible { outline: 3px solid var(--bfc-fg); outline-offset: 2px; }
 .bfc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .bfc-btn {
@@ -137,6 +137,14 @@
 	text-decoration: underline;
 	cursor: pointer;
 }
+/* A theme's own button:hover, button:focus or button:active must not change
+   these colours: it knows nothing of the text or the background it would meet
+   here. The selectors outweigh such a rule, also one with a class or two of the
+   theme's in front (hence a class written more than once). */
+#bfc-banner .bfc-btn:is(:hover, :focus, :active) { color: #fff; background: var(--bfc-accent); border-color: var(--bfc-accent); }
+#bfc-banner .bfc-close:is(:hover, :focus, :active) { color: var(--bfc-fg); background: transparent; border-color: var(--bfc-muted); }
+.bfc.bfc-reopen.bfc-reopen:is(:hover, :focus, :active) { color: var(--bfc-accent); background: var(--bfc-bg); border-color: var(--bfc-line); }
+.bfc-settings-link.bfc-settings-link.bfc-settings-link:is(:hover, :focus, :active) { color: inherit; background: none; }
 /* Read out by screen readers after a choice, never drawn. Fixed, so it takes no room at the end of the page. */
 .bfc-status { position: fixed; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (prefers-reduced-motion: no-preference) {
