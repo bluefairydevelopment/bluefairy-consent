@@ -170,7 +170,7 @@ final class Admin {
 			'position'       => [ __( 'Position', 'bluefairy-consent' ), '<select' . self::attributes( 'position' ) . '>' . $options . '</select>' ],
 			'accent_color'   => [ __( 'Accent colour', 'bluefairy-consent' ), '<input type="text"' . self::attributes( 'accent_color', true ) . ' value="' . esc_attr( (string) $s['accent_color'] ) . '"> ' . self::help( 'accent_color', __( 'The background of the Accept and Reject buttons, whose text is white. Choose a dark colour, so that the text can be read.', 'bluefairy-consent' ) ) ],
 			'cookie_days'    => [ __( 'Remember choice for (days)', 'bluefairy-consent' ), '<input type="number" min="1" max="395"' . self::attributes( 'cookie_days' ) . ' value="' . esc_attr( (string) $s['cookie_days'] ) . '">' ],
-			'policy_version' => [ __( 'Policy version', 'bluefairy-consent' ), '<input type="number" min="1"' . self::attributes( 'policy_version', true ) . ' value="' . esc_attr( (string) $s['policy_version'] ) . '"> ' . self::help( 'policy_version', __( 'Raise it to ask every visitor again.', 'bluefairy-consent' ) ) ],
+			'policy_version' => [ __( 'Policy version', 'bluefairy-consent' ), '<input type="number" min="1"' . self::attributes( 'policy_version', true ) . ' value="' . esc_attr( (string) $s['policy_version'] ) . '"> ' . self::help( 'policy_version', __( 'Raise it to ask every visitor again. Then clear your page cache, if you have one: pages it holds from before the change do not ask again.', 'bluefairy-consent' ) ) ],
 			'respect_gpc'    => [ __( 'Global Privacy Control', 'bluefairy-consent' ), self::checkbox( 'respect_gpc', (bool) $s['respect_gpc'], __( 'Treat a browser GPC signal as Reject All.', 'bluefairy-consent' ) ) ],
 		];
 	}

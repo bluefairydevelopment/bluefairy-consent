@@ -117,6 +117,12 @@ final class AdminTest extends TestCase {
 		$this->assertSame( substr_count( $out, 'aria-describedby=' ), count( $helps[1] ), 'and no field points at a text that is not there' );
 	}
 
+	/** Planted break: in Admin::banner_fields() end the help text of policy_version after "again." and "what to do about a page cache" goes red. */
+	public function test_the_policy_version_says_to_clear_the_page_cache(): void {
+		$out = $this->capture( [ Admin::class, 'render' ] );
+		$this->assertStringContainsString( 'id="bfc-policy_version-help">Raise it to ask every visitor again. Then clear your page cache, if you have one: pages it holds from before the change do not ask again.</span>', $out, 'what to do about a page cache' );
+	}
+
 	public function test_the_positions_are_named_in_words_and_can_be_translated(): void {
 		add_filter( 'bfconsent_test_gettext', static fn( string $t ): string => 'Bottom right corner' === $t ? 'Ecke unten rechts' : $t );
 		$out = $this->capture( [ Admin::class, 'render' ] );
