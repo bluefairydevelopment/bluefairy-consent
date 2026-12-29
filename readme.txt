@@ -63,6 +63,8 @@ That is WooCommerce's Order Attribution. Tick **Turn off WooCommerce order attri
 * The floating settings button keeps page links clear: a link you tab to under it is scrolled clear, a link at the very end of the page gets just enough room to be scrolled above it, and the button moves up above a bar pinned to the bottom of the screen.
 * On themes that scroll smoothly, a link or field you tab to is now kept clear of the settings button and the cookie banner even when you press Tab quickly or the page takes a while to scroll. If you then scroll with the wheel, touch or keyboard, the page is not pulled back.
 * Right-to-left sites (Arabic, Hebrew and others): the Cookie list reads from the right. The position you choose still names a screen corner.
+* Settings > Consent now tells you when something you typed was not saved (an ID, the accent colour, a Cookie list line) and why. Category words may be typed in capitals.
+* The `[bluefairy_consent_settings]` button shows an outline when a visitor tabs to it, on light and dark backgrounds.
 * The default message now points to Cookie list for the list of cookies (it said Cookie settings) and says you can change your mind from the floating button, by its label, in all four languages; with the floating button off that sentence is left out. A saved message that is word for word the old default is updated once; one you edited is kept.
 * German, French and Spanish sites that saved their settings before 1.3.0: the banner title, the buttons and the Settings link text now follow the site language if you never changed them. A text you edited is kept.
 * In English the default message now puts the floating button's name in quotation marks, as the other languages do.

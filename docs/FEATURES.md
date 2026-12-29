@@ -44,7 +44,7 @@ name | category | provider | purpose | duration
 _ga|analytics|Google Analytics|Distinguishes visitors|2 years
 ```
 
-The banner shows the list under **Cookie list**, with the consent cookie `bfc_consent` added automatically at the lifetime you chose. Lines whose category does not exist on your site are not shown. Put the same table on your privacy policy page with the shortcode `[bluefairy_consent_cookie_list]`.
+The banner shows the list under **Cookie list**, with the consent cookie `bfc_consent` added automatically at the lifetime you chose. The category is one of the words listed under the box (`necessary` and `analytics`; BlueFairy Consent Pro adds `functional` and `marketing`). When you save, a message names each line that was not saved and why, and each line whose category does not exist on your site: such a line is kept but not shown. Put the same table on your privacy policy page with the shortcode `[bluefairy_consent_cookie_list]`.
 
 ## Google Analytics, Tag Manager and Consent Mode v2
 
@@ -107,6 +107,7 @@ or, for an external file, `<script type="text/plain" data-bfc-category="analytic
 ## Troubleshooting
 
 - **Google Analytics loads before consent:** another plugin or your theme is adding it. Remove it there and use the GA4 ID setting here.
+- **Something you typed is gone after Save Changes:** read the messages at the top of the screen. They name each ID, colour or Cookie list line that was not saved and say why.
 - **The banner does not appear:** you have already chosen on this browser. Use the Cookie settings link, or open the site in a private window.
 - **Visitors are not asked again after a policy change:** raise the Policy version.
 

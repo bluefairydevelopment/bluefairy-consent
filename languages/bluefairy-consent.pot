@@ -228,3 +228,49 @@ msgstr ""
 #, php-format
 msgid "You can change your mind at any time from “%s”."
 msgstr ""
+
+#: includes/SaveMessages.php:50
+msgid "Settings saved, except where a message here says otherwise."
+msgstr ""
+
+#. translators: %s: what the site owner typed, in quotation marks
+#: includes/Settings.php:316
+#, php-format
+msgid "Google Analytics 4 ID: %s was not saved, and no ID is set now. An ID is G- followed by 4 to 16 letters and digits, for example G-ABC1234567."
+msgstr ""
+
+#. translators: %s: what the site owner typed, in quotation marks
+#: includes/Settings.php:320
+#, php-format
+msgid "Tag Manager ID: %s was not saved, and no ID is set now. An ID is GTM- followed by 4 to 12 letters and digits, for example GTM-ABC1234."
+msgstr ""
+
+#. translators: 1: what the site owner typed, in quotation marks, 2: the colour used instead
+#: includes/Settings.php:324
+#, php-format
+msgid "Accent colour: %1$s was not saved, and the colour is %2$s now. A colour is # followed by 3 or 6 of the characters 0-9 and a-f."
+msgstr ""
+
+#. translators: %s: the lines, each in quotation marks. Keep the | signs.
+#: includes/Settings.php:363
+#, php-format
+msgid "Cookie list: not saved, because a line needs a cookie name and exactly five parts, name | category | provider | purpose | duration: %s"
+msgstr ""
+
+#. translators: 1: the category words, for example necessary, analytics, 2: the lines, each in quotation marks
+#: includes/Settings.php:367
+#, php-format
+msgid "Cookie list: not saved, because the second part must be a category word (%1$s): %2$s"
+msgstr ""
+
+#. translators: 1: the category words, for example necessary, analytics, 2: the lines, each in quotation marks
+#: includes/Settings.php:371
+#, php-format
+msgid "Cookie list: saved, but not shown to visitors, because this site has no such category (it has %1$s): %2$s"
+msgstr ""
+
+#. translators: %s: the category words, for example necessary, analytics
+#: includes/Admin.php:87
+#, php-format
+msgid "Category words you can use: %s."
+msgstr ""

@@ -20,4 +20,5 @@
 | Update to 1.3.1: a stored text exactly equal to an old default (`Settings::OLD_TEXTS`: title, labels, and the messages of `OLD_MESSAGES`, English 1.0.0 and 1.1.0 to 1.3.0 plus the 1.3.0 de/fr/es) is removed once per site, version in option `bfconsent_db_version` (WPMAP-591, WPMAP-595) | `includes/Settings.php` (`upgrade`), `includes/Plugin.php` (`boot`), `uninstall.php` |
 | Add-on browser API: `BFConsent.applyDefault()`, events `bfconsent:default`, `bfconsent:first-visit` (cancelable) | `assets/js/consent.js` |
 | Settings > Consent | `includes/Admin.php`, `includes/Settings.php` |
+| Messages for values dropped or replaced on save, only while the settings form is saved; filter `bfconsent_valid_categories` (WPMAP-595) | `includes/SaveMessages.php`, `includes/Settings.php` (`report_values`, `report_cookie_list`) |
 | Hooks for add-ons: `bfconsent_loaded`, `bfconsent_categories`, `bfconsent_config`, `bfconsent_banner_body`, `bfconsent_banner_actions`, `bfconsent_settings_rows`; JS `window.BFConsent`, events `bfconsent:change`, `bfconsent:open`, `bfconsent:default`, `bfconsent:first-visit` | |
