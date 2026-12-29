@@ -335,8 +335,11 @@ final class SettingsTest extends TestCase {
 		$this->assertSame( Settings::defaults()['message'], Settings::get( 'message' ) );
 	}
 
+	/** Planted break: in Settings::all() drop `$all['message'] === $defaults['message'] &&` and "with the button on" goes red. */
 	public function test_a_custom_message_is_never_changed_by_the_label_or_the_button(): void {
 		$custom = 'Our own message. You can change your mind at any time from Cookie settings.';
+		update_option( Settings::OPTION, [ 'message' => $custom, 'reopen_button' => true, 'settings_label' => 'Privacy choices' ] );
+		$this->assertSame( $custom, Settings::get( 'message' ), 'with the button on' );
 		update_option( Settings::OPTION, [ 'message' => $custom, 'reopen_button' => false, 'settings_label' => 'Privacy choices' ] );
 		$this->assertSame( $custom, Settings::get( 'message' ) );
 	}
@@ -357,6 +360,28 @@ final class SettingsTest extends TestCase {
 		$this->assertArrayNotHasKey( 'message', $out, 'default not stored when the label changes in the same save' );
 		update_option( Settings::OPTION, $out );
 		$this->assertStringEndsWith( 'from “Privacy choices”.', (string) Settings::get( 'message' ) );
+	}
+
+	/**
+	 * A script that saves new labels together with the default message as it
+	 * reads with them: still the default. Planted break: in
+	 * Settings::sanitize() replace `foreach ( [ $before, $out ] as $shown ) {`
+	 * with `foreach ( [ $before ] as $shown ) {` and "the default as it reads
+	 * after the save" goes red.
+	 */
+	public function test_sanitize_does_not_store_the_default_message_of_the_settings_being_saved(): void {
+		$new     = [
+			'accept_label'   => 'Allow',
+			'settings_label' => 'Privacy choices',
+			'ga4_id'         => 'G-ABC1234',
+			'reopen_button'  => '1',
+		];
+		$message = Settings::default_message( array_merge( Settings::defaults(), $new ) );
+		$this->assertNotSame( Settings::get( 'message' ), $message, 'control: the screen showed another text' );
+		$out = Settings::sanitize( $new + [ 'message' => $message ] );
+		$this->assertArrayNotHasKey( 'message', $out, 'the default as it reads after the save' );
+		update_option( Settings::OPTION, $out );
+		$this->assertSame( $message, Settings::get( 'message' ) );
 	}
 
 	public function test_sanitize_stores_a_message_that_names_a_control_the_screen_did_not_show(): void {
@@ -395,7 +420,14 @@ final class SettingsTest extends TestCase {
 	 *   block: "kept in the language it was written in" goes red;
 	 * - drop `$submitted &&` from the `$as_written` condition: "no message
 	 *   submitted" goes red (a save without a message field, e.g. from code,
-	 *   would mark the default as the owner's own).
+	 *   would mark the default as the owner's own), and so does "an empty box
+	 *   is the default again";
+	 * - in the second clause replace
+	 *   `wp_kses( (string) $stored['message'], self::allowed_html() ) === $out['message']`
+	 *   with `true`: "the sentence put back is the default again" goes red;
+	 * - replace `$as_written = $submitted && (` with
+	 *   `$as_written = $submitted && [] !== $stored && (`: "kept by the second
+	 *   pass of the first save" goes red.
 	 */
 
 	public function test_deleting_only_the_change_your_mind_sentence_keeps_it_deleted(): void {
@@ -413,6 +445,37 @@ final class SettingsTest extends TestCase {
 		$this->assertTrue( $out[ Settings::MESSAGE_AS_WRITTEN ] ?? false, 'still the owner\'s own after an unchanged save' );
 		update_option( Settings::OPTION, $out );
 		$this->assertSame( $bare, Settings::get( 'message' ) );
+	}
+
+	public function test_the_first_save_keeps_a_deleted_sentence_deleted(): void {
+		// Nothing is stored yet: WordPress then sanitises the value twice
+		// before it writes it, and no option exists in either pass.
+		$bare = (string) Settings::defaults()['message'];
+		$once = Settings::sanitize( [ 'message' => $bare, 'reopen_button' => '1' ] );
+		$out  = Settings::sanitize( $once );
+		$this->assertSame( $bare, $out['message'] ?? null, 'kept by the second pass of the first save' );
+		$this->assertTrue( $out[ Settings::MESSAGE_AS_WRITTEN ] ?? false );
+	}
+
+	public function test_putting_the_sentence_back_makes_the_message_the_default_again(): void {
+		$shown = (string) Settings::get( 'message' );
+		update_option( Settings::OPTION, Settings::sanitize( [ 'message' => (string) Settings::defaults()['message'], 'reopen_button' => '1' ] ) );
+		$this->assertNotSame( $shown, Settings::get( 'message' ), 'control: the sentence is deleted' );
+		$out = Settings::sanitize( [ 'message' => $shown, 'reopen_button' => '1' ] );
+		$this->assertArrayNotHasKey( 'message', $out, 'the sentence put back is the default again' );
+		$this->assertArrayNotHasKey( Settings::MESSAGE_AS_WRITTEN, $out );
+		update_option( Settings::OPTION, array_merge( $out, [ 'settings_label' => 'Privacy choices' ] ) );
+		$this->assertStringEndsWith( 'from “Privacy choices”.', (string) Settings::get( 'message' ) );
+	}
+
+	public function test_emptying_the_box_makes_the_message_the_default_again(): void {
+		$shown = (string) Settings::get( 'message' );
+		update_option( Settings::OPTION, Settings::sanitize( [ 'message' => (string) Settings::defaults()['message'], 'reopen_button' => '1' ] ) );
+		$out = Settings::sanitize( [ 'message' => '', 'reopen_button' => '1' ] );
+		$this->assertArrayNotHasKey( Settings::MESSAGE_AS_WRITTEN, $out, 'an empty box is the default again' );
+		$this->assertArrayNotHasKey( 'message', $out );
+		update_option( Settings::OPTION, $out );
+		$this->assertSame( $shown, Settings::get( 'message' ) );
 	}
 
 	public function test_a_message_kept_as_written_stays_in_the_language_it_was_written_in(): void {
