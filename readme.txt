@@ -2,7 +2,7 @@
 Contributors: bluefairydevelopment
 Tags: cookie consent, gdpr, consent mode, global privacy control, cookies
 Requires at least: 6.6
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.1
 Stable tag: 1.3.1
 License: GPLv2 or later
@@ -72,6 +72,15 @@ That is WooCommerce's Order Attribution. Tick **Turn off WooCommerce order attri
 = What is deleted when I delete the plugin? =
 
 Its settings: your banner texts, IDs, Cookie list and every other choice under Settings → Consent, on a network for every site. Deactivating keeps them. The choices of your visitors are kept in their own browsers, in the cookie `bfc_consent`, until it expires.
+
+= Which versions is it tested on? =
+
+Version 1.3.1 was tested in a real browser on:
+
+* WordPress 7.2 with WooCommerce 11.0.1, on PHP 8.1, 8.3 and 8.5.
+* WordPress 6.6.12 with WooCommerce 9.8.5, on PHP 8.3.
+
+The full test suite ran on each. The browsers are Chromium, the engine of Chrome and Edge, for every test, and WebKit, the engine of Safari, for what visitors see. The plugin needs WordPress 6.6 and PHP 8.1 or later; WooCommerce is optional. Versions that are not in this list were not tested with this release.
 
 = Where is the readable source of the minified files? =
 
