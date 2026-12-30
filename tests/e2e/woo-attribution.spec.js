@@ -1,7 +1,7 @@
 // @ts-check
 /**
  * WooCommerce order attribution off-switch, on a rig site with WooCommerce
- * active. Run on the AWS test rig:
+ * active. Run on the test rig:
  *   BFC_BASE=https://wp-testing.test WP_TEST_PATH=~/Sites/wp-testing npx playwright test -c tests/e2e woo-attribution
  *
  * Setting off (the default): WooCommerce's Sourcebuster script sets sbjs_*

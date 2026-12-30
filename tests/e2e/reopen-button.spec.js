@@ -29,7 +29,7 @@
  * - Flex footer (T-05-6): the same break; red: no room (soft) and the
  *   footer keeps its place through the resizes.
  * - Mouse click (T-05-7): in the focusin listener replace
- *   `if ( ! byKeyboard( el ) ) {` with `if ( false ) {`; red in Chromium:
+ *   `if ( back || ! byKeyboard( el ) ) {` with `if ( false ) {`; red in Chromium:
  *   no scroll between mousedown and mouseup, the click lands. Shown in
  *   Chromium only: WebKit does not focus a button on mousedown.
  * - Tall box (T-05-8): in updateLift() replace

@@ -22,6 +22,7 @@ final class Admin {
 	public static function register(): void {
 		add_action( 'admin_init', [ self::class, 'register_setting' ] );
 		add_action( 'admin_menu', [ self::class, 'menu' ] );
+		add_filter( 'plugin_action_links_' . plugin_basename( BFCONSENT_FILE ), [ self::class, 'action_links' ] );
 	}
 
 	/**
@@ -53,76 +54,231 @@ final class Admin {
 	}
 
 	/**
+	 * A Settings link in front of the plugin's links on the Plugins screen.
+	 *
+	 * @param mixed $links Links WordPress and other plugins put there.
+	 * @return array<int|string, mixed>
+	 */
+	public static function action_links( mixed $links ): array {
+		$links = is_array( $links ) ? $links : [];
+		if ( current_user_can( 'manage_options' ) ) {
+			array_unshift( $links, '<a href="' . esc_url( admin_url( 'options-general.php?page=' . self::PAGE ) ) . '">' . esc_html__( 'Settings', 'bluefairy-consent' ) . '</a>' );
+		}
+		return $links;
+	}
+
+	/**
 	 * Render the settings page.
 	 */
 	public static function render(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
-		$s    = Settings::all();
-		$name = Settings::OPTION;
+		self::register_fields();
 		echo '<div class="wrap"><h1>' . esc_html__( 'Consent', 'bluefairy-consent' ) . '</h1>';
 		echo '<p>' . esc_html__( 'The default wording is a template. Review it, and your privacy policy, with your own legal adviser; it is not legal advice.', 'bluefairy-consent' ) . '</p>';
 		echo '<form method="post" action="options.php">';
 		settings_fields( 'bfconsent' );
-		echo '<table class="form-table" role="presentation">';
-		foreach ( self::text_fields() as $key => $label ) {
-			self::row( $label, $key, '<input type="text" class="regular-text" id="bfc-' . esc_attr( $key ) . '" name="' . esc_attr( $name . '[' . $key . ']' ) . '" value="' . esc_attr( (string) $s[ $key ] ) . '">' );
-		}
-		self::row( __( 'Message', 'bluefairy-consent' ), 'message', '<textarea class="large-text" rows="4" id="bfc-message" name="' . esc_attr( $name . '[message]' ) . '">' . esc_textarea( (string) $s['message'] ) . '</textarea>' );
-		self::row( __( 'Privacy policy URL', 'bluefairy-consent' ), 'privacy_url', '<input type="url" class="regular-text" id="bfc-privacy_url" name="' . esc_attr( $name . '[privacy_url]' ) . '" value="' . esc_attr( (string) $s['privacy_url'] ) . '">' );
-		$options = '';
-		foreach ( [ 'bottom-left', 'bottom-right', 'bottom' ] as $pos ) {
-			$options .= '<option value="' . esc_attr( $pos ) . '"' . selected( $s['position'], $pos, false ) . '>' . esc_html( $pos ) . '</option>';
-		}
-		self::row( __( 'Position', 'bluefairy-consent' ), 'position', '<select id="bfc-position" name="' . esc_attr( $name . '[position]' ) . '">' . $options . '</select>' );
-		self::row( __( 'Google Analytics 4 ID', 'bluefairy-consent' ), 'ga4_id', '<input type="text" id="bfc-ga4_id" placeholder="G-XXXXXXX" name="' . esc_attr( $name . '[ga4_id]' ) . '" value="' . esc_attr( (string) $s['ga4_id'] ) . '"> <span class="description">' . esc_html__( 'Loaded only after the visitor allows Analytics.', 'bluefairy-consent' ) . '</span>' );
-		self::row( __( 'Tag Manager ID', 'bluefairy-consent' ), 'gtm_id', '<input type="text" id="bfc-gtm_id" placeholder="GTM-XXXXXX" name="' . esc_attr( $name . '[gtm_id]' ) . '" value="' . esc_attr( (string) $s['gtm_id'] ) . '"> <span class="description">' . esc_html__( 'Loaded only after the visitor allows at least one optional category.', 'bluefairy-consent' ) . '</span>' );
-		self::row( __( 'Remember choice for (days)', 'bluefairy-consent' ), 'cookie_days', '<input type="number" min="1" max="395" id="bfc-cookie_days" name="' . esc_attr( $name . '[cookie_days]' ) . '" value="' . esc_attr( (string) $s['cookie_days'] ) . '">' );
-		self::row( __( 'Policy version', 'bluefairy-consent' ), 'policy_version', '<input type="number" min="1" id="bfc-policy_version" name="' . esc_attr( $name . '[policy_version]' ) . '" value="' . esc_attr( (string) $s['policy_version'] ) . '"> <span class="description">' . esc_html__( 'Raise it to ask every visitor again.', 'bluefairy-consent' ) . '</span>' );
-		self::row( __( 'Accent colour', 'bluefairy-consent' ), 'accent_color', '<input type="text" id="bfc-accent_color" name="' . esc_attr( $name . '[accent_color]' ) . '" value="' . esc_attr( (string) $s['accent_color'] ) . '">' );
-		self::row( __( 'Floating settings button', 'bluefairy-consent' ), 'reopen_button', '<label><input type="checkbox" id="bfc-reopen_button" name="' . esc_attr( $name . '[reopen_button]' ) . '" value="1"' . checked( (bool) $s['reopen_button'], true, false ) . '> ' . esc_html__( 'Show a small button that reopens the banner. You can also use the [bluefairy_consent_settings] shortcode or a link to #bfc-settings.', 'bluefairy-consent' ) . '</label>' );
-		self::row( __( 'Global Privacy Control', 'bluefairy-consent' ), 'respect_gpc', '<label><input type="checkbox" id="bfc-respect_gpc" name="' . esc_attr( $name . '[respect_gpc]' ) . '" value="1"' . checked( (bool) $s['respect_gpc'], true, false ) . '> ' . esc_html__( 'Treat a browser GPC signal as Reject All.', 'bluefairy-consent' ) . '</label>' );
-		self::row( __( 'Cookie list', 'bluefairy-consent' ), 'cookie_list', '<textarea class="large-text code" rows="6" id="bfc-cookie_list" name="' . esc_attr( $name . '[cookie_list]' ) . '">' . esc_textarea( (string) $s['cookie_list'] ) . '</textarea><p class="description">' . esc_html__( 'Every cookie your site sets, one per line: name | category | provider | purpose | duration. Shown under Cookie list in the banner and by the [bluefairy_consent_cookie_list] shortcode. The consent cookie is listed automatically. Do not use | inside a field. Keep this list complete: the banner tells visitors it lists all cookies.', 'bluefairy-consent' ) . '</p>' );
-		$attribution = '<input type="checkbox" id="bfc-disable_wc_order_attribution" name="' . esc_attr( $name . '[disable_wc_order_attribution]' ) . '" value="1"' . checked( (bool) $s['disable_wc_order_attribution'], true, false ) . '>';
-		if ( OrderAttribution::woocommerce_active() ) {
-			self::row( __( 'WooCommerce order attribution', 'bluefairy-consent' ), 'disable_wc_order_attribution', '<label>' . $attribution . ' ' . esc_html__( 'Turn off WooCommerce order attribution.', 'bluefairy-consent' ) . '</label><p class="description">' . esc_html__( 'WooCommerce order attribution sets sbjs_* cookies on the first page view, before the visitor has chosen. Tick this to stop it for every visitor, including those who accept: no attribution script, no sbjs_* cookies, and new orders carry no Origin. Checkout is not affected. While this is ticked, WooCommerce > Settings > Advanced > Features shows Order Attribution as off. If you leave attribution on, add the sbjs_* cookies to the Cookie list.', 'bluefairy-consent' ) . '</p>' );
-		}
+		do_settings_sections( self::PAGE );
+		ob_start();
 		/**
-		 * Extra rows on the settings table (Pro).
+		 * Table rows for add-ons that do not use bfconsent_settings_fields
+		 * (BlueFairy Consent Pro before 1.4.1).
 		 */
 		do_action( 'bfconsent_settings_rows' );
-		echo '</table>';
-		if ( ! OrderAttribution::woocommerce_active() && $s['disable_wc_order_attribution'] ) {
+		$rows = (string) ob_get_clean();
+		if ( '' !== trim( $rows ) ) {
+			echo '<h2>' . esc_html__( 'Add-on settings', 'bluefairy-consent' ) . '</h2><table class="form-table" role="presentation">' . $rows . '</table>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- printed by the add-on, which escapes its own rows.
+		}
+		if ( ! OrderAttribution::woocommerce_active() && Settings::get( 'disable_wc_order_attribution' ) ) {
 			// Keep the saved choice while WooCommerce is inactive: the row is hidden.
-			echo '<input type="hidden" name="' . esc_attr( $name . '[disable_wc_order_attribution]' ) . '" value="1">';
+			echo '<input type="hidden" name="' . esc_attr( Settings::OPTION . '[disable_wc_order_attribution]' ) . '" value="1">';
 		}
 		submit_button();
 		echo '</form></div>';
 	}
 
 	/**
-	 * Single-line text settings and their labels.
-	 *
-	 * @return array<string, string>
+	 * Register the groups of the settings page and their fields, then let
+	 * add-ons add theirs.
 	 */
-	public static function text_fields(): array {
+	private static function register_fields(): void {
+		foreach ( [
+			'bfconsent_banner'  => [ __( 'Banner', 'bluefairy-consent' ), self::banner_fields() ],
+			'bfconsent_google'  => [ __( 'Google', 'bluefairy-consent' ), self::google_fields() ],
+			'bfconsent_cookies' => [ __( 'Cookies', 'bluefairy-consent' ), self::cookie_fields() ],
+		] as $section => [ $title, $fields ] ) {
+			// WordPress prints the titles as they are.
+			add_settings_section( $section, esc_html( $title ), '__return_null', self::PAGE );
+			foreach ( $fields as $key => [ $label, $control ] ) {
+				add_settings_field(
+					'bfc-' . $key,
+					esc_html( $label ),
+					[ self::class, 'print_control' ],
+					self::PAGE,
+					$section,
+					[
+						'label_for' => 'bfc-' . $key,
+						'control'   => $control,
+					]
+				);
+			}
+		}
+		/**
+		 * Fires when the groups and fields of Settings > Consent are
+		 * registered: add your own with add_settings_section() and
+		 * add_settings_field(). The groups are bfconsent_banner,
+		 * bfconsent_google and bfconsent_cookies.
+		 *
+		 * @param string $page The page to pass to those functions.
+		 */
+		do_action( 'bfconsent_settings_fields', self::PAGE );
+	}
+
+	/**
+	 * Print one field: its control, escaped where it was built.
+	 *
+	 * @param array<string, mixed> $args Field arguments.
+	 */
+	public static function print_control( array $args ): void {
+		echo (string) ( $args['control'] ?? '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped where it is built.
+	}
+
+	/**
+	 * What the banner says, how it looks and when it asks again.
+	 *
+	 * @return array<string, array{string, string}> Label and escaped control, by setting.
+	 */
+	private static function banner_fields(): array {
+		$s       = Settings::all();
+		$options = '';
+		foreach ( [
+			'bottom-left'  => __( 'Bottom left corner', 'bluefairy-consent' ),
+			'bottom-right' => __( 'Bottom right corner', 'bluefairy-consent' ),
+			'bottom'       => __( 'Across the bottom', 'bluefairy-consent' ),
+		] as $position => $label ) {
+			$options .= '<option value="' . esc_attr( $position ) . '"' . selected( $s['position'], $position, false ) . '>' . esc_html( $label ) . '</option>';
+		}
 		return [
-			'title'          => __( 'Banner title', 'bluefairy-consent' ),
-			'accept_label'   => __( 'Accept button', 'bluefairy-consent' ),
-			'reject_label'   => __( 'Reject button', 'bluefairy-consent' ),
-			'settings_label' => __( 'Settings link text', 'bluefairy-consent' ),
+			'title'          => [ __( 'Banner title', 'bluefairy-consent' ), self::input( 'title', (string) $s['title'] ) ],
+			'message'        => [ __( 'Message', 'bluefairy-consent' ), '<textarea class="large-text" rows="4"' . self::attributes( 'message', true ) . '>' . esc_textarea( (string) $s['message'] ) . '</textarea>' . self::help( 'message', __( 'The default follows your other settings: the names of your buttons, the categories you offer, and Google only while a Google ID is set. Once you change the text, it stays as you wrote it, so check it when you change those settings. Empty the box and save to go back to the default. Links and bold text are allowed (HTML).', 'bluefairy-consent' ), 'p' ) ],
+			'privacy_url'    => [ __( 'Privacy policy URL', 'bluefairy-consent' ), self::privacy_url( (string) $s['privacy_url'] ) ],
+			'accept_label'   => [ __( 'Accept button', 'bluefairy-consent' ), self::input( 'accept_label', (string) $s['accept_label'] ) ],
+			'reject_label'   => [ __( 'Reject button', 'bluefairy-consent' ), self::input( 'reject_label', (string) $s['reject_label'] ) ],
+			'reopen_button'  => [ __( 'Floating settings button', 'bluefairy-consent' ), self::checkbox( 'reopen_button', (bool) $s['reopen_button'], __( 'Show a small button that reopens the banner. You can also use the [bluefairy_consent_settings] shortcode or a link to #bfc-settings.', 'bluefairy-consent' ) ) ],
+			'settings_label' => [ __( 'Settings link text', 'bluefairy-consent' ), self::input( 'settings_label', (string) $s['settings_label'] ) ],
+			'position'       => [ __( 'Position', 'bluefairy-consent' ), '<select' . self::attributes( 'position' ) . '>' . $options . '</select>' ],
+			'accent_color'   => [ __( 'Accent colour', 'bluefairy-consent' ), '<input type="text"' . self::attributes( 'accent_color', true ) . ' value="' . esc_attr( (string) $s['accent_color'] ) . '"> ' . self::help( 'accent_color', __( 'The background of the Accept and Reject buttons, whose text is white. Choose a dark colour, so that the text can be read.', 'bluefairy-consent' ) ) ],
+			'cookie_days'    => [ __( 'Remember choice for (days)', 'bluefairy-consent' ), self::number( 'cookie_days', (int) $s['cookie_days'] ) ],
+			'policy_version' => [ __( 'Policy version', 'bluefairy-consent' ), self::number( 'policy_version', (int) $s['policy_version'], true ) . ' ' . self::help( 'policy_version', __( 'Raise it to ask every visitor again. Then clear your page cache, if you have one: pages it holds from before the change do not ask again.', 'bluefairy-consent' ) ) ],
+			'respect_gpc'    => [ __( 'Global Privacy Control', 'bluefairy-consent' ), self::checkbox( 'respect_gpc', (bool) $s['respect_gpc'], __( 'Treat a browser GPC signal as Reject All.', 'bluefairy-consent' ) ) ],
 		];
 	}
 
 	/**
-	 * Print one form-table row. $control is already escaped.
+	 * The two Google IDs.
 	 *
-	 * @param string $label   Row label.
-	 * @param string $key     Setting key.
-	 * @param string $control Escaped control HTML.
+	 * @return array<string, array{string, string}> Label and escaped control, by setting.
 	 */
-	public static function row( string $label, string $key, string $control ): void {
-		echo '<tr><th scope="row"><label for="bfc-' . esc_attr( $key ) . '">' . esc_html( $label ) . '</label></th><td>' . $control . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $control escaped by caller.
+	private static function google_fields(): array {
+		$s = Settings::all();
+		return [
+			'ga4_id' => [ __( 'Google Analytics 4 ID', 'bluefairy-consent' ), '<input type="text" placeholder="G-XXXXXXX"' . self::attributes( 'ga4_id', true ) . ' value="' . esc_attr( (string) $s['ga4_id'] ) . '"> ' . self::help( 'ga4_id', __( 'Loaded only after the visitor allows Analytics.', 'bluefairy-consent' ) ) ],
+			'gtm_id' => [ __( 'Tag Manager ID', 'bluefairy-consent' ), '<input type="text" placeholder="GTM-XXXXXX"' . self::attributes( 'gtm_id', true ) . ' value="' . esc_attr( (string) $s['gtm_id'] ) . '"> ' . self::help( 'gtm_id', __( 'Loaded only after the visitor allows at least one optional category.', 'bluefairy-consent' ) ) ],
+		];
+	}
+
+	/**
+	 * The cookies the site sets.
+	 *
+	 * @return array<string, array{string, string}> Label and escaped control, by setting.
+	 */
+	private static function cookie_fields(): array {
+		$s      = Settings::all();
+		$fields = [];
+		if ( OrderAttribution::woocommerce_active() ) {
+			$fields['disable_wc_order_attribution'] = [
+				__( 'WooCommerce order attribution', 'bluefairy-consent' ),
+				self::checkbox( 'disable_wc_order_attribution', (bool) $s['disable_wc_order_attribution'], __( 'Turn off WooCommerce order attribution.', 'bluefairy-consent' ), true ) . self::help( 'disable_wc_order_attribution', __( 'WooCommerce order attribution sets sbjs_* cookies on the first page view, before the visitor has chosen. Tick this to stop it for every visitor, including those who accept: no attribution script, no sbjs_* cookies, and new orders carry no Origin. Checkout is not affected. While this is ticked, WooCommerce > Settings > Advanced > Features shows Order Attribution as off. If you leave attribution on, add the sbjs_* cookies to the Cookie list.', 'bluefairy-consent' ), 'p' ),
+			];
+		}
+		/* translators: %s: the category words, for example necessary, analytics */
+		$words                 = sprintf( __( 'Category words you can use: %s.', 'bluefairy-consent' ), implode( ', ', array_keys( Categories::all() ) ) );
+		$hint                  = Settings::lists_google_without_id( $s ) ? __( 'The list names Google Analytics’ cookies (_ga), and no Google ID is set above. If your site does not use Google Analytics, delete those lines. If it loads Google Analytics in another way, keep them.', 'bluefairy-consent' ) . ' ' : '';
+		$fields['cookie_list'] = [
+			__( 'Cookie list', 'bluefairy-consent' ),
+			'<textarea class="large-text code" rows="6"' . self::attributes( 'cookie_list', true ) . '>' . esc_textarea( (string) $s['cookie_list'] ) . '</textarea>' . self::help( 'cookie_list', $hint . __( 'Every cookie your site sets, one per line: name | category | provider | purpose | duration. Shown under Cookie list in the banner and by the [bluefairy_consent_cookie_list] shortcode. The consent cookie is listed automatically. Do not use | inside a field. Keep this list complete: the banner tells visitors it lists all cookies.', 'bluefairy-consent' ) . ' ' . $words, 'p' ),
+		];
+		return $fields;
+	}
+
+	/**
+	 * The privacy policy field. Until the owner has saved it once, it is
+	 * filled in with the privacy policy page WordPress knows.
+	 *
+	 * @param string $url The address in use.
+	 */
+	private static function privacy_url( string $url ): string {
+		$saved = get_option( Settings::OPTION, [] );
+		$found = is_array( $saved ) && array_key_exists( 'privacy_url', $saved ) ? '' : get_privacy_policy_url();
+		$input = '<input type="url" class="regular-text"' . self::attributes( 'privacy_url', '' !== $found ) . ' value="' . esc_attr( '' !== $found ? $found : $url ) . '">';
+		return '' === $found ? $input : $input . self::help( 'privacy_url', __( 'Filled in from your site’s privacy policy page. The banner links to it once you press Save Changes.', 'bluefairy-consent' ), 'p' );
+	}
+
+	/**
+	 * A one-line text box.
+	 *
+	 * @param string $key   Setting key.
+	 * @param string $value Value.
+	 */
+	private static function input( string $key, string $value ): string {
+		return '<input type="text" class="regular-text"' . self::attributes( $key ) . ' value="' . esc_attr( $value ) . '">';
+	}
+
+	/**
+	 * A box for a whole number.
+	 *
+	 * @param string $key   Setting key.
+	 * @param int    $value Value.
+	 * @param bool   $help  The field has a help text (see help()).
+	 * @phpstan-param key-of<Settings::NUMBERS> $key
+	 */
+	private static function number( string $key, int $value, bool $help = false ): string {
+		[ $min, $max ] = Settings::NUMBERS[ $key ];
+		return '<input type="number" min="' . $min . '" max="' . $max . '"' . self::attributes( $key, $help ) . ' value="' . $value . '">';
+	}
+
+	/**
+	 * A checkbox with its text.
+	 *
+	 * @param string $key  Setting key.
+	 * @param bool   $on   Ticked.
+	 * @param string $text Text beside it.
+	 * @param bool   $help The field has a help text (see help()).
+	 */
+	private static function checkbox( string $key, bool $on, string $text, bool $help = false ): string {
+		return '<label><input type="checkbox"' . self::attributes( $key, $help ) . ' value="1"' . checked( $on, true, false ) . '> ' . esc_html( $text ) . '</label>';
+	}
+
+	/**
+	 * The id and name of a control and, when it has one, the link to its help
+	 * text, which a screen reader then reads with the field.
+	 *
+	 * @param string $key  Setting key.
+	 * @param bool   $help The field has a help text (see help()).
+	 */
+	private static function attributes( string $key, bool $help = false ): string {
+		return ( $help ? ' aria-describedby="' . esc_attr( 'bfc-' . $key . '-help' ) . '"' : '' ) . ' id="' . esc_attr( 'bfc-' . $key ) . '" name="' . esc_attr( Settings::OPTION . '[' . $key . ']' ) . '"';
+	}
+
+	/**
+	 * The help text of a field.
+	 *
+	 * @param string $key  Setting key.
+	 * @param string $text Help text.
+	 * @param string $tag  p (below the control) or span (beside it).
+	 */
+	private static function help( string $key, string $text, string $tag = 'span' ): string {
+		return '<' . $tag . ' class="description" id="' . esc_attr( 'bfc-' . $key . '-help' ) . '">' . esc_html( $text ) . '</' . $tag . '>';
 	}
 }

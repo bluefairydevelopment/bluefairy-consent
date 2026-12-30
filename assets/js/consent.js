@@ -5,16 +5,27 @@
  * decides what to show and what to load.
  *
  * Public API (window.BFConsent), used by add-ons:
- *   get()                -> stored record {v, c, id, t, s} or null
- *   granted(slug)        -> bool
+ *   get()                -> the visitor's choice {v, c, id, t, s, g} or null: the
+ *                          stored record or, when the browser keeps no cookie,
+ *                          the choice made on this page
+ *   granted(slug)        -> bool: what counts now on this page view
  *   set(choices, source) -> save a choice ({slug: bool}) and apply it
  *   applyDefault(choices, force) -> apply choices for this page view only,
  *                          without storing them (add-ons: region rules,
- *                          cookie scanner). Ignored while a stored choice
- *                          exists unless force is true. Returns bool.
+ *                          cookie scanner). Ignored after the visitor has
+ *                          chosen unless force is true: then granted() answers
+ *                          these choices until the next set(). Returns bool.
  *   acceptAll(source) / rejectAll(source)
- *   open() / close()
- * Event: document 'bfconsent:change' with detail {choices, previous, source, id, version}.
+ *   open()               -> open the banner. Focus goes to its title only when a
+ *                          person's click or key press is being handled; else
+ *                          the control in use keeps focus
+ *   close()              -> close it; focus that was in it goes back to the
+ *                          control that opened it, else to the floating button,
+ *                          else to the page's main content
+ * Event: document 'bfconsent:open' each time the banner opens.
+ * Event: document 'bfconsent:change' with detail {choices, previous, source, id, version,
+ *   stored}; version is the policy version of the page the choice was made on;
+ *   stored is false when the browser did not keep the cookie.
  * Event: document 'bfconsent:default' with detail {choices} after applyDefault().
  * Event: document 'bfconsent:first-visit' (cancelable) when there is no stored
  *   choice and no GPC signal, just before the banner opens. An add-on that
@@ -26,9 +37,18 @@
 	var cfg = window.bfconsentConfig || {};
 	var cats = cfg.categories || {};
 	var COOKIE = cfg.cookie || 'bfc_consent';
-	var loaded = {};
+	// The Google scripts asked for on this page (loadTag).
+	var tags = {};
+	// How long, in ms, the held scripts wait for one that neither loads nor fails.
+	var HELD_WAIT = 10000;
+	// The held script that is loading, which the ones after it wait for.
+	var heldLoading = null;
 	// Choices applied for this page view without being stored (applyDefault).
 	var defaults = null;
+	// Whether that default also stands before a stored choice (force).
+	var forced = false;
+	// The visitor's choice on this page when the browser did not keep the cookie, else null.
+	var unsaved = null;
 
 	function slugs() {
 		return Object.keys( cats );
@@ -47,9 +67,43 @@
 		}
 	}
 
+	/**
+	 * The visitor's choice: the stored one or, when the browser keeps no
+	 * cookie, the one made on this page. One made under a newer policy version
+	 * than this page's counts: a page cache can still hold pages from before
+	 * the version was raised. One made under an older version does not.
+	 */
 	function current() {
-		var rec = readCookie();
-		return rec && rec.v === cfg.version ? rec : null;
+		var rec = unsaved || readCookie();
+		return rec && rec.v >= cfg.version ? rec : null;
+	}
+
+	/**
+	 * Whether the GPC signal wins over this stored choice: an opt-in made before
+	 * the visitor switched GPC on. One made while GPC was already on (rec.g) is
+	 * the visitor's explicit choice.
+	 */
+	function overruled( rec ) {
+		return gpcOn() && ! rec.g && grantsOptional( rec.c );
+	}
+
+	/**
+	 * The choices that count now: a forced default, else the visitor's choice,
+	 * else this page view's default, else null. An overruled choice does not
+	 * count, also not for an add-on that asks before start-up has stored the
+	 * reject.
+	 */
+	function choicesNow() {
+		var rec = forced ? null : current();
+		if ( rec && overruled( rec ) ) {
+			return null;
+		}
+		return rec ? rec.c : defaults;
+	}
+
+	/** Whether choices c (or null) allow a category. One the site does not offer is never allowed. */
+	function allowed( slug, c ) {
+		return !! ( cats[ slug ] && ( cats[ slug ].required || ( c && c[ slug ] === true ) ) );
 	}
 
 	function randomId() {
@@ -119,91 +173,194 @@
 		} );
 	}
 
-	function addScript( src ) {
+	/** Request a Google script; done runs once it has loaded and run. */
+	function addScript( src, done ) {
 		var s = document.createElement( 'script' );
 		s.async = true;
+		s.onload = done;
 		s.src = src;
 		s.setAttribute( 'data-bfc-loaded', '1' );
 		document.head.appendChild( s );
 	}
 
+	/**
+	 * Request a Google script once a page and queue its start commands in
+	 * dataLayer. The script reads that queue, in order, only when it arrives.
+	 * When the visitor changes the choice before then, the start commands are
+	 * taken out of the queue and, if the tag is still allowed, put back after
+	 * the newer consent update: otherwise the script would start under the
+	 * earlier choice. A script that has already run hears of a change through
+	 * the consent update.
+	 *
+	 * @param {string}   name  Key in tags.
+	 * @param {boolean}  on    Whether the choice allows this tag.
+	 * @param {string}   src   Script address.
+	 * @param {Function} start Queues the start commands.
+	 */
+	function loadTag( name, on, src, start ) {
+		var tag = tags[ name ];
+		if ( tag && tag.ready && tag.queued ) {
+			return;
+		}
+		if ( tag && tag.queued ) {
+			tag.queued.forEach( function ( entry ) {
+				var i = window.dataLayer.indexOf( entry );
+				if ( i !== -1 ) {
+					window.dataLayer.splice( i, 1 );
+				}
+			} );
+			tag.queued = null;
+		}
+		if ( ! on ) {
+			return;
+		}
+		if ( ! tag ) {
+			tag = tags[ name ] = { ready: false, queued: null };
+			addScript( src, function () {
+				tag.ready = true;
+			} );
+		}
+		var from = window.dataLayer.length;
+		start();
+		tag.queued = window.dataLayer.slice( from );
+	}
+
 	function loadTags( choices ) {
-		if ( cfg.ga4 && choices.analytics ) {
-			window[ 'ga-disable-' + cfg.ga4 ] = false;
-		}
-		if ( cfg.ga4 && choices.analytics && ! loaded.ga4 ) {
-			loaded.ga4 = true;
-			addScript( 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent( cfg.ga4 ) );
-			window.gtag( 'js', new Date() );
-			window.gtag( 'config', cfg.ga4 );
-		}
 		var anyOptional = slugs().some( function ( slug ) {
 			return ! cats[ slug ].required && choices[ slug ];
 		} );
-		if ( cfg.gtm && anyOptional && ! loaded.gtm ) {
-			loaded.gtm = true;
-			window.dataLayer.push( { 'gtm.start': Date.now(), event: 'gtm.js' } );
-			addScript( 'https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent( cfg.gtm ) );
+		if ( cfg.ga4 ) {
+			window[ 'ga-disable-' + cfg.ga4 ] = ! choices.analytics;
+			loadTag( 'ga4', !! choices.analytics, 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent( cfg.ga4 ), function () {
+				window.gtag( 'js', new Date() );
+				window.gtag( 'config', cfg.ga4 );
+			} );
 		}
-		if ( cfg.ga4 && ! choices.analytics ) {
-			window[ 'ga-disable-' + cfg.ga4 ] = true;
+		if ( cfg.gtm ) {
+			loadTag( 'gtm', anyOptional, 'https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent( cfg.gtm ), function () {
+				window.dataLayer.push( { 'gtm.start': Date.now(), event: 'gtm.js' } );
+			} );
 		}
 	}
 
 	/**
-	 * Run scripts held as <script type="text/plain" data-bfc-category="slug">.
+	 * The scripts held as <script type="text/plain" data-bfc-category="slug">,
+	 * in document order, that have not run and whose category is allowed now.
 	 */
-	function activateScripts( choices ) {
-		var held = Array.prototype.filter.call(
-			document.querySelectorAll( 'script[type="text/plain"][data-bfc-category]:not([data-bfc-done])' ),
-			function ( old ) {
-				return !! choices[ old.getAttribute( 'data-bfc-category' ) ];
-			}
-		);
-		// One at a time, in document order: an external script that is not
-		// async must finish loading before the next held script runs.
-		( function next( i ) {
-			if ( i >= held.length ) {
+	function allowedHeld() {
+		var list = document.querySelectorAll( 'script[type="text/plain"][data-bfc-category]:not([data-bfc-done])' );
+		var c = choicesNow();
+		return Array.prototype.filter.call( list, function ( old ) {
+			return allowed( old.getAttribute( 'data-bfc-category' ), c );
+		} );
+	}
+
+	/** Whether a held script is a module. */
+	function isModule( old ) {
+		return /^module$/i.test( old.getAttribute( 'data-bfc-type' ) || '' );
+	}
+
+	/**
+	 * Run one held script. An external script that is not async must finish
+	 * loading before the next held script runs: heldLoading says that one is
+	 * on its way. A browser that knows modules skips a nomodule script and
+	 * reports nothing about it, so nothing waits for that one.
+	 */
+	function runScript( old ) {
+		old.setAttribute( 'data-bfc-done', '1' );
+		var s = document.createElement( 'script' );
+		Array.prototype.forEach.call( old.attributes, function ( a ) {
+			if ( a.name === 'type' || a.name.indexOf( 'data-bfc-' ) === 0 ) {
 				return;
 			}
-			var old = held[ i ];
-			old.setAttribute( 'data-bfc-done', '1' );
-			var s = document.createElement( 'script' );
-			Array.prototype.forEach.call( old.attributes, function ( a ) {
-				if ( a.name === 'type' || a.name.indexOf( 'data-bfc-' ) === 0 ) {
-					return;
-				}
-				s.setAttribute( a.name, a.value );
-			} );
-			var type = old.getAttribute( 'data-bfc-type' );
-			if ( type ) {
-				s.type = type;
+			s.setAttribute( a.name, a.value );
+		} );
+		// Browsers empty the nonce attribute once the script is in the page; the property keeps it.
+		if ( old.nonce ) {
+			s.nonce = old.nonce;
+		}
+		var type = old.getAttribute( 'data-bfc-type' );
+		if ( type ) {
+			s.type = type;
+		}
+		var src = old.getAttribute( 'data-bfc-src' );
+		if ( src ) {
+			s.async = old.hasAttribute( 'async' );
+			var skipped = 'noModule' in s && old.hasAttribute( 'nomodule' ) && ! isModule( old );
+			if ( ! s.async && ! skipped ) {
+				heldLoading = s;
+				var goOn = function () {
+					// Once only: a script given up on can still arrive.
+					if ( heldLoading === s ) {
+						heldLoading = null;
+						activateScripts();
+					}
+				};
+				// Listeners: the script's own onload and onerror, copied above, run first.
+				s.addEventListener( 'load', goOn );
+				s.addEventListener( 'error', goOn );
+				window.setTimeout( goOn, HELD_WAIT );
 			}
+			s.src = src;
+		} else {
+			s.text = old.text;
+		}
+		old.parentNode.insertBefore( s, old.nextSibling );
+	}
+
+	/**
+	 * Have the browser fetch the external scripts that wait behind the one that
+	 * is loading, so they do not download one after another. Only those allowed
+	 * now. Fetching runs nothing: the queue decides that, in its own order.
+	 * They wait anyway, so the page's own content is fetched before them, unless
+	 * the script asks for another priority.
+	 */
+	function preloadHeld() {
+		allowedHeld().forEach( function ( old ) {
 			var src = old.getAttribute( 'data-bfc-src' );
-			var wait = false;
-			if ( src ) {
-				s.async = old.hasAttribute( 'async' );
-				wait = ! s.async;
-				if ( wait ) {
-					s.onload = s.onerror = function () {
-						next( i + 1 );
-					};
+			// A module is fetched in another way, and nomodule scripts do not run.
+			if ( ! src || old.hasAttribute( 'data-bfc-preloaded' ) || old.hasAttribute( 'nomodule' ) || isModule( old ) ) {
+				return;
+			}
+			old.setAttribute( 'data-bfc-preloaded', '1' );
+			var link = document.createElement( 'link' );
+			link.rel = 'preload';
+			link.as = 'script';
+			// The browser uses the fetched file only when these are the same.
+			[ 'crossorigin', 'integrity', 'referrerpolicy' ].forEach( function ( name ) {
+				if ( old.hasAttribute( name ) ) {
+					link.setAttribute( name, old.getAttribute( name ) );
 				}
-				s.src = src;
-			} else {
-				s.text = old.text;
+			} );
+			if ( old.nonce ) {
+				link.nonce = old.nonce;
 			}
-			old.parentNode.insertBefore( s, old.nextSibling );
-			if ( ! wait ) {
-				next( i + 1 );
-			}
-		}( 0 ) );
+			link.setAttribute( 'fetchpriority', old.getAttribute( 'fetchpriority' ) || 'low' );
+			link.href = src;
+			document.head.appendChild( link );
+		} );
+	}
+
+	/**
+	 * Run the held scripts, one at a time in document order. The page has one
+	 * queue: a choice made while a script loads only changes which scripts are
+	 * allowed when the queue goes on, so each script runs at most once, and none
+	 * that waits behind it runs after its category has been refused.
+	 */
+	function activateScripts() {
+		var old;
+		while ( ! heldLoading && ( old = allowedHeld()[ 0 ] ) ) {
+			runScript( old );
+		}
+		if ( heldLoading ) {
+			preloadHeld();
+		}
 	}
 
 	function apply( choices ) {
 		window.gtag( 'consent', 'update', signals( choices ) );
 		loadTags( choices );
-		activateScripts( choices );
+		activateScripts();
 	}
 
 	function gpcOn() {
@@ -216,8 +373,30 @@
 		} );
 	}
 
+	/**
+	 * The plugin's own banner, else null. Anyone who may write a post can put a
+	 * copy of the banner's id in it. The plugin prints its banner in the footer,
+	 * after the content, so the last one is its own.
+	 */
 	function banner() {
-		return document.getElementById( 'bfc-banner' );
+		var list = document.querySelectorAll( '#bfc-banner' );
+		return list.length ? list[ list.length - 1 ] : null;
+	}
+
+	/** The banner's title, else null. */
+	function bannerTitle() {
+		var b = banner();
+		return b && b.querySelector( '#bfc-title' );
+	}
+
+	/**
+	 * Whether el is in the plugin's own banner. Only there does a
+	 * data-bfc-action count as the visitor's choice: anyone who may write a post
+	 * can put that attribute on a link.
+	 */
+	function inBanner( el ) {
+		var b = banner();
+		return !! b && b.contains( el );
 	}
 
 	function showReopen( show ) {
@@ -265,7 +444,13 @@
 	//   absolute, or margin-top: auto in a flex column) moves with it: the
 	//   block is then taken away again in the same frame, before anything is
 	//   drawn, and not tried again until the page's height or width, or the
-	//   lift, changes.
+	//   lift, changes, or a keyboard user focuses another control;
+	// - a bar that scrolls with the page at its end (sticky to the bottom, or
+	//   fixed inside a box with a transform) takes the lifted button with it,
+	//   so no lift is counted for it. If the page's last control would stay
+	//   under the lifted button, the block is instead made just large enough
+	//   (the same 68px at most) to scroll that bar above the button's own
+	//   place: the button then comes back down and the control is clear.
 	// A control a keyboard user focuses under the button is revealed only
 	// after the room and the lift are brought up to date (reveal() runs the
 	// update itself), so a jump to the page's last link scrolls it clear.
@@ -280,7 +465,7 @@
 	// window and would move controls nowhere near the corner. Nothing is
 	// added, and nothing is watched, while the button is hidden or the banner
 	// is open.
-	var reserve = { on: false, el: null, room: 0, grew: 0, lift: 0, bar: null, ro: null, mo: null, frame: 0, sig: '', stuck: '' };
+	var reserve = { on: false, el: null, room: 0, grew: 0, lift: 0, bar: null, low: null, held: '', ro: null, mo: null, frame: 0, sig: '', stuck: '' };
 	// What a visitor can press or tab to.
 	var CONTROLS = 'a[href],button,input:not([type="hidden"]),select,textarea,summary,[tabindex]:not([tabindex="-1"])';
 	// Walking back from the end of the document, the walk stops after this
@@ -329,6 +514,36 @@
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * The box a position: fixed element is laid out against instead of the
+	 * window, else null: a parent with a transform, a filter and the like
+	 * holds it, so it scrolls with the page. Body and html are left out: they
+	 * would hold the reopen button in the same way.
+	 */
+	function holder( el ) {
+		for ( var p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement ) {
+			var cs = window.getComputedStyle( p );
+			var set = [ cs.transform, cs.translate, cs.rotate, cs.scale, cs.perspective, cs.filter, cs.backdropFilter ].some( function ( v ) {
+				return !! v && v !== 'none';
+			} );
+			if ( set || /transform|translate|rotate|scale|perspective|filter|contain/.test( cs.willChange || '' ) || /paint|layout|strict|content/.test( cs.contain || '' ) || /size/.test( cs.containerType || '' ) || cs.contentVisibility === 'auto' ) {
+				return p;
+			}
+		}
+		return null;
+	}
+
+	/** Whether the element stays where it is in the window at the end of the page too: it, or a box around it, is fixed to the window. */
+	function still( el ) {
+		for ( var p = el; p && p !== document.body && p !== document.documentElement; p = p.parentElement ) {
+			if ( window.getComputedStyle( p ).position === 'fixed' ) {
+				var held = holder( p );
+				return ! held || still( held );
+			}
+		}
+		return false;
 	}
 
 	/** The page element on top at a point of the window (the plugin's own boxes left out), else null. */
@@ -437,6 +652,8 @@
 			reserve.mo = null;
 		}
 		reserve.bar = null;
+		reserve.low = null;
+		reserve.held = '';
 		window.removeEventListener( 'scroll', queueReserve, { passive: true } );
 		if ( reserve.frame ) {
 			window.cancelAnimationFrame( reserve.frame );
@@ -537,6 +754,11 @@
 			}
 		}
 		reserve.bar = bar;
+		// Remembered after the bar has left the button's place: updateRoom()
+		// needs it while the visitor is scrolled into the room.
+		if ( bar ) {
+			reserve.low = still( bar ) ? null : bar;
+		}
 		setLift( lift );
 	}
 
@@ -558,7 +780,7 @@
 		if ( room ) {
 			reserve.el.style.height = room + 'px';
 			// Shown again after something was added to body below it.
-			if ( reserve.el.hidden && reserve.el.parentNode === document.body && flowAfter( reserve.el ) ) {
+			if ( reserve.el.hidden && ( reserve.el.parentNode !== document.body || flowAfter( reserve.el ) ) ) {
 				document.body.appendChild( reserve.el );
 			}
 		}
@@ -629,6 +851,32 @@
 		return best;
 	}
 
+	/**
+	 * The room that scrolls the bar reserve.low clear of the button's own
+	 * place, so the button comes back down, when the page's last control would
+	 * otherwise end under the lifted button; else 0. Only for a page scrolled
+	 * to its own end (natural) or into the room: the bar is then at its place
+	 * in the page, which no lift and no room changes, so neither does the
+	 * answer, and the room cannot grow.
+	 *
+	 * @param {Object}  last    The page's last control, from lastControl().
+	 * @param {DOMRect} r       The button's box.
+	 * @param {number}  y       How far the page is scrolled.
+	 * @param {number}  natural The page's own height, without the room.
+	 * @param {number}  px      The unlifted button's footprint from the window's bottom.
+	 */
+	function roomForBar( last, r, y, natural, px ) {
+		var b = reserve.low.getBoundingClientRect();
+		var top = b.top + y;
+		var bottom = b.bottom + y;
+		// The bar does not lift the button at the page's end, or the control
+		// ends above the lifted button.
+		if ( top >= natural - px + r.height || bottom <= natural - px || last.bottom <= top - GAP - r.height ) {
+			return 0;
+		}
+		return Math.ceil( bottom - natural + px + GAP );
+	}
+
 	/** Add, resize or take away the room at the end of the page for its last control in the button's column. */
 	function updateRoom( btn ) {
 		var root = document.documentElement;
@@ -643,8 +891,10 @@
 		// anything is drawn, so it never shows as a gap in the middle of the
 		// page. bodyChanged() ignores the room's own move. Only while the room
 		// shows (hidden, it leaves no gap; setRoom() moves it when it shows
-		// again), and only for a block in the page's flow (flowAfter()).
-		if ( reserve.room && reserve.el && reserve.el.parentNode === document.body && flowAfter( reserve.el ) ) {
+		// again), and only for a block in the page's flow (flowAfter()). The
+		// same when a script has moved the room out of body, with the rest of
+		// the page into a wrapper, or taken it out of the page.
+		if ( reserve.room && reserve.el && ( reserve.el.parentNode !== document.body || flowAfter( reserve.el ) ) ) {
 			document.body.appendChild( reserve.el );
 		}
 		// Far from the end of the page: look again when the visitor scrolls near it.
@@ -652,52 +902,62 @@
 			return;
 		}
 		// The lift the room may count: only above a bar fixed to the window. A
-		// bar sticky to the bottom is held in the theme's page wrapper, which
-		// ends above the room: scrolled into the room, the bar rises with the
-		// page and the lift with it, so counting the lift would make the room
-		// grow on every scroll and the page end run away (a11y R3-1). Above
-		// such a bar the room counts the button where it sits unlifted.
-		var lift = reserve.bar && window.getComputedStyle( reserve.bar ).position === 'fixed' ? reserve.lift : 0;
+		// bar sticky to the bottom, or fixed inside a box with a transform
+		// (reserve.low), is held in the theme's page wrapper, which ends above
+		// the room: scrolled into the room, the bar rises with the page and the
+		// lift with it, so counting the lift would make the room grow on every
+		// scroll and the page end run away. Above such a bar the room counts
+		// the button where it sits unlifted.
+		var lift = reserve.bar && reserve.bar !== reserve.low ? reserve.lift : 0;
+		var rises = !! reserve.low && reserve.low.getClientRects().length > 0;
+		// Scrolled to the page's own end, or into the room (roomForBar()).
+		var atEnd = rises && y + view >= natural - 1;
 		// Nothing changed since the last look. The lift is part of it: a
 		// button lifted above a bar covers a higher band of the page.
 		var shape = natural + ' ' + width + ' ' + lift;
-		var sig = shape + ' ' + view;
+		var key = shape + ' ' + view;
+		// The room made for such a bar at the page's end stays while the
+		// visitor scrolls back up, until the page changes.
+		if ( rises && ! atEnd && reserve.held === key ) {
+			return;
+		}
+		var sig = key + ( atEnd ? ' end' : '' );
 		if ( sig === reserve.sig ) {
 			return;
 		}
 		reserve.sig = sig;
-		// A room that did not help is not tried again until the page's height or width, or the lift, changes.
+		// A room that did not help is not tried again until the page's height or
+		// width, or the lift, changes, or a control is focused from the keyboard.
 		if ( ! reserve.room && reserve.stuck === shape ) {
 			return;
 		}
 		var r = btn.getBoundingClientRect();
 		// The button's footprint from the bottom of the window, where it
 		// actually sits: lifted above a bar fixed to the window, it reaches
-		// higher (not above a sticky bar: see lift above).
+		// higher (not above a bar that rises with the page: see lift above).
 		var px = Math.max( 0, Math.ceil( view - r.top - ( reserve.lift - lift ) ) );
 		var last = lastControl( r, y, natural - 2 * view );
 		var need = 0;
+		var bar = 0;
 		if ( last ) {
 			need = Math.ceil( last.bottom - ( view - px - GAP ) - Math.max( 0, natural - view ) );
+			if ( atEnd ) {
+				bar = roomForBar( last, r, y, natural, px );
+				need = Math.max( need, bar );
+			}
 			// At most the button's footprint and GAP: 68px, plus the lift
 			// while the button is lifted (never above the window's middle).
 			need = Math.min( Math.max( 0, need ), px + GAP );
 		}
-		// Content placed after the room (only possible now if a script moved
-		// the room out of body): the room is above the control and cannot help it.
-		var after = last && reserve.room && ( reserve.el.compareDocumentPosition( last.el ) & 4 );
-		if ( ! after && Math.abs( need - reserve.room ) <= 1 && ( need > 0 ) === ( reserve.room > 0 ) ) {
+		reserve.held = bar ? key : '';
+		if ( Math.abs( need - reserve.room ) <= 1 && ( need > 0 ) === ( reserve.room > 0 ) ) {
 			return;
 		}
 		var was = reserve.room;
 		var before = last ? last.bottom - Math.max( 0, full - view ) : 0;
-		setRoom( after ? 0 : need );
+		setRoom( need );
 		if ( ! reserve.room ) {
 			reserve.grew = 0;
-			if ( after ) {
-				reserve.stuck = root.scrollHeight + ' ' + width + ' ' + lift;
-				reserve.sig = reserve.stuck + ' ' + view;
-			}
 			return;
 		}
 		// Measured in the same frame, before anything is drawn.
@@ -708,11 +968,15 @@
 		var gained = before - ( low - Math.max( 0, tall - view ) );
 		if ( moved || ( need > was && gained < 1 ) ) {
 			// The control moved with the room, or the page cannot scroll any
-			// further for it: take it away and leave this layout alone.
-			setRoom( 0 );
-			reserve.grew = 0;
-			reserve.stuck = root.scrollHeight + ' ' + width + ' ' + lift;
-			reserve.sig = reserve.stuck + ' ' + view;
+			// further for it: go back to the room there was (it helps another
+			// control), or to none, and then leave this layout alone.
+			setRoom( was );
+			reserve.held = '';
+			if ( ! was ) {
+				reserve.grew = 0;
+				reserve.stuck = root.scrollHeight + ' ' + width + ' ' + lift;
+				reserve.sig = reserve.stuck + ' ' + view;
+			}
 			return;
 		}
 		reserve.grew = tall - natural;
@@ -921,6 +1185,10 @@
 		// Clear the banner, but never push the element's top under a sticky
 		// header (the theme's scroll-padding-top) or off the window.
 		var top = Math.max( GAP, rootPadding( 'scrollPaddingTop' ) );
+		if ( br.top - r.height < top + GAP ) {
+			// Too little room for both gaps: being clear of the banner comes first.
+			top = Math.min( top, Math.max( rootPadding( 'scrollPaddingTop' ), Math.floor( br.top - r.height ) ) );
+		}
 		var by = Math.min( r.bottom - br.top + GAP, Math.max( 0, r.top - top ) );
 		if ( by <= 0 ) {
 			return;
@@ -1070,18 +1338,179 @@
 		limit = window.setTimeout( last, smooth ? 3000 : 300 );
 	}
 
+	// The control a person used to open the banner, while it is open.
+	var opener = null;
+	// What the visitor hears after a choice, put in place a moment after it.
+	var sayTimer = 0;
+
+	/** The element a person's click or key press, being handled right now, landed on; else null. */
+	function pressed() {
+		var e = window.event;
+		return e && e.isTrusted && /^(click|keydown|keyup)$/.test( e.type ) ? e.target : null;
+	}
+
+	// The banner opened by itself with nothing focused, and the visitor has not
+	// moved into the page since: the first Tab goes to the banner.
+	var firstTab = false;
+
+	/** Whether nothing on the page has focus. */
+	function nothingFocused() {
+		var el = document.activeElement;
+		return ! el || el === document.body || el === document.documentElement;
+	}
+
+	/**
+	 * Tell screen readers that the choice was saved, or (no argument) take the
+	 * words away. They go in a moment later: a status is read out only when it
+	 * changes, and focus moves first.
+	 */
+	function saySaved( saved ) {
+		var status = document.querySelector( '.bfc-status' );
+		window.clearTimeout( sayTimer );
+		if ( ! status ) {
+			return;
+		}
+		status.textContent = '';
+		if ( saved ) {
+			sayTimer = window.setTimeout( function () {
+				status.textContent = status.getAttribute( 'data-bfc-saved' ) || '';
+			}, 150 );
+		}
+	}
+
+	/**
+	 * For a visitor who has chosen, show in the banner what they allow now and
+	 * the Close button. Never before a choice: there is no way round it.
+	 */
+	function showNow( b ) {
+		var row = b.querySelector( '.bfc-now' );
+		var rec = current();
+		if ( ! row ) {
+			return;
+		}
+		row.hidden = ! rec;
+		if ( ! rec ) {
+			return;
+		}
+		var text = row.querySelector( '.bfc-now__text' );
+		var names = slugs().filter( function ( slug ) {
+			return allowed( slug, rec.c );
+		} ).map( function ( slug ) {
+			return text.getAttribute( 'data-bfc-label-' + slug ) || slug;
+		} ).join( text.getAttribute( 'data-bfc-separator' ) );
+		text.textContent = grantsOptional( rec.c ) ? text.getAttribute( 'data-bfc-some' ).split( '%s' ).join( names ) : text.getAttribute( 'data-bfc-none' );
+	}
+
+	/**
+	 * Open the banner.
+	 *
+	 * @param {boolean}      person Whether a person asked for it. Then focus goes to its title.
+	 * @param {Element|null} from   The control they used, which gets focus back afterwards.
+	 */
+	function show( person, from ) {
+		var b = banner();
+		if ( ! b ) {
+			return;
+		}
+		firstTab = false;
+		if ( b.hidden || from ) {
+			opener = from;
+		}
+		showNow( b );
+		b.hidden = false;
+		saySaved();
+		showReopen( false );
+		watchBanner( b );
+		updateGuard();
+		markMore();
+		document.dispatchEvent( new CustomEvent( 'bfconsent:open' ) );
+		var title = bannerTitle();
+		if ( person ) {
+			if ( title ) {
+				title.focus();
+			}
+		} else if ( ! nothingFocused() ) {
+			// It opened by itself: the field the visitor is typing in keeps
+			// focus, and is scrolled out from under the banner.
+			reveal( document.activeElement );
+		} else if ( title ) {
+			// Nothing has focus, and nothing gets it, but the next Tab goes to
+			// the banner's first control, not to the top of the page.
+			// Not while focus is in another window or, for a page in a frame, in
+			// the page around it: it would be taken from there.
+			if ( document.hasFocus() ) {
+				title.focus( { preventScroll: true } );
+				title.blur();
+			}
+			// Safari's engine forgets that place: the Tab key itself is
+			// watched for as well (firstTab, in start-up).
+			firstTab = true;
+		}
+	}
+
+	/**
+	 * Focus the page's main content, else its first heading, without scrolling:
+	 * the next Tab goes on from there. One that is hidden (in a closed menu,
+	 * say) is passed over. Neither is a control, so it can take focus only as
+	 * long as it has it.
+	 */
+	function focusContent() {
+		[ 'main,[role="main"]', 'h1,h2,h3' ].some( function ( selector ) {
+			return Array.prototype.some.call( document.querySelectorAll( selector ), function ( el ) {
+				if ( inBanner( el ) || ! el.getClientRects().length ) {
+					return false;
+				}
+				var plain = ! el.hasAttribute( 'tabindex' );
+				if ( plain ) {
+					el.setAttribute( 'tabindex', '-1' );
+				}
+				el.focus( { preventScroll: true } );
+				var took = document.activeElement === el;
+				if ( plain && ! took ) {
+					el.removeAttribute( 'tabindex' );
+				} else if ( plain ) {
+					el.addEventListener( 'blur', function left() {
+						// Not when only the window lost focus: it comes back to el.
+						if ( document.activeElement !== el ) {
+							el.removeAttribute( 'tabindex' );
+							el.removeEventListener( 'blur', left );
+						}
+					} );
+				}
+				return took;
+			} );
+		} );
+	}
+
+	/**
+	 * Focus was in the banner that has just closed: give it to the control that
+	 * opened it, else to the floating button, else to the page's content.
+	 */
+	function giveFocusBack( from ) {
+		var given = [ from, reopenButton() ].some( function ( el ) {
+			if ( ! el || ! el.isConnected || ! el.getClientRects().length ) {
+				return false;
+			}
+			el.focus();
+			return document.activeElement === el;
+		} );
+		if ( ! given ) {
+			focusContent();
+		}
+	}
+
 	var api = {
 		get: current,
 		granted: function ( slug ) {
-			var rec = current();
-			var c = rec ? rec.c : defaults;
-			return !! ( cats[ slug ] && ( cats[ slug ].required || ( c && c[ slug ] === true ) ) );
+			return allowed( slug, choicesNow() );
 		},
 		set: function ( choices, source ) {
 			var prev = current();
 			var next = normalise( choices || {} );
 			var rec = {
-				v: cfg.version,
+				// A page from a cache can be older than the visitor's last choice:
+				// the newer version stays, or the next page would ask again.
+				v: prev ? prev.v : cfg.version,
 				c: next,
 				id: prev && prev.id ? prev.id : ( readCookie() || {} ).id || randomId(),
 				t: Math.floor( Date.now() / 1000 ),
@@ -1090,7 +1519,9 @@
 			};
 			writeCookie( rec );
 			defaults = null;
-			var kept = readCookie();
+			forced = false;
+			var kept = JSON.stringify( readCookie() ) === JSON.stringify( rec );
+			unsaved = kept ? null : rec;
 			slugs().forEach( function ( slug ) {
 				if ( ! next[ slug ] && ( ! prev || prev.c[ slug ] !== false ) ) {
 					deleteCookies( slug );
@@ -1098,8 +1529,11 @@
 			} );
 			apply( next );
 			api.close();
+			// Not for a Reject the browser's GPC signal made: nobody chose just now.
+			saySaved( kept && rec.s !== 'gpc' );
 			document.dispatchEvent( new CustomEvent( 'bfconsent:change', {
-				detail: { choices: next, previous: prev ? prev.c : null, source: rec.s, id: rec.id, version: rec.v, stored: !! ( kept && kept.id === rec.id && kept.t === rec.t ) }
+				// The version whose words the visitor had before them, for a record of the choice.
+				detail: { choices: next, previous: prev ? prev.c : null, source: rec.s, id: rec.id, version: cfg.version, stored: kept }
 			} ) );
 			return rec;
 		},
@@ -1119,33 +1553,30 @@
 				return false;
 			}
 			defaults = normalise( choices || {} );
+			forced = !! force;
 			apply( defaults );
 			document.dispatchEvent( new CustomEvent( 'bfconsent:default', { detail: { choices: defaults } } ) );
 			return true;
 		},
 		open: function () {
-			var b = banner();
-			if ( ! b ) {
-				return;
-			}
-			b.hidden = false;
-			showReopen( false );
-			watchBanner( b );
-			updateGuard();
-			markMore();
-			document.dispatchEvent( new CustomEvent( 'bfconsent:open' ) );
-			var title = document.getElementById( 'bfc-title' );
-			if ( title ) {
-				title.focus();
-			}
+			var el = pressed();
+			show( !! el, el );
 		},
 		close: function () {
 			var b = banner();
+			// Safari gives no focus to a button that is pressed with a mouse or by
+			// touch: then nothing has it, and the press was in the banner.
+			var inside = !! b && ! b.hidden && ( b.contains( document.activeElement ) || ( nothingFocused() && b.contains( pressed() ) ) );
+			var from = opener;
+			opener = null;
 			if ( b ) {
 				b.hidden = true;
 			}
 			releaseGuard();
 			showReopen( true );
+			if ( inside ) {
+				giveFocusBack( from );
+			}
 		}
 	};
 	window.BFConsent = api;
@@ -1157,13 +1588,20 @@
 				return;
 			}
 			var action = t.getAttribute( 'data-bfc-action' );
+			if ( action && ! inBanner( t ) ) {
+				return;
+			}
 			if ( action === 'accept' ) {
 				api.acceptAll();
 			} else if ( action === 'reject' ) {
 				api.rejectAll();
+			} else if ( action === 'close' ) {
+				if ( current() ) {
+					api.close();
+				}
 			} else if ( ! action ) {
 				e.preventDefault();
-				api.open();
+				show( true, t );
 			}
 		} );
 		document.addEventListener( 'focusin', function ( e ) {
@@ -1173,6 +1611,7 @@
 			// Focus coming back to where it was when the page lost it.
 			var back = el === leftAt;
 			leftAt = null;
+			firstTab = false;
 			if ( ! back && endWatch ) {
 				endWatch();
 			}
@@ -1188,8 +1627,12 @@
 				}
 				// Look at the page end again, even if its size has not
 				// changed: this control may have just been shown or made
-				// tabbable without changing the page's height or width.
+				// tabbable without changing the page's height or width. Also
+				// where a room did not help before: that was for another
+				// control, and one that does not help is taken away again
+				// before anything is drawn.
 				reserve.sig = '';
+				reserve.stuck = '';
 				// A pinned bar in the button's corner is cleared by lifting the
 				// button: look now, before the reveal below.
 				if ( pinned( el ) ) {
@@ -1223,6 +1666,8 @@
 		[ 'mousedown', 'touchstart' ].forEach( function ( type ) {
 			document.addEventListener( type, function () {
 				lastKey = false;
+				// From here the next Tab goes on from where they pressed.
+				firstTab = false;
 			}, { capture: true, passive: true } );
 		} );
 		document.addEventListener( 'keydown', function ( e ) {
@@ -1230,12 +1675,15 @@
 			if ( e.key === 'Escape' && b && ! b.hidden && current() ) {
 				api.close();
 			}
+			if ( e.key === 'Tab' && ! e.shiftKey && firstTab && b && ! b.hidden && nothingFocused() ) {
+				// Only the start: the browser's own Tab then moves on from the
+				// title to the banner's first control.
+				bannerTitle().focus( { preventScroll: true } );
+			}
 		} );
 
 		var rec = current();
-		if ( rec && gpcOn() && ! rec.g && grantsOptional( rec.c ) ) {
-			// GPC switched on after an earlier opt-in: GPC wins. An opt-in made
-			// while GPC was already on (rec.g) is the visitor's explicit choice.
+		if ( rec && overruled( rec ) ) {
 			api.rejectAll( 'gpc' );
 		} else if ( rec ) {
 			apply( normalise( rec.c ) );
@@ -1253,17 +1701,13 @@
 			}, 5000 );
 		} else {
 			api.open();
-			// Opening on load must not steal focus from the page.
-			if ( document.activeElement && document.activeElement.id === 'bfc-title' ) {
-				document.activeElement.blur();
-			}
 		}
 		if ( location.hash === '#bfc-settings' ) {
-			api.open();
+			show( true, null );
 		}
 		window.addEventListener( 'hashchange', function () {
 			if ( location.hash === '#bfc-settings' ) {
-				api.open();
+				show( true, null );
 			}
 		} );
 	}

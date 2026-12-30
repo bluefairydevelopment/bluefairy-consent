@@ -104,22 +104,114 @@ final class SettingsTest extends TestCase {
 		$this->assertArrayNotHasKey( 'onclick', $allowed['a'] );
 	}
 
-	public function test_defaults_remember_six_months_and_disclose_consent_mode_and_the_cookie_list(): void {
+	public function test_defaults_remember_six_months_and_the_message_names_the_cookie_list(): void {
 		$d = Settings::defaults();
 		$this->assertSame( 182, $d['cookie_days'] );
-		$this->assertStringContainsString( 'Google Consent Mode', (string) $d['message'] );
-		$this->assertStringContainsString( 'list of all the cookies', (string) $d['message'] );
 		// WPMAP-591: the sentence about the list names the banner control that opens it, not the reopen control.
-		$this->assertStringContainsString( 'A list of all the cookies we use is available under Cookie list.', (string) $d['message'] );
 		$this->assertStringNotContainsString( 'available in Cookie settings', (string) $d['message'] );
 		// The translated message stops at the list; the sentence about the floating button is added to it (a11y N-4).
 		$this->assertStringEndsWith( 'A list of all the cookies we use is available under Cookie list.', (string) $d['message'] );
 		// It still says how to change your mind: from the reopen control, by its label (WPMAP-591 cure, a11y LOW).
-		$this->assertStringEndsWith( 'You can change your mind at any time from Cookie settings.', (string) Settings::get( 'message' ) );
+		$this->assertStringEndsWith( 'You can change your mind at any time from “Cookie settings”.', (string) Settings::get( 'message' ) );
 		$this->assertNotContains( $d['message'], Settings::OLD_MESSAGES );
 		$this->assertNotContains( Settings::get( 'message' ), Settings::OLD_MESSAGES );
-		$this->assertStringContainsString( '_ga|analytics|Google Analytics', (string) $d['cookie_list'] );
-		$this->assertSame( [ '_ga', '_ga_*' ], array_column( Settings::parse_cookies( (string) $d['cookie_list'] ), 'name' ) );
+	}
+
+	/*
+	 * WPMAP-595: the default message says only what is true of this site.
+	 * Planted breaks, in Settings::bare_message(): put `if ( false ) {` for the
+	 * test of the two Google IDs and "no Google without an ID" goes red; pass
+	 * __( 'Accept All', 'bluefairy-consent' ) in place of $accept and "names the renamed buttons"
+	 * goes red. In sanitize() put `[ $out ]` for `[ $before, $out ]` and "an
+	 * unchanged default is not stored" goes red.
+	 */
+
+	public function test_the_default_message_names_google_only_while_a_google_id_is_set(): void {
+		$without = 'We use cookies to run this site and, with your permission, optional cookies as well. Choose Accept All to allow optional cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available under Cookie list. You can change your mind at any time from “Cookie settings”.';
+		$with    = 'We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose Accept All to allow analytics cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available under Cookie list. You can change your mind at any time from “Cookie settings”.';
+		$this->assertSame( $without, Settings::get( 'message' ), 'no Google without an ID' );
+		update_option( Settings::OPTION, [ 'ga4_id' => 'G-ABC1234' ] );
+		$this->assertSame( $with, Settings::get( 'message' ), 'Google Analytics' );
+		update_option( Settings::OPTION, [ 'gtm_id' => 'GTM-ABC1234' ] );
+		$this->assertSame( $with, Settings::get( 'message' ), 'Tag Manager' );
+	}
+
+	public function test_the_default_message_names_the_buttons_as_the_owner_named_them(): void {
+		foreach ( [ '', 'G-ABC1234' ] as $id ) {
+			update_option( Settings::OPTION, [ 'ga4_id' => $id, 'accept_label' => 'Yes to 100% of it', 'reject_label' => 'No, thanks' ] );
+			$message = (string) Settings::get( 'message' );
+			$this->assertStringContainsString( 'Choose Yes to 100% of it to allow ', $message, 'names the renamed buttons' );
+			$this->assertStringContainsString( ' or No, thanks to decline everything', $message );
+			$this->assertStringNotContainsString( 'Accept All', $message );
+		}
+		update_option( Settings::OPTION, [ 'accept_label' => ' ', 'reject_label' => '' ] );
+		$this->assertStringContainsString( 'Choose Accept All to allow optional cookies or Reject All to', (string) Settings::get( 'message' ), 'a label that is empty' );
+	}
+
+	/**
+	 * The default message never says less than Accept All allows. Planted
+	 * breaks, in Settings: `return false;` first in offers_more_than_analytics()
+	 * and "speaks of optional cookies" goes red; delete the test of
+	 * $asking_categories and the add-on that reads the settings never comes back.
+	 */
+	public function test_with_another_optional_category_the_default_message_speaks_of_optional_cookies(): void {
+		update_option( Settings::OPTION, [ 'ga4_id' => 'G-ABC1234' ] );
+		$analytics = (string) Settings::get( 'message' );
+		$optional  = 'We use cookies to run this site and, with your permission, optional cookies as well, for example to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose Accept All to allow optional cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available under Cookie list. You can change your mind at any time from “Cookie settings”.';
+		$required  = true;
+		// Like Consent Pro, the add-on reads these settings while it is asked for its categories.
+		add_filter(
+			'bfconsent_categories',
+			static function ( array $c ) use ( &$required ): array {
+				return $c + [ 'extra' => [ 'label' => (string) Settings::all()['title'], 'required' => $required ] ];
+			}
+		);
+		$this->assertSame( $analytics, Settings::get( 'message' ), 'a category that is always on changes nothing' );
+		$required = false;
+		$this->assertSame( $optional, Settings::get( 'message' ), 'speaks of optional cookies' );
+		$this->assertArrayNotHasKey( 'message', Settings::sanitize( [ 'message' => $optional, 'reopen_button' => '1', 'ga4_id' => 'G-ABC1234' ] ), 'and it is the default: not stored' );
+		update_option( Settings::OPTION, [ 'ga4_id' => 'G-ABC1234', 'message' => 'Our own.' ] );
+		$this->assertSame( 'Our own.', Settings::get( 'message' ), 'an edited message is kept' );
+		update_option( Settings::OPTION, [ 'ga4_id' => 'G-ABC1234' ] );
+		remove_all_filters( 'bfconsent_categories' );
+		$this->assertSame( $analytics, Settings::get( 'message' ), 'and back, without the category' );
+	}
+
+	public function test_an_unchanged_default_message_follows_ids_and_labels_changed_in_the_same_save(): void {
+		$shown = (string) Settings::get( 'message' );
+		$out   = Settings::sanitize( [ 'message' => $shown, 'reopen_button' => '1', 'ga4_id' => 'G-ABC1234', 'accept_label' => 'Allow' ] );
+		$this->assertArrayNotHasKey( 'message', $out, 'an unchanged default is not stored' );
+		update_option( Settings::OPTION, $out );
+		$shown = (string) Settings::get( 'message' );
+		$this->assertStringContainsString( 'Google Consent Mode', $shown );
+		$this->assertStringContainsString( 'Choose Allow to allow analytics cookies', $shown );
+		// The ID is taken out again.
+		$out = Settings::sanitize( [ 'message' => $shown, 'reopen_button' => '1', 'accept_label' => 'Allow' ] );
+		$this->assertArrayNotHasKey( 'message', $out );
+		update_option( Settings::OPTION, $out );
+		$this->assertStringNotContainsString( 'Google', (string) Settings::get( 'message' ) );
+	}
+
+	public function test_a_message_the_owner_edited_stays_as_written_whatever_the_ids_and_labels(): void {
+		$own = str_replace( 'We use Google Consent Mode, which', 'Google Consent Mode', Settings::default_message( [ 'ga4_id' => 'G-ABC1234' ] ) );
+		update_option( Settings::OPTION, Settings::sanitize( [ 'message' => $own, 'accept_label' => 'Allow' ] ) );
+		$this->assertSame( $own, Settings::get( 'message' ), 'an edited message is shown as written' );
+		// The sentence about the button deleted, with an ID set: the owner's own, also when the ID goes.
+		update_option( Settings::OPTION, [ 'ga4_id' => 'G-ABC1234' ] );
+		$bare = Settings::default_message( [ 'ga4_id' => 'G-ABC1234' ] );
+		$out  = Settings::sanitize( [ 'message' => $bare, 'reopen_button' => '1' ] );
+		$this->assertTrue( $out[ Settings::MESSAGE_AS_WRITTEN ] ?? false );
+		update_option( Settings::OPTION, $out );
+		$this->assertSame( $bare, Settings::get( 'message' ) );
+	}
+
+	/** Planted break: put 1 for 2.4 in Settings::contrast_with_white() and "the lightest grey that passes" goes red. */
+	public function test_the_contrast_of_a_colour_with_white(): void {
+		$this->assertEqualsWithDelta( 21.0, Settings::contrast_with_white( '#000000' ), 0.001 );
+		$this->assertEqualsWithDelta( 1.0, Settings::contrast_with_white( '#fff' ), 0.001 );
+		$this->assertEqualsWithDelta( 4.54, Settings::contrast_with_white( '#767676' ), 0.01, 'the lightest grey that passes' );
+		$this->assertEqualsWithDelta( 4.48, Settings::contrast_with_white( '#777' ), 0.01, 'the first that does not, in short form' );
+		$this->assertGreaterThan( 4.5, Settings::contrast_with_white( (string) Settings::defaults()['accent_color'] ), 'the brand blue' );
 	}
 
 	public function test_sanitize_without_cookie_days_defaults_to_182(): void {
@@ -140,7 +232,88 @@ final class SettingsTest extends TestCase {
 
 	public function test_sanitize_cleans_the_cookie_list_and_keeps_the_default_when_absent(): void {
 		$this->assertSame( 'x|analytics|P|W|D', Settings::sanitize( [ 'cookie_list' => "x|analytics|P|W|D\njunk" ] )['cookie_list'] );
-		$this->assertSame( Settings::default_cookie_list(), Settings::sanitize( [] )['cookie_list'] );
+		$this->assertArrayNotHasKey( 'cookie_list', Settings::sanitize( [] ), 'the default is not stored' );
+	}
+
+	/** Planted break: in Settings::plain_text() put `return sanitize_text_field( $text );` and "the sign stays" goes red (the test double removes "%20" and the like, as WordPress does). */
+	public function test_percent_signs_are_saved_as_typed(): void {
+		$out = Settings::sanitize(
+			[
+				'title'       => '100%ab <b>ours</b>',
+				'cookie_list' => 'a%20b|analytics|50%ff|Q%3D1|100% of a day',
+			]
+		);
+		$this->assertSame( '100%ab ours', $out['title'], 'the sign stays, the tag does not' );
+		$this->assertSame( 'a%20b|analytics|50%ff|Q%3D1|100% of a day', $out['cookie_list'] );
+		$this->assertSame( 'a%20b', Settings::parse_cookies( $out['cookie_list'] )[0]['name'], 'also when the list is shown' );
+		// The stand-in for the sign is not a way to type one.
+		$this->assertSame( '20', Settings::sanitize( [ 'title' => "\u{E000}20" ] )['title'] );
+	}
+
+	/*
+	 * The default Cookie list names Google's cookies only while a Google ID is
+	 * set, and a list the owner saved is never changed. Planted breaks, in
+	 * Settings: put `self::default_cookie_list( true )` in all() and "no Google
+	 * cookie without an ID" goes red; drop `! array_key_exists( 'cookie_list',
+	 * $stored ) &&` in sanitize() and "a stored list stays stored" goes red.
+	 */
+
+	/** @return list<string> The names in the Cookie list visitors see. */
+	private function listed(): array {
+		return array_column( Settings::parse_cookies( (string) Settings::get( 'cookie_list' ) ), 'name' );
+	}
+
+	public function test_the_default_cookie_list_names_googles_cookies_only_while_a_google_id_is_set(): void {
+		$this->assertSame( [], $this->listed(), 'no Google cookie without an ID' );
+		foreach ( [ 'ga4_id' => 'G-ABC1234', 'gtm_id' => 'GTM-ABC1234' ] as $key => $id ) {
+			$out = Settings::sanitize( [ $key => $id, 'cookie_list' => (string) Settings::get( 'cookie_list' ) ] );
+			$this->assertArrayNotHasKey( 'cookie_list', $out, 'the default as the screen showed it is not stored' );
+			update_option( Settings::OPTION, $out );
+			$this->assertSame( [ '_ga', '_ga_*' ], $this->listed(), $key );
+			// The first save of an option is sanitised twice.
+			$this->assertSame( $out, Settings::sanitize( Settings::sanitize( [ $key => $id ] ) ) );
+		}
+		$out = Settings::sanitize( [ 'cookie_list' => (string) Settings::get( 'cookie_list' ) ] );
+		update_option( Settings::OPTION, $out );
+		$this->assertSame( [], $this->listed(), 'the ID is taken out: its cookies go' );
+	}
+
+	public function test_a_cookie_list_the_owner_saved_is_never_changed(): void {
+		$google = Settings::default_cookie_list( true );
+		foreach ( [ $google, 'own|analytics|P|W|D', '' ] as $list ) {
+			foreach ( [ '', 'G-ABC1234' ] as $id ) {
+				update_option( Settings::OPTION, [ 'ga4_id' => $id, 'cookie_list' => $list ] );
+				$this->assertSame( $list, Settings::get( 'cookie_list' ), 'shown as saved' );
+				$this->assertSame( $list, Settings::sanitize( [ 'cookie_list' => $list ] )['cookie_list'] ?? null, 'a stored list stays stored' );
+				$this->assertSame( $list, Settings::sanitize( [] )['cookie_list'] ?? null, 'also when the form had no such field' );
+			}
+		}
+		// The owner deletes Google's lines while the ID is set: that is their list.
+		update_option( Settings::OPTION, [ 'ga4_id' => 'G-ABC1234' ] );
+		$this->assertSame( '', Settings::sanitize( [ 'ga4_id' => 'G-ABC1234', 'cookie_list' => '' ] )['cookie_list'] ?? null, 'an emptied list stays empty' );
+	}
+
+	/*
+	 * An emptied or impossible number. Planted breaks, in Settings: put
+	 * `max( $min, $days )` for the first choice in cookie_days() and "the
+	 * default, not one day" goes red; put `$min` for `max( $min, $before )` in
+	 * policy_version() and "the number stored before" goes red.
+	 */
+
+	public function test_an_impossible_number_never_shortens_the_choice_or_asks_everyone_again(): void {
+		update_option( Settings::OPTION, [ 'policy_version' => 4, 'cookie_days' => 30 ] );
+		foreach ( [ '', ' ', '0', '-3', '12.5', '1e2', 'abc' ] as $typed ) {
+			$out = Settings::sanitize( [ 'cookie_days' => $typed, 'policy_version' => $typed ] );
+			$this->assertSame( 182, $out['cookie_days'], 'the default, not one day: ' . $typed );
+			$this->assertSame( 4, $out['policy_version'], 'the number stored before: ' . $typed );
+		}
+		$out = Settings::sanitize( [ 'cookie_days' => '99999999999999999999', 'policy_version' => '99999999999999999999' ] );
+		$this->assertSame( [ 395, 4 ], [ $out['cookie_days'], $out['policy_version'] ], 'too large' );
+		$out = Settings::sanitize( [ 'cookie_days' => ' 1 ', 'policy_version' => '5' ] );
+		$this->assertSame( [ 1, 5 ], [ $out['cookie_days'], $out['policy_version'] ], 'control: good numbers' );
+		$this->assertSame( 4, Settings::sanitize( [] )['policy_version'], 'a save without the field' );
+		update_option( Settings::OPTION, [ 'policy_version' => 'junk' ] );
+		$this->assertSame( 1, Settings::sanitize( [ 'policy_version' => '' ] )['policy_version'] );
 	}
 
 	public function test_default_cookie_list_is_filterable_and_survives_a_bad_filter(): void {
@@ -148,7 +321,7 @@ final class SettingsTest extends TestCase {
 		$this->assertStringEndsWith( '_fbp|marketing|Meta|Ads|3 months', Settings::default_cookie_list() );
 		bfconsent_test_reset();
 		add_filter( 'bfconsent_default_cookie_list', fn() => 'nope' );
-		$this->assertStringStartsWith( '_ga|analytics', Settings::default_cookie_list() );
+		$this->assertStringStartsWith( '_ga|analytics', Settings::default_cookie_list( true ) );
 	}
 
 	public function test_sanitize_does_not_store_texts_equal_to_the_default_so_they_follow_the_site_language(): void {
@@ -183,7 +356,7 @@ final class SettingsTest extends TestCase {
 	 * WPMAP-591 cure (wordpress M1): on update to 1.3.1 a stored message that
 	 * is exactly the old default, in English or a shipped translation, is
 	 * removed so the new default shows; anything else is kept. Planted
-	 * breaks: delete the `unset( $saved['message'] );` line in
+	 * breaks: delete the `unset( $kept[ $key ] );` line in
 	 * Settings::upgrade() and the English and German tests go red at "the old
 	 * default is gone"; drop the version check at the top of upgrade() and the
 	 * runs-once test goes red at "a later save is not touched".
@@ -203,12 +376,14 @@ final class SettingsTest extends TestCase {
 		];
 	}
 
-	public function test_old_messages_are_the_shipped_1_3_0_defaults_word_for_word(): void {
-		$this->assertCount( 4, Settings::OLD_MESSAGES );
+	public function test_old_messages_are_the_shipped_defaults_word_for_word(): void {
+		$this->assertCount( 5, Settings::OLD_MESSAGES );
 		$this->assertStringEndsWith( 'A list of all the cookies we use is available in Cookie settings, where you can change your mind at any time.', Settings::OLD_MESSAGES[0] );
 		$this->assertStringEndsWith( 'finden Sie in den Cookie-Einstellungen, wo Sie Ihre Entscheidung jederzeit ändern können.', Settings::OLD_MESSAGES[1] );
 		$this->assertStringEndsWith( 'est disponible dans les Paramètres des cookies, où vous pouvez changer d’avis à tout moment.', Settings::OLD_MESSAGES[2] );
 		$this->assertStringEndsWith( 'y allí puedes cambiar de opinión en cualquier momento.', Settings::OLD_MESSAGES[3] );
+		// 1.0.0 had neither Consent Mode nor the cookie list in its message.
+		$this->assertSame( 'We use cookies to run this site and, with your permission, to measure how it is used. Choose Accept All to allow analytics cookies or Reject All to decline everything that is not essential. You can change your mind at any time from Cookie settings.', Settings::OLD_MESSAGES[4] );
 	}
 
 	public function test_upgrade_replaces_the_exact_old_english_default_with_the_new_default(): void {
@@ -217,11 +392,10 @@ final class SettingsTest extends TestCase {
 		$saved = get_option( Settings::OPTION );
 		$this->assertArrayNotHasKey( 'message', $saved, 'the old default is gone' );
 		$this->assertSame( Settings::default_message( Settings::all() ), Settings::get( 'message' ) );
-		$this->assertStringContainsString( 'available under Cookie list. You can change your mind at any time from Cookie settings.', (string) Settings::get( 'message' ) );
+		$this->assertStringContainsString( 'available under Cookie list. You can change your mind at any time from “Cookie settings”.', (string) Settings::get( 'message' ) );
 		// Nothing else in the option changed.
 		$this->assertSame( 'bottom-right', $saved['position'] );
 		$this->assertSame( 'G-ABC1234', $saved['ga4_id'] );
-		$this->assertSame( 'We respect your privacy', $saved['title'] );
 		$this->assertSame( Settings::DB_VERSION, get_option( Settings::DB_VERSION_OPTION ) );
 	}
 
@@ -231,33 +405,34 @@ final class SettingsTest extends TestCase {
 		$this->assertArrayNotHasKey( 'message', get_option( Settings::OPTION ), 'the old default is gone' );
 		$new_de = 'Eine Liste aller Cookies, die wir verwenden, finden Sie unter „Cookie-Liste“.';
 		// The site is German: the default message comes back translated, and the
-		// sentence names the button by the label the site stored (1.2.0 stored it in English).
+		// sentence names the button by its German label (1.2.0 stored the English one, removed too).
 		add_filter(
 			'bfconsent_test_gettext',
 			static fn( string $t ): string => match ( true ) {
 				str_starts_with( $t, 'We use cookies to run this site' ) => $new_de,
-				'You can change your mind at any time from %s.' === $t => 'Ihre Entscheidung können Sie jederzeit unter „%s“ ändern.',
+				'You can change your mind at any time from “%s”.' === $t => 'Ihre Entscheidung können Sie jederzeit unter „%s“ ändern.',
+				'Cookie settings' === $t => 'Cookie-Einstellungen',
 				default => $t,
 			}
 		);
-		$this->assertSame( $new_de . ' Ihre Entscheidung können Sie jederzeit unter „Cookie settings“ ändern.', Settings::get( 'message' ) );
+		$this->assertSame( $new_de . ' Ihre Entscheidung können Sie jederzeit unter „Cookie-Einstellungen“ ändern.', Settings::get( 'message' ) );
 	}
 
 	/*
 	 * a11y N-4, Jennifer's decision "follow the real label": the default
 	 * message names the floating button by its label, and leaves the sentence
 	 * out while the button is off. Planted breaks: in
-	 * Settings::with_reopen_sentence() drop the `empty( $s['reopen_button'] )`
+	 * Settings::default_message() drop the `empty( $s['reopen_button'] )`
 	 * test and "no sentence with the button off" goes red; pass
-	 * __( 'Cookie settings' ) instead of $label to reopen_sentence() and
-	 * "names the renamed button" goes red; remove the `foreach ( [ $before,
-	 * $out ] ...` block in sanitize() and the three "not stored" assertions
+	 * __( 'Cookie settings', 'bluefairy-consent' ) instead of $label to reopen_sentence() and
+	 * "names the renamed button" goes red; remove the
+	 * `foreach ( [ $before, $out ] as $shown ) {` block in sanitize() and the three "not stored" assertions
 	 * in test_sanitize_does_not_store_the_default_message_as_shown go red.
 	 */
 
 	public function test_default_message_names_the_floating_button_by_its_label(): void {
 		update_option( Settings::OPTION, [ 'settings_label' => 'Privacy choices' ] );
-		$this->assertStringEndsWith( 'available under Cookie list. You can change your mind at any time from Privacy choices.', (string) Settings::get( 'message' ), 'names the renamed button' );
+		$this->assertStringEndsWith( 'available under Cookie list. You can change your mind at any time from “Privacy choices”.', (string) Settings::get( 'message' ), 'names the renamed button' );
 		$this->assertStringNotContainsString( 'Cookie settings', (string) Settings::get( 'message' ) );
 	}
 
@@ -268,8 +443,11 @@ final class SettingsTest extends TestCase {
 		$this->assertSame( Settings::defaults()['message'], Settings::get( 'message' ) );
 	}
 
+	/** Planted break: in Settings::all() drop `$all['message'] === $defaults['message'] &&` and "with the button on" goes red. */
 	public function test_a_custom_message_is_never_changed_by_the_label_or_the_button(): void {
 		$custom = 'Our own message. You can change your mind at any time from Cookie settings.';
+		update_option( Settings::OPTION, [ 'message' => $custom, 'reopen_button' => true, 'settings_label' => 'Privacy choices' ] );
+		$this->assertSame( $custom, Settings::get( 'message' ), 'with the button on' );
 		update_option( Settings::OPTION, [ 'message' => $custom, 'reopen_button' => false, 'settings_label' => 'Privacy choices' ] );
 		$this->assertSame( $custom, Settings::get( 'message' ) );
 	}
@@ -289,14 +467,36 @@ final class SettingsTest extends TestCase {
 		$out = Settings::sanitize( [ 'message' => $shown, 'reopen_button' => '1', 'settings_label' => 'Privacy choices' ] );
 		$this->assertArrayNotHasKey( 'message', $out, 'default not stored when the label changes in the same save' );
 		update_option( Settings::OPTION, $out );
-		$this->assertStringEndsWith( 'from Privacy choices.', (string) Settings::get( 'message' ) );
+		$this->assertStringEndsWith( 'from “Privacy choices”.', (string) Settings::get( 'message' ) );
+	}
+
+	/**
+	 * A script that saves new labels together with the default message as it
+	 * reads with them: still the default. Planted break: in
+	 * Settings::sanitize() replace `foreach ( [ $before, $out ] as $shown ) {`
+	 * with `foreach ( [ $before ] as $shown ) {` and "the default as it reads
+	 * after the save" goes red.
+	 */
+	public function test_sanitize_does_not_store_the_default_message_of_the_settings_being_saved(): void {
+		$new     = [
+			'accept_label'   => 'Allow',
+			'settings_label' => 'Privacy choices',
+			'ga4_id'         => 'G-ABC1234',
+			'reopen_button'  => '1',
+		];
+		$message = Settings::default_message( array_merge( Settings::defaults(), $new ) );
+		$this->assertNotSame( Settings::get( 'message' ), $message, 'control: the screen showed another text' );
+		$out = Settings::sanitize( $new + [ 'message' => $message ] );
+		$this->assertArrayNotHasKey( 'message', $out, 'the default as it reads after the save' );
+		update_option( Settings::OPTION, $out );
+		$this->assertSame( $message, Settings::get( 'message' ) );
 	}
 
 	public function test_sanitize_stores_a_message_that_names_a_control_the_screen_did_not_show(): void {
 		// Button off: the screen showed the message without the sentence. The
 		// owner adds their own sentence for their own link: that is theirs.
 		update_option( Settings::OPTION, [ 'reopen_button' => false ] );
-		$own = Settings::defaults()['message'] . ' You can change your mind at any time from Cookie settings.';
+		$own = Settings::defaults()['message'] . ' You can change your mind at any time from “Cookie settings”.';
 		$out = Settings::sanitize( [ 'message' => $own ] );
 		$this->assertSame( $own, $out['message'] );
 	}
@@ -304,19 +504,23 @@ final class SettingsTest extends TestCase {
 	/*
 	 * WPMAP-543 cure 3, M-1, Jennifer's decision "a deleted sentence stays
 	 * deleted". With the button on, the screen shows the default message plus
-	 * "You can change your mind at any time from <label>." An owner who
+	 * "You can change your mind at any time from “<label>”." An owner who
 	 * deletes only that sentence and saves has written their own message: it
 	 * is stored (with the MESSAGE_AS_WRITTEN mark) and shown exactly as
 	 * written. Planted breaks, each named in the test it turns red:
 	 * - in Settings::all() drop `&& empty( $saved[ self::MESSAGE_AS_WRITTEN ] )`:
 	 *   "shown as written" goes red (the sentence comes back);
 	 * - in Settings::sanitize() replace the first clause of the `$as_written`
-	 *   condition (`( $out['message'] === $bare && ... )`) with `false`:
+	 *   condition
+	 *   (`( $out['message'] === $bare && self::default_message( $before ) !== self::bare_message( $before ) )`)
+	 *   with `false`:
 	 *   "stored as the owner's own" goes red in the delete, rename and
 	 *   button-off tests;
-	 * - in that clause drop `&& self::with_reopen_sentence( ... $before ) !== ...`:
+	 * - in that clause drop
+	 *   `&& self::default_message( $before ) !== self::bare_message( $before )`:
 	 *   "not stored when the screen showed no sentence" goes red;
-	 * - replace the second clause (`( ! empty( $stored[ self::MESSAGE_AS_WRITTEN ] ) ... )`)
+	 * - replace the second clause (it starts
+	 *   `( ! empty( $stored[ self::MESSAGE_AS_WRITTEN ] ) && isset( $stored['message'] )`)
 	 *   with `false`: "still the owner's own after an unchanged save" goes
 	 *   red in the button-off test (with the button on the first clause
 	 *   still holds, by design);
@@ -324,12 +528,19 @@ final class SettingsTest extends TestCase {
 	 *   block: "kept in the language it was written in" goes red;
 	 * - drop `$submitted &&` from the `$as_written` condition: "no message
 	 *   submitted" goes red (a save without a message field, e.g. from code,
-	 *   would mark the default as the owner's own).
+	 *   would mark the default as the owner's own), and so does "an empty box
+	 *   is the default again";
+	 * - in the second clause replace
+	 *   `wp_kses( (string) $stored['message'], self::allowed_html() ) === $out['message']`
+	 *   with `true`: "the sentence put back is the default again" goes red;
+	 * - replace `$as_written = $submitted && (` with
+	 *   `$as_written = $submitted && [] !== $stored && (`: "kept by the second
+	 *   pass of the first save" goes red.
 	 */
 
 	public function test_deleting_only_the_change_your_mind_sentence_keeps_it_deleted(): void {
 		$bare = (string) Settings::defaults()['message'];
-		$this->assertStringEndsWith( 'from Cookie settings.', (string) Settings::get( 'message' ), 'the screen shows the sentence' );
+		$this->assertStringEndsWith( 'from “Cookie settings”.', (string) Settings::get( 'message' ), 'the screen shows the sentence' );
 		$out = Settings::sanitize( [ 'message' => $bare, 'reopen_button' => '1' ] );
 		$this->assertSame( $bare, $out['message'] ?? null, 'stored as the owner\'s own' );
 		$this->assertTrue( $out[ Settings::MESSAGE_AS_WRITTEN ] ?? false );
@@ -342,6 +553,37 @@ final class SettingsTest extends TestCase {
 		$this->assertTrue( $out[ Settings::MESSAGE_AS_WRITTEN ] ?? false, 'still the owner\'s own after an unchanged save' );
 		update_option( Settings::OPTION, $out );
 		$this->assertSame( $bare, Settings::get( 'message' ) );
+	}
+
+	public function test_the_first_save_keeps_a_deleted_sentence_deleted(): void {
+		// Nothing is stored yet: WordPress then sanitises the value twice
+		// before it writes it, and no option exists in either pass.
+		$bare = (string) Settings::defaults()['message'];
+		$once = Settings::sanitize( [ 'message' => $bare, 'reopen_button' => '1' ] );
+		$out  = Settings::sanitize( $once );
+		$this->assertSame( $bare, $out['message'] ?? null, 'kept by the second pass of the first save' );
+		$this->assertTrue( $out[ Settings::MESSAGE_AS_WRITTEN ] ?? false );
+	}
+
+	public function test_putting_the_sentence_back_makes_the_message_the_default_again(): void {
+		$shown = (string) Settings::get( 'message' );
+		update_option( Settings::OPTION, Settings::sanitize( [ 'message' => (string) Settings::defaults()['message'], 'reopen_button' => '1' ] ) );
+		$this->assertNotSame( $shown, Settings::get( 'message' ), 'control: the sentence is deleted' );
+		$out = Settings::sanitize( [ 'message' => $shown, 'reopen_button' => '1' ] );
+		$this->assertArrayNotHasKey( 'message', $out, 'the sentence put back is the default again' );
+		$this->assertArrayNotHasKey( Settings::MESSAGE_AS_WRITTEN, $out );
+		update_option( Settings::OPTION, array_merge( $out, [ 'settings_label' => 'Privacy choices' ] ) );
+		$this->assertStringEndsWith( 'from “Privacy choices”.', (string) Settings::get( 'message' ) );
+	}
+
+	public function test_emptying_the_box_makes_the_message_the_default_again(): void {
+		$shown = (string) Settings::get( 'message' );
+		update_option( Settings::OPTION, Settings::sanitize( [ 'message' => (string) Settings::defaults()['message'], 'reopen_button' => '1' ] ) );
+		$out = Settings::sanitize( [ 'message' => '', 'reopen_button' => '1' ] );
+		$this->assertArrayNotHasKey( Settings::MESSAGE_AS_WRITTEN, $out, 'an empty box is the default again' );
+		$this->assertArrayNotHasKey( 'message', $out );
+		update_option( Settings::OPTION, $out );
+		$this->assertSame( $shown, Settings::get( 'message' ) );
 	}
 
 	public function test_a_message_kept_as_written_stays_in_the_language_it_was_written_in(): void {
@@ -381,7 +623,7 @@ final class SettingsTest extends TestCase {
 		$this->assertArrayNotHasKey( Settings::MESSAGE_AS_WRITTEN, $out );
 		// Turned on later, the default follows the button again.
 		update_option( Settings::OPTION, array_merge( $out, [ 'reopen_button' => true ] ) );
-		$this->assertStringEndsWith( 'from Cookie settings.', (string) Settings::get( 'message' ) );
+		$this->assertStringEndsWith( 'from “Cookie settings”.', (string) Settings::get( 'message' ) );
 	}
 
 	public function test_a_message_kept_as_written_survives_an_unchanged_save_with_the_button_off(): void {
@@ -398,8 +640,8 @@ final class SettingsTest extends TestCase {
 		$this->assertArrayNotHasKey( Settings::MESSAGE_AS_WRITTEN, Settings::sanitize( [ 'reopen_button' => '1' ] ), 'no message submitted' );
 	}
 
-	public function test_upgrade_replaces_the_exact_old_french_and_spanish_defaults(): void {
-		foreach ( [ 2, 3 ] as $i ) {
+	public function test_upgrade_replaces_the_exact_old_french_and_spanish_defaults_and_the_one_of_1_0_0(): void {
+		foreach ( [ 2, 3, 4 ] as $i ) {
 			bfconsent_test_reset();
 			update_option( Settings::OPTION, $this->stored_by_120( Settings::OLD_MESSAGES[ $i ] ) );
 			Settings::upgrade();
@@ -435,9 +677,10 @@ final class SettingsTest extends TestCase {
 		$this->assertSame( 'Our own <b>message</b>.', get_option( Settings::OPTION )['message'] );
 	}
 
-	public function test_upgrade_on_a_site_with_no_settings_or_no_message_writes_only_the_version(): void {
+	/** Planted break: delete the add_option() line in Settings::upgrade() and "an empty option" goes red. */
+	public function test_upgrade_on_a_site_with_no_settings_adds_an_empty_option_and_no_message_changes_nothing(): void {
 		Settings::upgrade();
-		$this->assertFalse( get_option( Settings::OPTION ), 'no settings option is created' );
+		$this->assertSame( [], get_option( Settings::OPTION ), 'an empty option, so WordPress need not look for it on every request' );
 		$this->assertSame( Settings::DB_VERSION, get_option( Settings::DB_VERSION_OPTION ) );
 
 		bfconsent_test_reset();
@@ -487,5 +730,127 @@ final class SettingsTest extends TestCase {
 	public function test_upgrade_writes_no_output(): void {
 		update_option( Settings::OPTION, $this->stored_by_120( Settings::OLD_MESSAGES[0] ) );
 		$this->assertSame( '', $this->capture( static fn() => Settings::upgrade() ) );
+	}
+
+	/*
+	 * WPMAP-595: 1.0.0 to 1.2.x stored every text on save, in English, so the
+	 * title and the labels of a German, French or Spanish site stayed English.
+	 * The same step removes them when they are word for word the old default.
+	 * Planted breaks, in Settings: delete the 'accept_label' row of OLD_TEXTS
+	 * and "only the unedited texts are gone" goes red; in upgrade() put
+	 * `in_array( strtolower( (string) $kept[ $key ] ), array_map( 'strtolower', $old ), true )`
+	 * for the in_array() call and "accept_label edited by one character is kept" goes
+	 * red.
+	 */
+
+	public function test_upgrade_removes_the_unedited_title_and_labels_so_they_follow_the_site_language(): void {
+		update_option( Settings::OPTION, $this->stored_by_120( 'Our own message.' ) );
+		Settings::upgrade();
+		$this->assertSame(
+			[
+				'message'     => 'Our own message.',
+				'position'    => 'bottom-right',
+				'ga4_id'      => 'G-ABC1234',
+				'cookie_days' => 182,
+			],
+			get_option( Settings::OPTION ),
+			'only the unedited texts are gone'
+		);
+		add_filter( 'bfconsent_test_gettext', static fn( string $t ): string => 'DE ' . $t );
+		foreach ( [
+			'title'          => 'DE We respect your privacy',
+			'accept_label'   => 'DE Accept All',
+			'reject_label'   => 'DE Reject All',
+			'settings_label' => 'DE Cookie settings',
+		] as $key => $expected ) {
+			$this->assertSame( $expected, Settings::get( $key ), $key . ' follows the site language' );
+		}
+	}
+
+	public function test_upgrade_keeps_a_title_or_label_edited_by_one_character(): void {
+		$edited = [
+			'title'          => 'We respect your privacy.',
+			'accept_label'   => 'Accept all',
+			'reject_label'   => 'Reject  All',
+			'settings_label' => 'Cookie setting',
+		];
+		update_option( Settings::OPTION, array_merge( $this->stored_by_120( Settings::OLD_MESSAGES[4] ), $edited ) );
+		Settings::upgrade();
+		$saved = get_option( Settings::OPTION );
+		$this->assertArrayNotHasKey( 'message', $saved );
+		foreach ( $edited as $key => $text ) {
+			$this->assertSame( $text, $saved[ $key ] ?? null, $key . ' edited by one character is kept' );
+		}
+	}
+
+	/*
+	 * Up to 1.3.0 a save stored the default Cookie list too, with Google's
+	 * cookies in it. The update keeps it, edited or not: only the owner knows
+	 * whether the site loads Google Analytics another way.
+	 */
+
+	private const COOKIE_LIST_130 = "_ga|analytics|Google Analytics|Distinguishes visitors|2 years\n_ga_*|analytics|Google Analytics|Keeps the visit (session) state|2 years";
+
+	public function test_upgrade_keeps_the_stored_cookie_list(): void {
+		foreach ( [
+			'unedited'      => self::COOKIE_LIST_130,
+			'one character' => self::COOKIE_LIST_130 . '.',
+			'a line more'   => self::COOKIE_LIST_130 . "\nown|necessary|P|W|D",
+			'a line less'   => '_ga|analytics|Google Analytics|Distinguishes visitors|2 years',
+			'emptied'       => '',
+		] as $what => $list ) {
+			delete_option( Settings::DB_VERSION_OPTION );
+			update_option( Settings::OPTION, [ 'title' => 'We respect your privacy', 'ga4_id' => '', 'cookie_list' => $list ] );
+			Settings::upgrade();
+			$this->assertSame( [ 'ga4_id' => '', 'cookie_list' => $list ], get_option( Settings::OPTION ), $what . ' (control: the old default title went)' );
+		}
+	}
+
+	public function test_a_list_that_names_googles_cookies_without_a_google_id_is_noticed(): void {
+		$none = [ 'ga4_id' => '', 'gtm_id' => '' ];
+		foreach ( [ self::COOKIE_LIST_130, "x|necessary|P|W|D\n_ga_ABC|analytics|G|W|D" ] as $list ) {
+			$this->assertTrue( Settings::lists_google_without_id( [ 'cookie_list' => $list ] + $none ) );
+			$this->assertFalse( Settings::lists_google_without_id( [ 'cookie_list' => $list, 'ga4_id' => 'G-ABC1234' ] + $none ), 'with an Analytics ID' );
+			$this->assertFalse( Settings::lists_google_without_id( [ 'cookie_list' => $list, 'gtm_id' => 'GTM-ABC123' ] + $none ), 'with a Tag Manager ID' );
+		}
+		foreach ( [ '', 'my_ga|analytics|P|W|D' ] as $list ) {
+			$this->assertFalse( Settings::lists_google_without_id( [ 'cookie_list' => $list ] + $none ), 'list: ' . $list );
+		}
+	}
+
+	public function test_a_site_that_already_ran_the_1_3_1_step_keeps_working_with_what_it_stored(): void {
+		// A test site that ran an earlier build of 1.3.1: version recorded, English texts still stored.
+		$stored = $this->stored_by_120( 'Our own message.' );
+		update_option( Settings::OPTION, $stored );
+		update_option( Settings::DB_VERSION_OPTION, '1.3.1' );
+		Settings::upgrade();
+		$this->assertSame( $stored, get_option( Settings::OPTION ) );
+		$this->assertSame( 'Accept All', Settings::get( 'accept_label' ) );
+	}
+
+	public function test_upgrade_asks_for_no_translation_because_it_runs_before_init(): void {
+		$asked = 0;
+		add_filter(
+			'bfconsent_test_gettext',
+			static function ( string $t ) use ( &$asked ): string {
+				++$asked;
+				return $t;
+			}
+		);
+		update_option( Settings::OPTION, $this->stored_by_120( Settings::OLD_MESSAGES[0] ) );
+		Settings::upgrade();
+		$this->assertSame( 0, $asked );
+		Settings::all();
+		$this->assertGreaterThan( 0, $asked, 'the counter counts' );
+	}
+
+	/*
+	 * WPMAP-595: the English sentence sets the button's label apart in
+	 * quotation marks, as the German, French and Spanish ones do. Planted
+	 * break: take the quotation marks out of the text in
+	 * Settings::reopen_sentence() and "the label is quoted" goes red.
+	 */
+	public function test_the_sentence_puts_the_buttons_label_in_quotation_marks(): void {
+		$this->assertSame( 'You can change your mind at any time from “Manage”.', Settings::reopen_sentence( 'Manage' ), 'the label is quoted' );
 	}
 }

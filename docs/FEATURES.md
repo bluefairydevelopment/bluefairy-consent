@@ -8,23 +8,35 @@ The default wording is a template for you to review with your own legal adviser.
 
 - WordPress 6.6 or later
 - PHP 8.1 or later
-- No account, no CDN: everything is served from your own site.
+- No account. The plugin's own files are served from your own site, not from a CDN. Google's scripts load from Google, only if you enter an ID and only after the visitor allows them.
 
 ## Installation
 
 1. In WordPress go to **Plugins → Add New → Upload Plugin**, choose `bluefairy-consent.zip` and click **Install Now**.
 2. Click **Activate**.
-3. Go to **Settings → Consent**, review the wording, add your privacy policy URL and, if you use them, your GA4 ID and/or Tag Manager ID.
+3. Go to **Settings → Consent** (or press **Settings** beside the plugin on the Plugins screen), review the wording, check the privacy policy URL and, if you use them, add your GA4 ID and/or Tag Manager ID.
 
 ## The banner
 
 The banner appears on the first visit and stays until the visitor chooses. Its title, message, button labels and accent colour are all editable, and it can sit bottom-left, bottom-right or across the bottom.
 
-- **The choice is remembered** in a first-party cookie, `bfc_consent`, for 182 days (six months) by default (you can set 1 to 395).
-- **Raise the policy version** in the settings to ask every visitor again, for example after you change your privacy policy.
+- **The choice is remembered** in a first-party cookie, `bfc_consent`, for 182 days (six months) by default (you can set 1 to 395). On a network with sites in subdirectories each site but the main one has its own, `bfc_consent_` and the site's number, so a choice on one site does not count on another.
+- **Raise the policy version** in the settings to ask every visitor again, for example after you change your privacy policy. Then clear your page cache: a page cached before the change does not ask again. A visitor who has chosen on a new page is not asked again on an older cached one.
 - **Reopen at any time** from the small floating button, the `[bluefairy_consent_settings]` shortcode, or any link to `#bfc-settings` (for example a "Cookie settings" link in your footer).
-- **The floating button keeps page links clear.** A link or form field that a keyboard user reaches with the Tab key under the floating button is scrolled clear of it. A link or form field clicked or tapped is left where it is, so the click lands on it. If a bar is pinned to the bottom of the screen in the button's corner (a theme's phone footer bar, a "Call us" bar, a chat button), the button moves up to sit 8px above it, and moves back down when the bar is hidden or scrolled away. A box taller than half the screen, such as a phone menu drawer, does not move the button: it stays over that box. If a link near the very end of the page sits in the button's corner, the plugin adds just enough empty space after it for it to be scrolled above the button and clicked: at most 68px (the button's 60px plus 8px), or while the button is moved up above a bar fixed to the screen, 68px plus the distance it moved up (never more than half the screen plus 60px). A bar that scrolls with your theme's page and only sticks to the bottom (`position: sticky`) still moves the button up, but the space added at the end of the page (at most 68px) does not count the distance the button moved up, because such a bar moves with the space; if a link sits just above such a bar in the button's corner, choose the other corner. A keyboard user who jumps straight to such a link, for example with Shift+Tab from the top of a long page, or with Tab out of an embedded video or the browser's address bar, finds it scrolled clear too. A footer your theme attaches to the bottom of the page (or pushes to the bottom of a short page) moves down with any space added after it, so no space is added for it; choose the other corner if a link sits there. Pages whose last links are clear of the corner, and pages where the button is turned off, are not changed.
+- **Only the visitor chooses.** Only the buttons in the banner store a choice. A link or button in a post or comment cannot do it, whatever attributes its author gives it. A developer who wants a button of the theme's own calls `BFConsent.acceptAll()` or `BFConsent.rejectAll()` from the theme's script.
+- **Close, for a visitor who has already chosen.** When they open the banner again, a line under the title says what they allow now, for example "You allow these cookies: Necessary, Analytics.", with a **Close** button beside it. Closing changes nothing. A visitor who has not chosen yet sees neither, so there is no way round the choice.
+- **The floating button keeps page links clear.** It moves up above a bar pinned in its corner, and a link a keyboard user reaches under it is scrolled clear. See *The floating button and your page* below.
 - **Right-to-left languages.** On a site in a language written right to left, such as Arabic or Hebrew, the Cookie list reads from the right: each cell's text starts at its right edge. The position you choose still names a corner of the screen: bottom-left stays at the left.
+
+## The floating button and your page
+
+- **Links under the button.** A link or form field that a keyboard user reaches with the Tab key under the floating button is scrolled clear of it. One that is clicked or tapped is left where it is, so the click lands on it.
+- **A bar pinned in the button's corner,** such as a theme's phone footer bar, a "Call us" bar or a chat button: the button moves up to sit 8px above it, and moves back down when the bar is hidden or scrolled away. This also holds for a bar that scrolls with your theme's page and only sticks to the bottom (`position: sticky`), and for a fixed bar inside a page wrapper to which your theme applies a CSS `transform`.
+- **A box taller than half the screen,** such as a phone menu drawer, does not move the button: the button stays over that box.
+- **A link near the very end of the page, in the button's corner.** The plugin adds just enough empty space after it for it to be scrolled above the button and clicked: at most 68px (the button's 60px plus 8px), or while the button is moved up above a bar fixed to the screen, 68px plus the distance it moved up (never more than half the screen plus 60px). Pages whose last links are clear of the corner, and pages where the button is turned off, are not changed.
+- **A link just above a bar that only sticks to the bottom.** The space added at the end of the page (at most 68px) lets visitors scroll the bar above the button's usual place: the button moves back down and the link can be clicked.
+- **Jumping straight to such a link** with the keyboard, for example with Shift+Tab from the top of a long page, or with Tab out of an embedded video or the browser's address bar, scrolls it clear too.
+- **A footer your theme attaches to the bottom of the page** (or pushes to the bottom of a short page) moves down with any space added after it, so no space is added for it. Choose the other corner if a link sits there.
 
 ## Small windows, zoom and phones
 
@@ -35,16 +47,26 @@ The banner never covers the whole page, however small the window or however far 
 - **What does not fit scrolls inside the banner.** While there is more to read below, a line in your accent colour runs along the banner's bottom edge, and a soft shadow shows at the edge with more to scroll to.
 - **Links are not hidden behind it.** While the banner is open, a link or form field that a keyboard user reaches with the Tab key is scrolled clear of the banner, and below your theme's sticky header if the theme declares one with `scroll-padding-top`. The page goes back to normal when the banner closes.
 
+## Keyboard and screen readers
+
+- **After a choice, focus goes back to where the visitor was.** It returns to the link or button that opened the banner. If the banner opened by itself, or that link is no longer on the page, it goes to the floating settings button. With the floating button off it goes to the page's main content, or to the first heading that can be seen, so the next press of Tab continues there. This is also so for a visitor who uses a mouse, in every browser. A screen reader says "Your cookie choice was saved."
+- **The banner does not interrupt typing.** When it opens by itself, a form field the visitor is typing in keeps focus. If nothing on the page has focus, the first press of Tab goes to the banner.
+- **The floating button's focus ring shows on any page.** It is dark and light, so it can be seen on light and dark designs.
+- **Buttons stay easy to read.** A theme that gives all buttons other colours under the mouse, with keyboard focus or while they are pressed does not change the colours of this plugin's buttons. Your accent colour applies in every state.
+- **Windows high contrast.** With a high contrast theme the banner is drawn in the visitor's own colours and every button has an edge.
+
 ## Cookie list
 
-The default message tells visitors that a list of all cookies is available under **Cookie list** in the banner, and that they can change their mind at any time from the floating button, named by its label (**Cookie settings** unless you change **Settings link text**). If you turn the floating button off, the default message leaves that sentence out, so it never points to a button that is not there; if you add your own link instead, add a sentence naming it to the message. A message you have edited is always shown exactly as you wrote it. That includes deleting only the sentence about changing your mind while the floating button is on: the message is then kept without it, even if you later rename the button or turn it off and on again. Like any message you have edited, it stays in the words you saved and no longer follows the site language. To go back to the default, clear the box and save. Keep the cookie list complete. Under **Settings → Consent → Cookie list** enter one cookie per line:
+The default message names your Accept and Reject buttons by the labels you gave them, and speaks of Google Consent Mode only while a Google Analytics 4 ID or Tag Manager ID is set. With an ID it says that **Accept All** allows analytics cookies while Analytics is the only optional category, and optional cookies as soon as you offer another one, for example Marketing with BlueFairy Consent Pro. If you add Google Analytics in another way, say so in the message yourself. It also tells visitors that a list of all cookies is available under **Cookie list** in the banner, and that they can change their mind at any time from the floating button, named by its label (**Cookie settings** unless you change **Settings link text**). If you turn the floating button off, the default message leaves that sentence out, so it never points to a button that is not there; if you add your own link instead, add a sentence naming it to the message. A message you have edited is always shown exactly as you wrote it. That includes deleting only the sentence about changing your mind while the floating button is on: the message is then kept without it, even if you later rename the button or turn it off and on again. Like any message you have edited, it stays in the words you saved and no longer follows the site language. To go back to the default, clear the box and save. Keep the cookie list complete. Under **Settings → Consent → Cookie list** enter one cookie per line:
 
 ```
 name | category | provider | purpose | duration
 _ga|analytics|Google Analytics|Distinguishes visitors|2 years
 ```
 
-The banner shows the list under **Cookie list**, with the consent cookie `bfc_consent` added automatically at the lifetime you chose. Lines whose category does not exist on your site are not shown. Put the same table on your privacy policy page with the shortcode `[bluefairy_consent_cookie_list]`.
+Until you save a list of your own, the box holds Google Analytics' cookies while a Google Analytics 4 ID or Tag Manager ID is set, and is empty without one. A list of your own is never changed: if you add or remove an ID later, update the list yourself. Versions before 1.3.1 stored the default list, with Google Analytics' cookies in it, each time you saved the settings. That stored list is kept when you update. If it names Google Analytics' cookies and you have no ID here, a hint below the box says so: delete those lines if your site does not use Google Analytics, and keep them if it loads Google Analytics in another way. If you have no ID here and add Google Analytics in another way, enter its cookies (`_ga` and `_ga_*`) in the list yourself.
+
+The banner shows the list under **Cookie list**, with the consent cookie (`bfc_consent`, or this site's own name for it on a network) added automatically at the lifetime you chose. The category is one of the words listed under the box (`necessary` and `analytics`; BlueFairy Consent Pro adds `functional` and `marketing`). When you save, a message names each line that was not saved and why, and each line whose category does not exist on your site: such a line is kept but not shown. Put the same table on your privacy policy page with the shortcode `[bluefairy_consent_cookie_list]`. There it has the caption "Cookies used on this site" and lines in the colour of your text. On a phone each cookie is shown as a block with one line per column, so nobody has to scroll sideways.
 
 ## Google Analytics, Tag Manager and Consent Mode v2
 
@@ -55,6 +77,8 @@ The banner shows the list under **Cookie list**, with the consent cookie `bfc_co
 
 If another plugin already adds Google Analytics, remove it there and enter the ID here, or it will load before consent.
 
+**What Google receives.** Both scripts load from Google (`www.googletagmanager.com`), not from your site. Once they are allowed, Google receives your ID, the address of the page, the visitor's IP address and details of their browser, and whatever your Analytics property or your Tag Manager container measures. Say so in your privacy policy. Google's terms and policies: [Google Analytics Terms of Service](https://marketingplatform.google.com/about/analytics/terms/us/), [Google Tag Manager Use Policy](https://marketingplatform.google.com/about/analytics/tag-manager/use-policy/), [Google Privacy Policy](https://policies.google.com/privacy). With both ID boxes empty the plugin loads nothing from Google.
+
 ## Global Privacy Control
 
 A browser that sends Global Privacy Control is treated as Reject All, without showing the banner, including for a visitor who had accepted before turning GPC on. The visitor can still opt in from Cookie settings while GPC is on, and that explicit choice is kept. You can switch this off under **Settings → Consent**.
@@ -62,6 +86,10 @@ A browser that sends Global Privacy Control is treated as Reject All, without sh
 ## Page caches
 
 The server sends the same HTML to every visitor; the browser decides what to show and what to load. Cloudflare and caching plugins can cache your pages as usual.
+
+The plugin sends its scripts and stylesheet in minified copies, so they load faster (`consent.min.js` beside `consent.js`). The readable files are in the plugin too. If a copy is missing, the readable file is sent; developers get the readable ones with `SCRIPT_DEBUG` on. After you update the plugin, clear your page cache: pages it holds from before the update still work the old way.
+
+**Networks with sites in subfolders.** From version 1.3.1 each site of such a network (`example.com/shop/`, `example.com/blog/`) has its own choice. Before, a choice made on one site counted on all of them. Visitors of those sites, except the main one, are asked once more after the update.
 
 ## WooCommerce shops: order attribution
 
@@ -71,7 +99,7 @@ The row appears only while WooCommerce is active, and is off by default. If you 
 
 ## Languages
 
-Everything visitors see (the banner title and message, the buttons, the category names and descriptions, the cookie table headings and the consent cookie's row) is translated into **German, French and Spanish** and appears in the language set under **Settings → General → Site Language**. A default text follows that language on a new install, or once you save **Settings → Consent** with it unchanged (a site that saved its settings before 1.3.0 keeps the English text until then); a text you have changed is shown exactly as you wrote it. The one exception is the message: when you update to 1.3.1, a stored message that is word for word the old default (the one that sent visitors to Cookie settings for the list of cookies, in English, German, French or Spanish) is replaced by the new default in the site language. A message you edited, even by one character, is kept. The settings screens are in English.
+Everything visitors see (the banner title and message, the buttons, the category names and descriptions, the cookie table headings and the consent cookie's row) is translated into **German, French and Spanish** and appears in the language set under **Settings → General → Site Language**. A default text follows that language; a text you have changed is shown exactly as you wrote it. Versions before 1.3.0 stored the English texts when you saved the settings, even if you had not changed them. When you update to 1.3.1, a stored title, button label, **Settings link text** or message that is word for word an old default is replaced once by the current default in the site language. A text you edited, even by one character, is kept. The settings screens are in English.
 
 For another language, translate `languages/bluefairy-consent.pot` (for example with Poedit) and save the result as `wp-content/languages/plugins/bluefairy-consent-<locale>.mo`. A translation placed there takes precedence over the bundled one.
 
@@ -85,21 +113,25 @@ Any script can wait for consent. Write it as
 <script type="text/plain" data-bfc-category="analytics">…</script>
 ```
 
-or, for an external file, `<script type="text/plain" data-bfc-category="analytics" data-bfc-src="https://…"></script>`. It runs only once that category is allowed.
+or, for an external file, `<script type="text/plain" data-bfc-category="analytics" data-bfc-src="https://…"></script>`. It runs only once that category is allowed. A script's `nonce`, `onload` and `onerror` are kept.
+
+Held scripts run one at a time, in the order they have on the page, each at most once. An external file is waited for before the next one runs, unless you add `async` to it; a file that does not answer is waited for 10 seconds. A file marked `nomodule`, meant for old browsers only, holds nothing up in a current one. While one file loads, the browser already fetches the allowed ones behind it, after the page's own content. The visitor's choice counts at once: if they choose **Reject All** while one file is still loading, the scripts waiting behind it do not run.
 
 ## Settings reference
 
+The settings are in three groups: **Banner**, **Google** and **Cookies**. BlueFairy Consent Pro adds its own.
+
 | Setting | What it does |
 | :--- | :--- |
-| Banner title, Message | The banner text. The message may contain links. |
+| Banner title, Message | The banner text. The message may contain links and bold text. The default message follows your other settings (button names, categories, Google ID, floating button). Once you change it, it stays as you wrote it; empty the box and save to go back to the default. |
 | Accept / Reject button, Settings link text | Button and link labels. |
-| Privacy policy URL | Shown as a link in the banner when set. |
-| Position | bottom-left, bottom-right or bottom. |
+| Privacy policy URL | Shown as a link in the banner when set. Until you have saved the settings once, the field is filled in from your site’s privacy policy page; press **Save Changes** to use it. |
+| Position | Bottom left corner, bottom right corner, or across the bottom. |
 | Google Analytics 4 ID, Tag Manager ID | Loaded only after consent. |
-| Remember choice for (days) | 1 to 395; default 182 (six months). |
-| Cookie list | Every cookie your site sets, shown in the banner and by `[bluefairy_consent_cookie_list]`. |
-| Policy version | Raise it to ask everyone again. |
-| Accent colour | Button colour. |
+| Remember choice for (days) | 1 to 395; default 182 (six months). If you empty the box, 182 is saved, and a message says so. |
+| Cookie list | Every cookie your site sets, shown in the banner and by `[bluefairy_consent_cookie_list]`. The default names Google Analytics' cookies while a Google ID is set. |
+| Policy version | A whole number. Raise it to ask everyone again. If you empty the box, the number it had is kept, and a message says so. If you save a lower number, a message says that visitors who chose under the higher one are asked again only when the number is above it. After raising it clear your page cache, if you have one: pages it holds from before the change do not ask again. |
+| Accent colour | The background of the Accept and Reject buttons, and with BlueFairy Consent Pro 1.4.1 of the Allow and load button on held embeds. Their text is white: if the colour is too light to read it, a message says so when you save. |
 | Floating settings button | Shows the small reopen button. |
 | Global Privacy Control | Treat GPC as Reject All (on by default). |
 | WooCommerce order attribution | Shown only with WooCommerce. Turns off WooCommerce order attribution and its `sbjs_*` cookies (off by default). |
@@ -107,8 +139,14 @@ or, for an external file, `<script type="text/plain" data-bfc-category="analytic
 ## Troubleshooting
 
 - **Google Analytics loads before consent:** another plugin or your theme is adding it. Remove it there and use the GA4 ID setting here.
+- **Something you typed is gone after Save Changes:** read the messages at the top of the screen. They name each ID, colour or Cookie list line that was not saved and say why.
 - **The banner does not appear:** you have already chosen on this browser. Use the Cookie settings link, or open the site in a private window.
-- **Visitors are not asked again after a policy change:** raise the Policy version.
+- **Visitors are not asked again after a policy change:** raise the Policy version, then clear your page cache. If the number was higher at some time, raise it above that.
+
+## Deactivating and deleting the plugin
+
+- **Deactivate** it and the banner goes; your settings are kept for when you activate it again. Scripts you hold for consent do not run while the plugin is off.
+- **Delete** it on the Plugins screen and its settings are deleted too: your banner texts, IDs, Cookie list and every other choice under **Settings → Consent**, on a network for every site. Copy what you want to keep first. The choices of your visitors are kept in their own browsers, in the cookie `bfc_consent`, until it expires.
 
 ## Upgrade to BlueFairy Consent Pro
 

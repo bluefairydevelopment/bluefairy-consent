@@ -1,4 +1,4 @@
-# French (France) translation of bluefairy-consent. Draft: review before relying on it.
+# French (France) translation of bluefairy-consent.
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
@@ -28,7 +28,7 @@ msgstr ""
 
 #. Description of the plugin
 #: bluefairy-consent.php
-msgid "Cookie consent banner with Accept and Reject given equal weight, Google Consent Mode v2, Global Privacy Control, and Google Analytics 4 / Tag Manager loaded only after consent. Page-cache safe: the decision is made in the browser. No CDN, no account."
+msgid "Cookie consent banner with Accept and Reject given equal weight, Google Consent Mode v2, Global Privacy Control, and Google Analytics 4 / Tag Manager loaded only after consent. Page-cache safe: the decision is made in the browser. The plugin's own files come from your site. No account."
 msgstr ""
 
 #. Author of the plugin
@@ -43,7 +43,7 @@ msgstr ""
 
 #: includes/Admin.php:47
 #: includes/Admin.php:48
-#: includes/Admin.php:64
+#: includes/Admin.php:65
 msgid "Consent"
 msgstr ""
 
@@ -88,7 +88,7 @@ msgid "Policy version"
 msgstr ""
 
 #: includes/Admin.php:82
-msgid "Raise it to ask every visitor again."
+msgid "Raise it to ask every visitor again. Then clear your page cache, if you have one: pages it holds from before the change do not ask again."
 msgstr ""
 
 #: includes/Admin.php:83
@@ -112,7 +112,7 @@ msgid "Treat a browser GPC signal as Reject All."
 msgstr ""
 
 #: includes/Admin.php:86
-#: includes/Frontend.php:134
+#: includes/Frontend.php:135
 msgid "Cookie list"
 msgstr "Liste des cookies"
 
@@ -168,65 +168,216 @@ msgstr "Nous aident à comprendre comment les visiteurs utilisent le site, par e
 msgid "Privacy policy"
 msgstr "Politique de confidentialité"
 
-#: includes/Frontend.php:174
+#. translators: Read out by screen readers right after the visitor presses Accept, Reject or Save.
+#: includes/Frontend.php:150
+msgid "Your cookie choice was saved."
+msgstr "Votre choix concernant les cookies a été enregistré."
+
+#. translators: Shown to a visitor who reopens the cookie banner. %s: the categories they allow now, separated by commas, for example "Necessary, Analytics".
+#: includes/Frontend.php:161
+#, php-format
+msgid "You allow these cookies: %s."
+msgstr "Vous autorisez ces cookies : %s."
+
+#: includes/Frontend.php:163
+msgid "You allow only the necessary cookies."
+msgstr "Vous autorisez uniquement les cookies nécessaires."
+
+#. translators: Button that closes the cookie banner and leaves the visitor's choice as it is.
+#: includes/Frontend.php:169
+msgid "Close"
+msgstr "Fermer"
+
+#: includes/Frontend.php:196
 msgid "This site"
 msgstr "Ce site"
 
-#: includes/Frontend.php:175
+#: includes/Frontend.php:197
 msgid "Remembers your cookie choice"
 msgstr "Mémorise votre choix concernant les cookies"
 
 #. translators: %d: number of days
-#: includes/Frontend.php:177
+#: includes/Frontend.php:199
 #, php-format
 msgid "%d day"
 msgid_plural "%d days"
 msgstr[0] "%d jour"
 msgstr[1] "%d jours"
 
-#: includes/Frontend.php:194
+#: includes/Frontend.php:222
 msgid "Cookie"
 msgstr "Cookie"
 
-#: includes/Frontend.php:194
+#: includes/Frontend.php:222
 msgid "Category"
 msgstr "Catégorie"
 
-#: includes/Frontend.php:194
+#: includes/Frontend.php:222
 msgid "Provider"
 msgstr "Fournisseur"
 
-#: includes/Frontend.php:194
+#: includes/Frontend.php:222
 msgid "Purpose"
 msgstr "Finalité"
 
-#: includes/Frontend.php:194
+#: includes/Frontend.php:222
 msgid "Duration"
 msgstr "Durée"
 
-#: includes/Settings.php:58
+#. translators: Caption of the cookie table on a page, for example the privacy policy.
+#: includes/Frontend.php:249
+msgid "Cookies used on this site"
+msgstr "Cookies utilisés sur ce site"
+
+#: includes/Settings.php:80
 msgid "We respect your privacy"
 msgstr "Nous respectons votre vie privée"
 
-#. translators: "Cookie list" is the label of the banner control that opens the list of cookies: use the same translation as that label. While the floating button is on, the sentence "You can change your mind at any time from %s." follows this message.
-#: includes/Settings.php:60
-msgid "We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose Accept All to allow analytics cookies or Reject All to decline everything that is not essential. A list of all the cookies we use is available under Cookie list."
-msgstr "Nous utilisons des cookies pour faire fonctionner ce site et, avec votre permission, pour mesurer son utilisation. Nous utilisons Google Consent Mode, qui indique aux balises Google ce que vous avez choisi. Choisissez « Tout accepter » pour autoriser les cookies d’analyse ou « Tout refuser » pour refuser tout ce qui n’est pas essentiel. La liste de tous les cookies que nous utilisons est disponible sous « Liste des cookies »."
+#. translators: The default message while a Google Analytics or Tag Manager ID is set and Analytics is the only optional category. 1: the label of the Accept button, 2: the label of the Reject button, as the site owner set them. Put them in the quotation marks this language uses around labels. "Cookie list" is the label of the banner control that opens the list of cookies: use the same translation as that label. While the floating button is on, the sentence "You can change your mind at any time from “%s”." follows this message.
+#: includes/Settings.php:157
+#, php-format
+msgid "We use cookies to run this site and, with your permission, to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose %1$s to allow analytics cookies or %2$s to decline everything that is not essential. A list of all the cookies we use is available under Cookie list."
+msgstr "Nous utilisons des cookies pour faire fonctionner ce site et, avec votre permission, pour mesurer son utilisation. Nous utilisons Google Consent Mode, qui indique aux balises Google ce que vous avez choisi. Choisissez « %1$s » pour autoriser les cookies d’analyse ou « %2$s » pour refuser tout ce qui n’est pas essentiel. La liste de tous les cookies que nous utilisons est disponible sous « Liste des cookies »."
 
-#: includes/Settings.php:61
+#. translators: The default message while no Google ID is set. 1: the label of the Accept button, 2: the label of the Reject button, as the site owner set them. Put them in the quotation marks this language uses around labels. "Cookie list" is the label of the banner control that opens the list of cookies: use the same translation as that label. While the floating button is on, the sentence "You can change your mind at any time from “%s”." follows this message.
+#: includes/Settings.php:154
+#, php-format
+msgid "We use cookies to run this site and, with your permission, optional cookies as well. Choose %1$s to allow optional cookies or %2$s to decline everything that is not essential. A list of all the cookies we use is available under Cookie list."
+msgstr "Nous utilisons des cookies pour faire fonctionner ce site et, avec votre permission, des cookies facultatifs. Choisissez « %1$s » pour autoriser les cookies facultatifs ou « %2$s » pour refuser tout ce qui n’est pas essentiel. La liste de tous les cookies que nous utilisons est disponible sous « Liste des cookies »."
+
+#: includes/Settings.php:83
 msgid "Accept All"
 msgstr "Tout accepter"
 
-#: includes/Settings.php:62
+#: includes/Settings.php:84
 msgid "Reject All"
 msgstr "Tout refuser"
 
-#: includes/Settings.php:63
+#: includes/Settings.php:85
 msgid "Cookie settings"
 msgstr "Paramètres des cookies"
 
-#. translators: %s: the label of the floating button that reopens the banner, as the site owner set it ("Cookie settings" by default). Keep any quotation marks you use around labels in this language.
-#: includes/Settings.php:115
+#. translators: %s: the label of the floating button that reopens the banner, as the site owner set it ("Cookie settings" by default). Put it in the quotation marks this language uses around labels.
+#: includes/Settings.php:137
 #, php-format
-msgid "You can change your mind at any time from %s."
+msgid "You can change your mind at any time from “%s”."
 msgstr "Vous pouvez changer d’avis à tout moment depuis « %s »."
+
+#: includes/SaveMessages.php:50
+msgid "Settings saved, except where a message here says otherwise."
+msgstr ""
+
+#. translators: %s: what the site owner typed, in quotation marks
+#: includes/Settings.php:316
+#, php-format
+msgid "Google Analytics 4 ID: %s was not saved, and no ID is set now. An ID is G- followed by 4 to 16 letters and digits, for example G-ABC1234567."
+msgstr ""
+
+#. translators: %s: what the site owner typed, in quotation marks
+#: includes/Settings.php:320
+#, php-format
+msgid "Tag Manager ID: %s was not saved, and no ID is set now. An ID is GTM- followed by 4 to 12 letters and digits, for example GTM-ABC1234."
+msgstr ""
+
+#. translators: 1: what the site owner typed, in quotation marks, 2: the colour used instead
+#: includes/Settings.php:324
+#, php-format
+msgid "Accent colour: %1$s was not saved, and the colour is %2$s now. A colour is # followed by 3 or 6 of the characters 0-9 and a-f."
+msgstr ""
+
+#. translators: %s: the lines, each in quotation marks. Keep the | signs.
+#: includes/Settings.php:363
+#, php-format
+msgid "Cookie list: not saved, because a line needs a cookie name and exactly five parts, name | category | provider | purpose | duration: %s"
+msgstr ""
+
+#. translators: 1: the category words, for example necessary, analytics, 2: the lines, each in quotation marks
+#: includes/Settings.php:367
+#, php-format
+msgid "Cookie list: not saved, because the second part must be a category word (%1$s): %2$s"
+msgstr ""
+
+#. translators: 1: the category words, for example necessary, analytics, 2: the lines, each in quotation marks
+#: includes/Settings.php:371
+#, php-format
+msgid "Cookie list: saved, but not shown to visitors, because this site has no such category (it has %1$s): %2$s"
+msgstr ""
+
+#. translators: %s: the category words, for example necessary, analytics
+#: includes/Admin.php:87
+#, php-format
+msgid "Category words you can use: %s."
+msgstr ""
+
+#: includes/Admin.php:65
+msgid "Settings"
+msgstr ""
+
+#: includes/Admin.php:91
+msgid "Add-on settings"
+msgstr ""
+
+#: includes/Admin.php:107
+msgid "Banner"
+msgstr ""
+
+#: includes/Admin.php:108
+msgid "Google"
+msgstr ""
+
+#: includes/Admin.php:109
+msgid "Cookies"
+msgstr ""
+
+#: includes/Admin.php:156
+msgid "Bottom left corner"
+msgstr ""
+
+#: includes/Admin.php:157
+msgid "Bottom right corner"
+msgstr ""
+
+#: includes/Admin.php:158
+msgid "Across the bottom"
+msgstr ""
+
+#: includes/Admin.php:171
+msgid "The background of the Accept and Reject buttons, whose text is white. Choose a dark colour, so that the text can be read."
+msgstr ""
+
+#: includes/Admin.php:224
+msgid "Filled in from your site’s privacy policy page. The banner links to it once you press Save Changes."
+msgstr ""
+
+#. translators: 1: the colour, for example #ffcc00, 2: the contrast, for example 1.4, 3: the least contrast, 4.5
+#: includes/Settings.php:350
+#, php-format
+msgid "Accent colour: %1$s was saved, but the white text on the Accept and Reject buttons is hard to read on it. The contrast is %2$s to 1, and text needs at least %3$s to 1. Choose a darker colour."
+msgstr ""
+
+#. translators: The default message while a Google Analytics or Tag Manager ID is set and the banner offers another optional category than Analytics, for example Marketing. 1: the label of the Accept button, 2: the label of the Reject button, as the site owner set them. Put them in the quotation marks this language uses around labels. "Cookie list" is the label of the banner control that opens the list of cookies: use the same translation as that label. While the floating button is on, the sentence "You can change your mind at any time from “%s”." follows this message.
+#: includes/Settings.php:171
+#, php-format
+msgid "We use cookies to run this site and, with your permission, optional cookies as well, for example to measure how it is used. We use Google Consent Mode, which tells Google tags what you have chosen. Choose %1$s to allow optional cookies or %2$s to decline everything that is not essential. A list of all the cookies we use is available under Cookie list."
+msgstr "Nous utilisons des cookies pour faire fonctionner ce site et, avec votre permission, des cookies facultatifs, par exemple pour mesurer son utilisation. Nous utilisons Google Consent Mode, qui indique aux balises Google ce que vous avez choisi. Choisissez « %1$s » pour autoriser les cookies facultatifs ou « %2$s » pour refuser tout ce qui n’est pas essentiel. La liste de tous les cookies que nous utilisons est disponible sous « Liste des cookies »."
+
+#: includes/Admin.php:164
+msgid "The default follows your other settings: the names of your buttons, the categories you offer, and Google only while a Google ID is set. Once you change the text, it stays as you wrote it, so check it when you change those settings. Empty the box and save to go back to the default. Links and bold text are allowed (HTML)."
+msgstr ""
+
+#. translators: 1: setting name, 2: the number that was saved, 3: smallest number, 4: largest number
+#: includes/Settings.php:443
+#, php-format
+msgid "%1$s: %2$d was saved. Enter a whole number from %3$d to %4$d."
+msgstr ""
+
+#. translators: 1: the number that was saved, 2: the higher number it had before
+#: includes/Settings.php:454
+#, php-format
+msgid "Policy version: %1$d was saved, and it was %2$d before. Visitors who made their choice under version %2$d are asked again only when the number is higher than %2$d."
+msgstr ""
+
+#: includes/Admin.php:207
+msgid "The list names Google Analytics’ cookies (_ga), and no Google ID is set above. If your site does not use Google Analytics, delete those lines. If it loads Google Analytics in another way, keep them."
+msgstr ""
+

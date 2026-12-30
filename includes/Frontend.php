@@ -19,6 +19,10 @@ namespace BlueFairy\Consent;
  */
 final class Frontend {
 
+	/**
+	 * The choice cookie's name, and how the name of every site's own cookie
+	 * starts (see cookie_name()).
+	 */
 	public const COOKIE = 'bfc_consent';
 
 	/**
@@ -30,6 +34,18 @@ final class Frontend {
 		add_action( 'wp_footer', [ self::class, 'print_banner' ], 5 );
 		add_shortcode( 'bluefairy_consent_settings', [ self::class, 'shortcode' ] );
 		add_shortcode( 'bluefairy_consent_cookie_list', [ self::class, 'cookie_list_shortcode' ] );
+	}
+
+	/**
+	 * The name of this site's choice cookie. The sites of a subdirectory network
+	 * share one address, so a browser would send them all the same cookie: each
+	 * site but the main one has its number in the name.
+	 */
+	public static function cookie_name(): string {
+		if ( is_multisite() && ! is_subdomain_install() && ! is_main_site() ) {
+			return self::COOKIE . '_' . get_current_blog_id();
+		}
+		return self::COOKIE;
 	}
 
 	/**
@@ -48,7 +64,7 @@ final class Frontend {
 			];
 		}
 		$config = [
-			'cookie'     => self::COOKIE,
+			'cookie'     => self::cookie_name(),
 			'days'       => (int) $settings['cookie_days'],
 			'version'    => (int) $settings['policy_version'],
 			'gpc'        => (bool) $settings['respect_gpc'],
@@ -71,7 +87,7 @@ final class Frontend {
 	 */
 	public static function print_head(): void {
 		$json = wp_json_encode( self::config() );
-		$mode = (string) file_get_contents( BFCONSENT_DIR . 'assets/js/consent-mode.js' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local plugin file.
+		$mode = (string) file_get_contents( BFCONSENT_DIR . Assets::path( 'assets/js/consent-mode.js' ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local plugin file.
 		wp_print_inline_script_tag(
 			'window.bfconsentConfig=' . $json . ";\n" . $mode,
 			[ 'id' => 'bfconsent-mode' ]
@@ -82,11 +98,14 @@ final class Frontend {
 	 * Enqueue the banner script and stylesheet.
 	 */
 	public static function enqueue(): void {
-		wp_enqueue_style( 'bfconsent', BFCONSENT_URL . 'assets/css/consent.css', [], BFCONSENT_VERSION );
+		$css = Assets::path( 'assets/css/consent.css' );
+		wp_enqueue_style( 'bfconsent', BFCONSENT_URL . $css, [], BFCONSENT_VERSION );
+		// The file's place on the server: WordPress may then print a small stylesheet in the page instead of a request for it.
+		wp_style_add_data( 'bfconsent', 'path', BFCONSENT_DIR . $css );
 		wp_add_inline_style( 'bfconsent', '.bfc{--bfc-accent:' . (string) Settings::get( 'accent_color' ) . '}' );
 		wp_enqueue_script(
 			'bfconsent',
-			BFCONSENT_URL . 'assets/js/consent.js',
+			BFCONSENT_URL . Assets::path( 'assets/js/consent.js' ),
 			[],
 			BFCONSENT_VERSION,
 			[
@@ -130,6 +149,7 @@ final class Frontend {
 
 		$html  = '<div id="bfc-banner" class="bfc bfc--' . esc_attr( $position ) . '" role="region" aria-labelledby="bfc-title" hidden>';
 		$html .= '<h2 id="bfc-title" class="bfc-title" tabindex="-1">' . esc_html( (string) $s['title'] ) . '</h2>';
+		$html .= self::current_choice_html();
 		$html .= '<p class="bfc-message">' . wp_kses( (string) $s['message'], Settings::allowed_html() ) . $privacy . '</p>';
 		$html .= '<details class="bfc-cookies"><summary>' . esc_html__( 'Cookie list', 'bluefairy-consent' ) . '</summary>' . self::cookie_table() . '</details>';
 		$html .= $body;
@@ -144,7 +164,28 @@ final class Frontend {
 				. '<svg aria-hidden="true" focusable="false" width="22" height="22" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5zm-3.5 7a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm2 6a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm5 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/></svg>'
 				. '</button>';
 		}
+		// Empty until the script puts the words in after a choice: a screen reader reads out a status when it changes.
+		/* translators: Read out by screen readers right after the visitor presses Accept, Reject or Save. */
+		$html .= '<div class="bfc-status" role="status" data-bfc-saved="' . esc_attr__( 'Your cookie choice was saved.', 'bluefairy-consent' ) . '"></div>';
 		return $html;
+	}
+
+	/**
+	 * The row for a visitor who has already chosen: what they allow now, and a
+	 * Close button. Printed hidden and without a choice, the same for everyone;
+	 * the script fills it in and shows it.
+	 */
+	private static function current_choice_html(): string {
+		/* translators: Shown to a visitor who reopens the cookie banner. %s: the categories they allow now, separated by commas, for example "Necessary, Analytics". */
+		$some = __( 'You allow these cookies: %s.', 'bluefairy-consent' );
+		$html = '<div class="bfc-now" hidden><p class="bfc-now__text" data-bfc-some="' . esc_attr( $some ) . '"'
+			. ' data-bfc-none="' . esc_attr__( 'You allow only the necessary cookies.', 'bluefairy-consent' ) . '"'
+			. ' data-bfc-separator="' . esc_attr( wp_get_list_item_separator() ) . '"';
+		foreach ( Categories::all() as $slug => $category ) {
+			$html .= ' data-bfc-label-' . esc_attr( $slug ) . '="' . esc_attr( $category['label'] ) . '"';
+		}
+		/* translators: Button that closes the cookie banner and leaves the visitor's choice as it is. */
+		return $html . '></p><button type="button" class="bfc-close" data-bfc-action="close">' . esc_html__( 'Close', 'bluefairy-consent' ) . '</button></div>';
 	}
 
 	/**
@@ -169,7 +210,7 @@ final class Frontend {
 		$categories = Categories::all();
 		$rows       = [
 			[
-				'name'     => self::COOKIE,
+				'name'     => self::cookie_name(),
 				'category' => 'necessary',
 				'provider' => __( 'This site', 'bluefairy-consent' ),
 				'purpose'  => __( 'Remembers your cookie choice', 'bluefairy-consent' ),
@@ -187,17 +228,34 @@ final class Frontend {
 
 	/**
 	 * The cookie table (banner and shortcode).
+	 *
+	 * On a page the table has a caption, and on a phone each cookie is a block
+	 * with one line per column. Browsers stop treating a table laid out that
+	 * way as a table, so its parts say what they are (role), and each cell
+	 * carries its column's name for the stylesheet to show.
+	 *
+	 * @param string $caption Caption, for the table on a page; '' for the one in the banner.
 	 */
-	public static function cookie_table(): string {
+	public static function cookie_table( string $caption = '' ): string {
 		$categories = Categories::all();
-		$html       = '<table class="bfc-cookie-table"><thead><tr>';
-		foreach ( [ __( 'Cookie', 'bluefairy-consent' ), __( 'Category', 'bluefairy-consent' ), __( 'Provider', 'bluefairy-consent' ), __( 'Purpose', 'bluefairy-consent' ), __( 'Duration', 'bluefairy-consent' ) ] as $head ) {
-			$html .= '<th scope="col">' . esc_html( $head ) . '</th>';
+		$heads      = [ __( 'Cookie', 'bluefairy-consent' ), __( 'Category', 'bluefairy-consent' ), __( 'Provider', 'bluefairy-consent' ), __( 'Purpose', 'bluefairy-consent' ), __( 'Duration', 'bluefairy-consent' ) ];
+		$on_page    = '' !== $caption;
+		$role       = static fn( string $name ): string => $on_page ? ' role="' . $name . '"' : '';
+
+		$html  = '<table class="bfc-cookie-table"' . $role( 'table' ) . '>' . ( $on_page ? '<caption>' . esc_html( $caption ) . '</caption>' : '' );
+		$html .= '<thead' . $role( 'rowgroup' ) . '><tr' . $role( 'row' ) . '>';
+		foreach ( $heads as $head ) {
+			$html .= '<th scope="col"' . $role( 'columnheader' ) . '>' . esc_html( $head ) . '</th>';
 		}
-		$html .= '</tr></thead><tbody>';
+		$html .= '</tr></thead><tbody' . $role( 'rowgroup' ) . '>';
 		foreach ( self::cookies() as $c ) {
 			$label = $categories[ $c['category'] ]['label'] ?? $c['category'];
-			$html .= '<tr><td><code>' . esc_html( $c['name'] ) . '</code></td><td>' . esc_html( $label ) . '</td><td>' . esc_html( $c['provider'] ) . '</td><td>' . esc_html( $c['purpose'] ) . '</td><td>' . esc_html( $c['duration'] ) . '</td></tr>';
+			$cells = [ '<code>' . esc_html( $c['name'] ) . '</code>', esc_html( $label ), esc_html( $c['provider'] ), esc_html( $c['purpose'] ), esc_html( $c['duration'] ) ];
+			$html .= '<tr' . $role( 'row' ) . '>';
+			foreach ( $cells as $i => $cell ) {
+				$html .= '<td' . $role( 'cell' ) . ( $on_page ? ' data-bfc-head="' . esc_attr( $heads[ $i ] ) . '"' : '' ) . '>' . $cell . '</td>';
+			}
+			$html .= '</tr>';
 		}
 		return $html . '</tbody></table>';
 	}
@@ -206,6 +264,7 @@ final class Frontend {
 	 * [bluefairy_consent_cookie_list] — the cookie table, for a privacy policy page.
 	 */
 	public static function cookie_list_shortcode(): string {
-		return '<div class="bfc-cookie-list">' . self::cookie_table() . '</div>';
+		/* translators: Caption of the cookie table on a page, for example the privacy policy. */
+		return '<div class="bfc-cookie-list">' . self::cookie_table( __( 'Cookies used on this site', 'bluefairy-consent' ) ) . '</div>';
 	}
 }

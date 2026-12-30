@@ -79,6 +79,22 @@ final class FrontendTest extends TestCase {
 		$this->assertArrayNotHasKey( 'label', $config['categories']['analytics'] );
 	}
 
+	/**
+	 * Planted break: in cookie_name() put `return self::COOKIE;` first; "a
+	 * subsite has its own" goes red.
+	 */
+	public function test_each_site_of_a_subdirectory_network_has_its_own_choice_cookie(): void {
+		$this->assertSame( 'bfc_consent', Frontend::cookie_name(), 'a single site' );
+		$GLOBALS['bfct']['multisite'] = true;
+		$this->assertSame( 'bfc_consent', Frontend::cookie_name(), 'the main site' );
+		switch_to_blog( 7 );
+		$this->assertSame( 'bfc_consent_7', Frontend::cookie_name(), 'a subsite has its own' );
+		$this->assertSame( 'bfc_consent_7', Frontend::config()['cookie'], 'the scripts use it' );
+		$this->assertSame( 'bfc_consent_7', Frontend::cookies()[0]['name'], 'the Cookie list names it' );
+		$GLOBALS['bfct']['subdomains'] = true;
+		$this->assertSame( 'bfc_consent', Frontend::cookie_name(), 'a site with an address of its own' );
+	}
+
 	public function test_config_filter_garbage_falls_back(): void {
 		add_filter( 'bfconsent_config', static fn() => null );
 		$this->assertSame( 'bfc_consent', Frontend::config()['cookie'] );
@@ -128,6 +144,39 @@ final class FrontendTest extends TestCase {
 		$this->assertGreaterThan( strpos( $html, 'data-bfc-action="reject"' ), strpos( $html, 'action-hook' ) );
 		$this->assertStringNotContainsString( 'bfc-reopen', $html );
 		$this->assertStringContainsString( 'bfc--bottom"', $html );
+	}
+
+	/**
+	 * Planted break: in current_choice_html() take ` hidden` off the row; the
+	 * first assertion goes red.
+	 */
+	public function test_banner_has_a_hidden_row_with_the_current_choice_and_a_close_button(): void {
+		add_filter( 'bfconsent_test_gettext', static fn( string $t ): string => 'Close' === $t ? 'Zu & weg' : $t );
+		add_filter(
+			'bfconsent_categories',
+			static function ( array $c ): array {
+				$c['marketing'] = [ 'label' => 'Ads "and" more' ];
+				return $c;
+			}
+		);
+		$html = Frontend::banner_html();
+		$this->assertStringContainsString( '</h2><div class="bfc-now" hidden><p class="bfc-now__text" data-bfc-some="You allow these cookies: %s."', $html );
+		$this->assertStringContainsString( ' data-bfc-none="You allow only the necessary cookies."', $html );
+		$this->assertStringContainsString( ' data-bfc-separator=", "', $html );
+		$this->assertStringContainsString( ' data-bfc-label-necessary="Necessary" data-bfc-label-analytics="Analytics" data-bfc-label-marketing="Ads &quot;and&quot; more"></p>', $html );
+		$this->assertStringContainsString( '<button type="button" class="bfc-close" data-bfc-action="close">Zu &amp; weg</button></div>', $html );
+	}
+
+	/**
+	 * Planted break: in banner_html() delete the bfc-status line, or put the
+	 * words in the element's text; the first or the second assertion goes red.
+	 */
+	public function test_banner_is_followed_by_an_empty_status_with_translated_words(): void {
+		add_filter( 'bfconsent_test_gettext', static fn( string $t ): string => 'Your cookie choice was saved.' === $t ? 'Gespeichert "so"' : $t );
+		$html = Frontend::banner_html();
+		$this->assertSame( 1, substr_count( $html, 'role="status"' ) );
+		$this->assertStringEndsWith( '<div class="bfc-status" role="status" data-bfc-saved="Gespeichert &quot;so&quot;"></div>', $html );
+		$this->assertLessThan( strpos( $html, 'bfc-status' ), strpos( $html, 'data-bfc-action="accept"' ), 'outside the banner, which is hidden when the words go in' );
 	}
 
 	public function test_banner_escapes_the_title(): void {
@@ -231,14 +280,22 @@ final class FrontendTest extends TestCase {
 		$this->assertStringContainsString( '<td><code>bfc_consent</code></td><td>Necessary</td>', $html );
 	}
 
-	public function test_cookie_list_shortcode_wraps_the_table(): void {
+	/**
+	 * Planted break: in cookie_list_shortcode() call cookie_table() without a
+	 * caption; the first assertion goes red.
+	 */
+	public function test_cookie_list_shortcode_has_a_caption_roles_and_the_column_name_in_each_cell(): void {
+		add_filter( 'bfconsent_test_gettext', static fn( string $t ): string => 'Cookies used on this site' === $t ? 'Unsere <Cookies>' : ( 'Purpose' === $t ? 'Zweck "so"' : $t ) );
+		update_option( Settings::OPTION, [ 'cookie_list' => '_ga|analytics|Google|Counts visitors|2 years' ] );
 		$html = Frontend::cookie_list_shortcode();
-		$this->assertStringStartsWith( '<div class="bfc-cookie-list"><table class="bfc-cookie-table">', $html );
+		$this->assertStringStartsWith( '<div class="bfc-cookie-list"><table class="bfc-cookie-table" role="table"><caption>Unsere &lt;Cookies&gt;</caption><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Cookie</th>', $html );
+		$this->assertStringContainsString( '</tr></thead><tbody role="rowgroup"><tr role="row"><td role="cell" data-bfc-head="Cookie"><code>bfc_consent</code></td>', $html );
+		$this->assertStringContainsString( '<td role="cell" data-bfc-head="Cookie"><code>_ga</code></td><td role="cell" data-bfc-head="Category">Analytics</td><td role="cell" data-bfc-head="Provider">Google</td><td role="cell" data-bfc-head="Zweck &quot;so&quot;">Counts visitors</td><td role="cell" data-bfc-head="Duration">2 years</td></tr></tbody></table></div>', $html );
 	}
 
 	public function test_banner_contains_the_cookie_list_disclosure(): void {
 		$html = Frontend::banner_html();
-		$this->assertStringContainsString( '<details class="bfc-cookies"><summary>Cookie list</summary><table class="bfc-cookie-table">', $html );
+		$this->assertStringContainsString( '<details class="bfc-cookies"><summary>Cookie list</summary><table class="bfc-cookie-table"><thead><tr><th scope="col">Cookie</th>', $html );
 		$this->assertLessThan( strpos( $html, 'bfc-actions' ), strpos( $html, 'bfc-cookies' ) );
 	}
 }

@@ -41,7 +41,7 @@
 	box-shadow: 0 10px 30px rgba(0, 0, 0, .18);
 	padding: 20px;
 }
-#bfc-banner[hidden], .bfc-reopen[hidden], .bfc-spacer[hidden], .bfc-reopen-room[hidden] { display: none; }
+#bfc-banner[hidden], .bfc-now[hidden], .bfc-reopen[hidden], .bfc-spacer[hidden], .bfc-reopen-room[hidden] { display: none; }
 /* A narrow portrait window (a phone held upright) is tall enough for the
    whole banner; only keep a strip of page above it (WPMAP-543). */
 @media (orientation: portrait) and (min-height: 481px) {
@@ -61,6 +61,27 @@
 .bfc-title:focus { outline: none; }
 .bfc-message { margin: 0 0 16px; color: var(--bfc-muted); }
 .bfc-message a, .bfc-privacy { color: var(--bfc-accent); text-decoration: underline; }
+#bfc-banner a:focus-visible { outline: 3px solid var(--bfc-fg); outline-offset: 2px; }
+/* For a visitor who has chosen: what they allow now, and Close. Plainer than
+   Accept and Reject, and below the title, never over it. */
+.bfc-now { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
+.bfc-now__text { flex: 1 1 0; min-width: 0; margin: 0; overflow-wrap: anywhere; color: var(--bfc-fg); }
+.bfc-close {
+	flex: none;
+	min-width: 44px;
+	min-height: 44px;
+	margin: 0;
+	padding: 6px 12px;
+	font: inherit;
+	font-weight: 400;
+	color: var(--bfc-fg);
+	background: transparent;
+	border: 1px solid var(--bfc-muted);
+	border-radius: 6px;
+	cursor: pointer;
+}
+.bfc-close:hover { text-decoration: underline; }
+.bfc-close:focus-visible { outline: 3px solid var(--bfc-fg); outline-offset: 2px; }
 .bfc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .bfc-btn {
 	flex: 1 1 0;
@@ -75,9 +96,17 @@
 	border-radius: 6px;
 	cursor: pointer;
 }
-.bfc-btn:hover { filter: brightness(1.08); }
-.bfc-btn:focus-visible, .bfc-reopen:focus-visible, .bfc-settings-link:focus-visible {
+/* Not a lighter button: its white text must stay as easy to read. */
+.bfc-btn:hover { text-decoration: underline; }
+.bfc-btn:focus-visible, .bfc-reopen:focus-visible {
 	outline: 3px solid var(--bfc-fg);
+	outline-offset: 2px;
+}
+/* The shortcode's button sits in the page's own text, outside .bfc where the
+   plugin's colours are defined: its ring takes the colour of that text, so it
+   shows on a light and on a dark background. */
+.bfc-settings-link:focus-visible {
+	outline: 3px solid currentColor;
 	outline-offset: 2px;
 }
 .bfc-reopen {
@@ -96,6 +125,9 @@
 	place-items: center;
 }
 .bfc-reopen.bfc--bottom { left: 16px; }
+/* The button lies on the page, whose colour is not known: a dark ring between
+   two light ones, so one of them shows on any page. */
+.bfc-reopen:focus-visible { box-shadow: 0 0 0 8px var(--bfc-bg); }
 .bfc-settings-link {
 	background: none;
 	border: 0;
@@ -105,6 +137,16 @@
 	text-decoration: underline;
 	cursor: pointer;
 }
+/* A theme's own button:hover, button:focus or button:active must not change
+   these colours: it knows nothing of the text or the background it would meet
+   here. The selectors outweigh such a rule, also one with a class or two of the
+   theme's in front (hence a class written more than once). */
+#bfc-banner .bfc-btn:is(:hover, :focus, :active) { color: #fff; background: var(--bfc-accent); border-color: var(--bfc-accent); }
+#bfc-banner .bfc-close:is(:hover, :focus, :active) { color: var(--bfc-fg); background: transparent; border-color: var(--bfc-muted); }
+.bfc.bfc-reopen.bfc-reopen:is(:hover, :focus, :active) { color: var(--bfc-accent); background: var(--bfc-bg); border-color: var(--bfc-line); }
+.bfc-settings-link.bfc-settings-link.bfc-settings-link:is(:hover, :focus, :active) { color: inherit; background: none; }
+/* Read out by screen readers after a choice, never drawn. Fixed, so it takes no room at the end of the page. */
+.bfc-status { position: fixed; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (prefers-reduced-motion: no-preference) {
 	#bfc-banner { animation: bfc-in .2s ease-out; }
 	@keyframes bfc-in { from { opacity: 0; } to { opacity: 1; } }
@@ -116,6 +158,22 @@
 .bfc-cookies table, .bfc-cookie-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
 /* start, not left: on a right-to-left site the cells read from the right (WPMAP-589). */
 .bfc-cookie-table th, .bfc-cookie-table td { text-align: start; padding: 4px 6px; border-bottom: 1px solid var(--bfc-line); vertical-align: top; }
+/* The cookie table on a page ([bluefairy_consent_cookie_list]) sits in the
+   page's own text, outside .bfc where the plugin's colours are defined: its
+   lines take the colour of that text. */
+.bfc-cookie-list { position: relative; overflow-x: auto; }
+.bfc-cookie-list .bfc-cookie-table { font-size: .875em; }
+.bfc-cookie-list .bfc-cookie-table caption { padding: 4px 6px; font-weight: 600; text-align: start; }
+.bfc-cookie-list .bfc-cookie-table th, .bfc-cookie-list .bfc-cookie-table td { padding: 6px; border: 0; border-bottom: 1px solid currentColor; }
+/* On a phone each cookie is a block, one line per column, so nobody has to
+   scroll sideways. The column headings stay for screen readers. */
+@media (max-width: 600px) {
+	.bfc-cookie-list .bfc-cookie-table, .bfc-cookie-list .bfc-cookie-table :is(caption, tbody, tr, td) { display: block; }
+	.bfc-cookie-list .bfc-cookie-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+	.bfc-cookie-list .bfc-cookie-table tr { padding: 8px 0; border-bottom: 1px solid currentColor; }
+	.bfc-cookie-list .bfc-cookie-table td { padding: 2px 6px; border: 0; overflow-wrap: anywhere; }
+	.bfc-cookie-list .bfc-cookie-table td::before { content: attr(data-bfc-head) ": "; content: attr(data-bfc-head) ": " / ""; font-weight: 600; }
+}
 /* Short screens: a phone held sideways, or 400% zoom of a desktop window (WPMAP-543). */
 @media (max-height: 480px) {
 	#bfc-banner { bottom: 8px; width: calc(100% - 16px); padding: 12px 14px; }
@@ -139,9 +197,19 @@
 	#bfc-banner .bfc-title { font-size: 16px; margin-bottom: 4px; }
 	#bfc-banner .bfc-message { font-size: 13px; line-height: 1.45; margin-bottom: 8px; }
 	#bfc-banner .bfc-cookies { margin-bottom: 8px; }
+	#bfc-banner .bfc-now { margin-bottom: 6px; font-size: 13px; line-height: 1.45; }
+	#bfc-banner .bfc-close { min-height: 36px; padding: 4px 10px; }
 	#bfc-banner .bfc-actions { gap: 6px; }
 	#bfc-banner .bfc-btn { flex: 1 1 auto; min-width: auto; min-height: 36px; padding: 6px 8px; font-size: 13px; }
 	/* The opened Cookie list too (12px elsewhere); the cookie names' monospace
 	   would otherwise be drawn smaller than the cells around it. */
 	#bfc-banner .bfc-cookies table, #bfc-banner .bfc-cookie-table, #bfc-banner .bfc-cookie-table code { font-size: 13px; }
+}
+/* Windows High Contrast and other forced colours change the text but keep the
+   banner's scroll shadows, which are made of its light background: drop them. They
+   also drop the line that says there is more below, a shadow too: draw a border.
+   The buttons and focus outlines keep their edges without help. */
+@media (forced-colors: active) {
+	#bfc-banner { background: Canvas; }
+	#bfc-banner.bfc--more { border-bottom: 3px solid Highlight; }
 }
