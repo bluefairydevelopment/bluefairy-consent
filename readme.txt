@@ -75,12 +75,9 @@ Its settings: your banner texts, IDs, Cookie list and every other choice under S
 
 = Which versions is it tested on? =
 
-Version 1.3.1 was tested in a real browser on:
+Version 1.3.1 was tested in a real browser on WordPress 7.2 with WooCommerce 11.0.1, on PHP 8.1, 8.3 and 8.5: the full test suite on each.
 
-* WordPress 7.2 with WooCommerce 11.0.1, on PHP 8.1, 8.3 and 8.5.
-* WordPress 6.6.12 with WooCommerce 9.8.5, on PHP 8.3.
-
-The full test suite ran on each. The browsers are Chromium, the engine of Chrome and Edge, for every test, and WebKit, the engine of Safari, for what visitors see. The plugin needs WordPress 6.6 and PHP 8.1 or later; WooCommerce is optional. Versions that are not in this list were not tested with this release.
+The browsers are Chromium, the engine of Chrome and Edge, for every test, and WebKit, the engine of Safari, for what visitors see. The plugin needs WordPress 6.6 and PHP 8.1 or later; WooCommerce is optional. Versions that are not in this list were not tested with this release.
 
 = Where is the readable source of the minified files? =
 
