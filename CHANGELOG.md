@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.1 - unreleased
+## 1.3.1 - 2026-12-29
 
 - **Clear the page cache after updating.** Pages it holds from before the update still work the old way. On networks with sites in subfolders each site has its own choice from this version, and visitors of those sites, except the main one, are asked once more (WPMAP-595).
 - Right-to-left sites (WPMAP-589): the Cookie list's cells are aligned to the reading start (`text-align: start`, was `left`), so on a site in Arabic, Hebrew or another right-to-left language they read from the right. The banner's Position keeps naming a screen corner: bottom-left stays at the left.
