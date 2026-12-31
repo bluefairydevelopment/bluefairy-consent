@@ -89,6 +89,10 @@ In the plugin, beside each one: `assets/js/consent.js` for `consent.min.js`, `as
 
 == Changelog ==
 
+= Unreleased =
+* Speed plugins: when one runs the plugin's script before its settings, the script now waits for them, so Accept All works on that page too.
+* Screen readers: when a choice is made in a modal dialog, such as a lightbox with a video, the words that say it was saved are now put in that dialog.
+
 = 1.3.1 =
 * Clear your page cache after updating: pages it holds from before the update still work the old way.
 * Short windows and zoom: the banner now takes at most half of a short browser window (a phone held sideways, or a browser zoomed to 400%), and on taller windows always leaves room for the page above it; the rest of the banner scrolls. While it is open, links you reach with the Tab key are scrolled clear of it.

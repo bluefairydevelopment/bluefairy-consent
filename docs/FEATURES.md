@@ -49,7 +49,7 @@ The banner never covers the whole page, however small the window or however far 
 
 ## Keyboard and screen readers
 
-- **After a choice, focus goes back to where the visitor was.** It returns to the link or button that opened the banner. If the banner opened by itself, or that link is no longer on the page, it goes to the floating settings button. With the floating button off it goes to the page's main content, or to the first heading that can be seen, so the next press of Tab continues there. This is also so for a visitor who uses a mouse, in every browser. A screen reader says "Your cookie choice was saved."
+- **After a choice, focus goes back to where the visitor was.** It returns to the link or button that opened the banner. If the banner opened by itself, or that link is no longer on the page, it goes to the floating settings button. With the floating button off it goes to the page's main content, or to the first heading that can be seen, so the next press of Tab continues there. This is also so for a visitor who uses a mouse, in every browser. A screen reader says "Your cookie choice was saved." When the choice is made in a modal dialog of your page, such as a lightbox with a video, those words are put in that dialog.
 - **The banner does not interrupt typing.** When it opens by itself, a form field the visitor is typing in keeps focus. If nothing on the page has focus, the first press of Tab goes to the banner.
 - **The floating button's focus ring shows on any page.** It is dark and light, so it can be seen on light and dark designs.
 - **Buttons stay easy to read.** A theme that gives all buttons other colours under the mouse, with keyboard focus or while they are pressed does not change the colours of this plugin's buttons. Your accent colour applies in every state.
@@ -88,6 +88,8 @@ A browser that sends Global Privacy Control is treated as Reject All, without sh
 The server sends the same HTML to every visitor; the browser decides what to show and what to load. Cloudflare and caching plugins can cache your pages as usual.
 
 The plugin sends its scripts and stylesheet in minified copies, so they load faster (`consent.min.js` beside `consent.js`). The readable files are in the plugin too. If a copy is missing, the readable file is sent; developers get the readable ones with `SCRIPT_DEBUG` on. After you update the plugin, clear your page cache: pages it holds from before the update still work the old way.
+
+**Speed plugins.** Some delay scripts until the visitor's first movement and then run them in an order of their own. When the plugin's script (`bfconsent`) runs before its settings (`bfconsent-mode`), it waits for them: until they are there nothing loads and the banner does not show, and then both work as usual. The banner still comes later than on other pages, because it comes only after the visitor's first movement. It is better to leave both scripts out of the delay.
 
 **Networks with sites in subfolders.** From version 1.3.1 each site of such a network (`example.com/shop/`, `example.com/blog/`) has its own choice. Before, a choice made on one site counted on all of them. Visitors of those sites, except the main one, are asked once more after the update.
 

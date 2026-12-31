@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The script waits for its settings when a speed plugin runs them after it (WPMAP-677). Before, it then knew no categories, and Accept All and the buttons of BlueFairy Consent Pro's placeholders allowed nothing on that page. Until the settings are there nothing loads and there is no banner; if they never come, it stays that way, without a script error. When it starts late it sends a `load` event from the page's root element, for an add-on that waits for `window.BFConsent`. On a page where the settings come first nothing changes.
+- When a choice is made in a modal dialog of the page, such as a lightbox with a video, "Your cookie choice was saved." is put in that dialog (WPMAP-650). Before, it was put in the page behind it, which a browser takes away from screen readers while a modal dialog is open.
+
 ## 1.3.1 - 2026-12-29
 
 - **Clear the page cache after updating.** Pages it holds from before the update still work the old way. On networks with sites in subfolders each site has its own choice from this version, and visitors of those sites, except the main one, are asked once more (WPMAP-595).
