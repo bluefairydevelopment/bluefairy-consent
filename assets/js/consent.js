@@ -1380,21 +1380,51 @@
 		return ! el || el === document.body || el === document.documentElement;
 	}
 
+	// The copy of the status in an open modal dialog, else null.
+	var inDialog = null;
+
+	/** The modal dialog on top, else null. While one is open, a screen reader hears nothing from the page around it. */
+	function topDialog() {
+		try {
+			var open = document.querySelectorAll( 'dialog:modal' );
+			// A press, and focus, can only be in the one on top.
+			var el = pressed() || document.activeElement;
+			return ( el && el.closest( 'dialog:modal' ) ) || open[ open.length - 1 ] || null;
+		} catch ( e ) {
+			// A browser that does not know :modal.
+			return null;
+		}
+	}
+
+	function leaveDialog() {
+		if ( inDialog ) {
+			inDialog.remove();
+			inDialog = null;
+		}
+	}
+
 	/**
 	 * Tell screen readers that the choice was saved, or (no argument) take the
 	 * words away. They go in a moment later: a status is read out only when it
-	 * changes, and focus moves first.
+	 * changes, and focus moves first. With a modal dialog open they go into a
+	 * copy of the status in it, which goes when the dialog closes.
 	 */
 	function saySaved( saved ) {
-		var status = document.querySelector( '.bfc-status' );
 		window.clearTimeout( sayTimer );
+		leaveDialog();
+		var status = document.querySelector( '.bfc-status' );
 		if ( ! status ) {
 			return;
 		}
 		status.textContent = '';
 		if ( saved ) {
+			var dialog = topDialog();
+			if ( dialog ) {
+				inDialog = dialog.appendChild( status.cloneNode() );
+				dialog.addEventListener( 'close', leaveDialog, { once: true } );
+			}
 			sayTimer = window.setTimeout( function () {
-				status.textContent = status.getAttribute( 'data-bfc-saved' ) || '';
+				( inDialog && inDialog.isConnected ? inDialog : status ).textContent = status.getAttribute( 'data-bfc-saved' ) || '';
 			}, 150 );
 		}
 	}
