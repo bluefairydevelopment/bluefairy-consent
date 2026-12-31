@@ -31,10 +31,31 @@
  *   choice and no GPC signal, just before the banner opens. An add-on that
  *   calls preventDefault() takes over: it must call open() or applyDefault().
  */
-( function () {
+( function begin() {
 	'use strict';
 
-	var cfg = window.bfconsentConfig || {};
+	// A speed plugin can run the settings (bfconsent-mode) after this script. Without them no category is known: wait
+	// until a script, or else the page, has loaded and they are there.
+	if ( ! window.bfconsentConfig ) {
+		var look = function () {
+			if ( ! window.bfconsentConfig ) {
+				return;
+			}
+			document.removeEventListener( 'load', look, true );
+			window.removeEventListener( 'load', look );
+			// An add-on can wait for the same load: it listens first, then this script starts.
+			window.setTimeout( function () {
+				begin();
+				// One that waits for window.BFConsent looks again when something has loaded.
+				document.documentElement.dispatchEvent( new Event( 'load' ) );
+			} );
+		};
+		document.addEventListener( 'load', look, true );
+		window.addEventListener( 'load', look );
+		return;
+	}
+
+	var cfg = window.bfconsentConfig;
 	var cats = cfg.categories || {};
 	var COOKIE = cfg.cookie || 'bfc_consent';
 	// The Google scripts asked for on this page (loadTag).
