@@ -404,7 +404,19 @@ msgid "The background of the Accept and Reject buttons, whose text is white, and
 msgstr ""
 
 #. translators: %s: "Cookie list", the name of a setting, as a link to it
-#: includes/Admin.php:128
+#: includes/Admin.php:136
 #, php-format
-msgid "Fill in the %s with every cookie your site sets: the banner tells visitors that it lists them all. This hint goes once you have saved a list of your own."
+msgid "Fill in the %s with every cookie your site sets: the banner tells visitors that it lists them all. This hint goes once you have saved a list of your own, or have ticked the box below the list to say that nothing is missing."
+msgstr ""
+
+#: includes/Admin.php:274
+msgid "Nothing is missing"
+msgstr ""
+
+#: includes/Admin.php:275
+msgid "The Cookie list as it is now names every cookie my site sets."
+msgstr ""
+
+#: includes/Admin.php:275
+msgid "Tick this if you have nothing to add: the hint at the top of this screen goes. The list is not fixed by it; it goes on following your Google IDs and the language of your site."
 msgstr ""

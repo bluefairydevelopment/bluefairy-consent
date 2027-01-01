@@ -91,7 +91,7 @@ In the plugin, beside each one: `assets/js/consent.js` for `consent.min.js`, `as
 == Changelog ==
 
 = Unreleased =
-* Settings > Consent: a hint at the top until you have saved a Cookie list of your own.
+* Settings > Consent: a hint at the top until you have saved a Cookie list of your own, or have ticked Nothing is missing because the default list is complete.
 * Settings > Consent: with the floating button off, a warning when neither your home page nor your privacy policy page has another way back to the banner.
 * Settings > Consent: the accent colour has WordPress's colour picker, and the floating button, its text and the accent colour say what they are for.
 * A choice made in another tab now counts on a page that is still open as soon as the visitor comes back to it. Before, Google Analytics went on measuring there until the page was loaded again.
@@ -102,7 +102,7 @@ In the plugin, beside each one: `assets/js/consent.js` for `consent.min.js`, `as
 * Hello Elementor and Twenty Twenty-One: the banner's buttons, Close and the floating button now have your accent colour and the plugin's look also when nobody touches them, unless you have set button styles in Elementor's Site Settings or in CSS of your own. Before, these themes gave them their own colours until the mouse was on them. If you liked the theme's colours better, set the accent colour or add CSS of your own. The "Cookie settings" button of the shortcode now looks like a link in your text there, as on other themes, no longer like a button of the theme.
 * Screen readers: when a choice is made in a modal dialog, such as a lightbox with a video, the words that say it was saved are now put in that dialog.
 * "Cookie settings" pressed in a modal dialog now opens the banner on top of that dialog, where it can be used, not behind it. The dialog stays open.
-* Accept All and Reject All are now always side by side and exactly as large as each other, in every language, on every screen and with enlarged text. Before, on phones the one with the longer words was a little wider, and with large text they could stand one above the other. With BlueFairy Consent Pro, Customize now comes before them, and with Customize open there are two rows of two buttons, all four as wide.
+* Accept All and Reject All are now side by side and exactly as large as each other, in every language and on every screen. On a phone with much larger text, where a long word would be split, each button has a row of its own, all of the same width. Before, on phones the one with the longer words was a little wider, and with large text they could stand one above the other. With BlueFairy Consent Pro, Customize now comes before them, and with Customize open there are two rows of two buttons, all four as wide.
 * The open banner now stands above a bar, a chat button or a "Call us" button that your theme or a plugin keeps at the bottom of the screen. Before, it covered them.
 * Sites in Austrian, Swiss or formal German, Canadian French, Mexican Spanish and the like now get the German, French or Spanish texts. Before, they got the English ones. A translation of your own still wins. German addresses visitors with Sie.
 * The default Cookie list says in the site language what Google Analytics' cookies are for and how long they stay. Before, those words were English.
