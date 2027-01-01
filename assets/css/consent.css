@@ -83,9 +83,13 @@
 .bfc-close:hover { text-decoration: underline; }
 .bfc-close:focus-visible { outline: 3px solid var(--bfc-fg); outline-offset: 2px; }
 .bfc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Reject and Accept: two columns of the same width, whatever their words. Beside one more button, three of the same
+   width; the 8px is the gap between the two. They take a row of their own when the three would be too narrow. */
+.bfc-choice { flex: 2 1 8px; min-width: min(15.2em, 100%); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: inherit; }
 .bfc-btn {
 	flex: 1 1 0;
 	min-width: 110px;
+	overflow-wrap: break-word;
 	min-height: 44px;
 	padding: 10px 14px;
 	font: inherit;
@@ -96,6 +100,10 @@
 	border-radius: 6px;
 	cursor: pointer;
 }
+.bfc-choice .bfc-btn { min-width: 0; }
+/* Two more buttons (Consent Pro's Customize and Save, while Customize is open): two rows of two, all four as wide. */
+#bfc-banner .bfc-actions > .bfc-btn:not([hidden]):is([aria-expanded="true"], .bfc-btn:not([hidden]) ~ .bfc-btn) { flex: 1 1 40%; min-width: 0; }
+#bfc-banner .bfc-actions > .bfc-btn:not([hidden]) ~ .bfc-btn:not([hidden]) ~ .bfc-choice { flex-basis: 100%; }
 /* Not a lighter button: its white text must stay as easy to read. */
 .bfc-btn:hover { text-decoration: underline; }
 .bfc-btn:focus-visible, .bfc-reopen:focus-visible {
@@ -188,8 +196,8 @@
    Nothing is cut: the message stays whole, text (the opened Cookie list
    included) is 13px or more, the title 16px, every
    button at least 36px tall (WCAG 2.5.8 asks for 24). The buttons share a
-   row while they fit and keep their reading order; one that does not fit
-   takes the next row. */
+   row while they fit; when they do not, Reject and Accept have the last row
+   to themselves. */
 @media (orientation: portrait) and (max-width: 480px) {
 	#bfc-banner { bottom: 8px; width: calc(100% - 16px); padding: 10px 12px; }
 	#bfc-banner.bfc--bottom-left { left: 8px; }
@@ -200,7 +208,9 @@
 	#bfc-banner .bfc-now { margin-bottom: 6px; font-size: 13px; line-height: 1.45; }
 	#bfc-banner .bfc-close { min-height: 36px; padding: 4px 10px; }
 	#bfc-banner .bfc-actions { gap: 6px; }
+	#bfc-banner .bfc-choice { flex: 2 1 auto; min-width: 0; }
 	#bfc-banner .bfc-btn { flex: 1 1 auto; min-width: auto; min-height: 36px; padding: 6px 8px; font-size: 13px; }
+	#bfc-banner .bfc-choice .bfc-btn { min-width: 0; }
 	/* The opened Cookie list too (12px elsewhere); the cookie names' monospace
 	   would otherwise be drawn smaller than the cells around it. */
 	#bfc-banner .bfc-cookies table, #bfc-banner .bfc-cookie-table, #bfc-banner .bfc-cookie-table code { font-size: 13px; }

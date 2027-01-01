@@ -142,7 +142,7 @@ final class Frontend {
 
 		ob_start();
 		/**
-		 * Extra buttons between Reject and Accept (Pro: Customize, Save).
+		 * Extra buttons, before Reject and Accept (Pro: Customize, Save).
 		 */
 		do_action( 'bfconsent_banner_actions' );
 		$actions = (string) ob_get_clean();
@@ -153,11 +153,11 @@ final class Frontend {
 		$html .= '<p class="bfc-message">' . wp_kses( (string) $s['message'], Settings::allowed_html() ) . $privacy . '</p>';
 		$html .= '<details class="bfc-cookies"><summary>' . esc_html__( 'Cookie list', 'bluefairy-consent' ) . '</summary>' . self::cookie_table() . '</details>';
 		$html .= $body;
-		$html .= '<div class="bfc-actions">';
+		// Reject and Accept in a box of their own: always side by side and as large as each other.
+		$html .= '<div class="bfc-actions">' . $actions . '<div class="bfc-choice">';
 		$html .= '<button type="button" class="bfc-btn" data-bfc-action="reject">' . esc_html( (string) $s['reject_label'] ) . '</button>';
-		$html .= $actions;
 		$html .= '<button type="button" class="bfc-btn" data-bfc-action="accept">' . esc_html( (string) $s['accept_label'] ) . '</button>';
-		$html .= '</div></div>';
+		$html .= '</div></div></div>';
 
 		if ( $s['reopen_button'] ) {
 			$html .= '<button type="button" class="bfc bfc-reopen bfc--' . esc_attr( $position ) . '" data-bfc-open hidden aria-label="' . esc_attr( (string) $s['settings_label'] ) . '" title="' . esc_attr( (string) $s['settings_label'] ) . '">'
