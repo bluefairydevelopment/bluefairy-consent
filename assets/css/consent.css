@@ -87,8 +87,9 @@
 .bfc-close:focus-visible { outline: 3px solid var(--bfc-fg); outline-offset: 2px; }
 .bfc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 /* Reject and Accept: two columns of the same width, whatever their words. Beside one more button, three of the same
-   width; the 8px is the gap between the two. They take a row of their own when the three would be too narrow. */
-.bfc-choice { flex: 2 1 8px; min-width: min(15.2em, 100%); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: inherit; }
+   width: 72px is what two buttons' padding and the gap between them take. 13em keeps "akzeptieren" whole; where that
+   does not fit beside the other button they take a row of their own. */
+.bfc-choice { flex: 2 1 72px; min-width: min(13em + 72px, 100%); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: inherit; }
 .bfc-btn {
 	flex: 1 1 0;
 	min-width: 110px;
