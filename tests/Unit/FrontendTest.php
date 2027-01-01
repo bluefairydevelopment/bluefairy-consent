@@ -43,7 +43,7 @@ final class FrontendTest extends TestCase {
 
 	/**
 	 * Planted breaks, in Plugin::nearest_language(): drop `self::translated( $file ) ||` and "its own file wins" goes red; put
-	 * the two folders the other way round and "the owner's near file before the bundled one" does.
+	 * `false` for `self::translated( $own )` and "the owner's near file before the bundled one" does.
 	 */
 	public function test_a_language_without_a_file_gets_the_nearest_one(): void {
 		$own = WP_LANG_DIR . '/plugins/';
