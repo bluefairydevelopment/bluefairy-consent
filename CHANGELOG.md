@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Settings > Consent says at the top that the Cookie list is still to be filled in, until `cookie_list` has been stored (WPMAP-688). On that screen only; the step is also in the installation part of the guide and the readme.
+- With `reopen_button` off, Settings > Consent reads the home page and the privacy policy page as a visitor gets them (no cookies, past a page cache) and warns when neither has `[data-bfc-open]` or `a[href="#bfc-settings"]` (WPMAP-688). A page that cannot be read gives no warning.
+- Accent colour uses WordPress's colour picker, with a name that says which setting it is, and by keyboard; help texts for the floating button and the Settings link text (WPMAP-688). New script `assets/js/settings-screen.js`, on that screen only.
+- The guide says that two separate WordPress sites on one domain share one choice (WPMAP-688).
+- Tests fail on a deprecation or a notice, and `composer.lock` pins the development tools; neither is in the zip (WPMAP-688).
 - A press on "Cookie settings" before the script is there, on a slow connection or with a speed plugin, is remembered, and the banner opens once the script has started (WPMAP-688). Before, it was lost for the shortcode's button.
 - For add-ons: `BFConsent.lastChange` keeps the detail of the last `bfconsent:change` of the page view, for a script that runs after it (WPMAP-688). BlueFairy Consent Pro's log needs it.
 - The text of a held script inside an SVG drawing is run as it is (WPMAP-688, BlueFairy Consent Pro holds such scripts). Before, "undefined" would have run in its place.

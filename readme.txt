@@ -54,6 +54,7 @@ An add-on can count a category as allowed before the visitor chooses: BlueFairy 
 1. Upload the `bluefairy-consent` folder to `/wp-content/plugins/`, or install the zip from **Plugins → Add New → Upload Plugin**.
 2. Activate it.
 3. Go to **Settings → Consent**, review the wording, and add your privacy policy URL and (optionally) your GA4 or Tag Manager ID.
+4. Fill in the **Cookie list** there with every cookie your site sets: the banner tells visitors that it lists them all.
 
 == Frequently Asked Questions ==
 
@@ -90,6 +91,9 @@ In the plugin, beside each one: `assets/js/consent.js` for `consent.min.js`, `as
 == Changelog ==
 
 = Unreleased =
+* Settings > Consent: a hint at the top until you have saved a Cookie list of your own.
+* Settings > Consent: with the floating button off, a warning when neither your home page nor your privacy policy page has another way back to the banner.
+* Settings > Consent: the accent colour has WordPress's colour picker, and the floating button, its text and the accent colour say what they are for.
 * A choice made in another tab now counts on a page that is still open as soon as the visitor comes back to it. Before, Google Analytics went on measuring there until the page was loaded again.
 * Every Reject All deletes the cookies of the refused categories, also when the visitor had refused before.
 * A press on "Cookie settings" that comes before the plugin's script is there is remembered, and the banner then opens.
