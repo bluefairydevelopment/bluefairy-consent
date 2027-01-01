@@ -39,6 +39,9 @@ spl_autoload_register(
 if ( ! defined( 'ABSPATH' ) ) {
 	define( 'ABSPATH', sys_get_temp_dir() . '/' );
 }
+if ( ! defined( 'WP_LANG_DIR' ) ) {
+	define( 'WP_LANG_DIR', sys_get_temp_dir() . '/bfconsent-languages-' . getmypid() );
+}
 if ( ! defined( 'BFCONSENT_DIR' ) ) {
 	define( 'BFCONSENT_DIR', $bfconsent_free_dir . '/' );
 	define( 'BFCONSENT_URL', 'https://example.com/wp-content/plugins/bluefairy-consent/' );

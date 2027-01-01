@@ -26,6 +26,7 @@ final class FrontendTest extends TestCase {
 		$this->assertArrayHasKey( 'bluefairy_consent_settings', $GLOBALS['bfct']['shortcodes'] );
 		$this->assertContains( 'bfconsent_loaded', $GLOBALS['bfct']['actions'] );
 		$this->assertNotFalse( has_action( 'init', [ Plugin::class, 'load_textdomain' ] ) );
+		$this->assertNotFalse( has_filter( 'load_textdomain_mofile', [ Plugin::class, 'nearest_language' ] ) );
 	}
 
 	public function test_boot_runs_the_settings_upgrade_first(): void {
@@ -38,6 +39,38 @@ final class FrontendTest extends TestCase {
 	public function test_load_textdomain_points_at_the_bundled_languages_folder(): void {
 		Plugin::load_textdomain();
 		$this->assertSame( basename( BFCONSENT_DIR ) . '/languages', $GLOBALS['bfct']['textdomains']['bluefairy-consent'] );
+	}
+
+	/**
+	 * Planted breaks, in Plugin::nearest_language(): drop `self::translated( $file ) ||` and "its own file wins" goes red; put
+	 * the two folders the other way round and "the owner's near file before the bundled one" does.
+	 */
+	public function test_a_language_without_a_file_gets_the_nearest_one(): void {
+		$own = WP_LANG_DIR . '/plugins/';
+		if ( ! is_dir( $own ) ) {
+			mkdir( $own, 0777, true );
+		}
+		$bundled = BFCONSENT_DIR . 'languages/';
+		$near    = static fn( string $locale, string $dir = '' ): mixed => Plugin::nearest_language( ( $dir ?: $bundled ) . 'bluefairy-consent-' . $locale . '.mo', 'bluefairy-consent' );
+		foreach ( [ 'de_AT' => 'de_DE', 'de_DE_formal' => 'de_DE', 'de' => 'de_DE', 'fr_CA' => 'fr_FR', 'es_MX' => 'es_ES' ] as $locale => $file ) {
+			$this->assertSame( $bundled . 'bluefairy-consent-' . $file . '.mo', $near( $locale ), $locale );
+			$this->assertSame( $bundled . 'bluefairy-consent-' . $file . '.mo', $near( $locale, $own ), $locale . ', looked for among the owner\'s' );
+		}
+		foreach ( [ 'de_DE', 'it_IT', 'den', 'en_US' ] as $locale ) {
+			$this->assertSame( $bundled . 'bluefairy-consent-' . $locale . '.mo', $near( $locale ), $locale . ' is left alone' );
+		}
+		$other = $bundled . 'another-plugin-de_AT.mo';
+		$this->assertSame( $other, Plugin::nearest_language( $other, 'another-plugin' ), 'another plugin' );
+		$this->assertNull( Plugin::nearest_language( null, 'bluefairy-consent' ), 'another plugin has filtered the file away' );
+		try {
+			touch( $own . 'bluefairy-consent-de_DE.l10n.php' );
+			$this->assertSame( $own . 'bluefairy-consent-de_DE.mo', $near( 'de_AT' ), 'the owner\'s near file before the bundled one' );
+			touch( $own . 'bluefairy-consent-de_AT.mo' );
+			$this->assertSame( $own . 'bluefairy-consent-de_AT.mo', $near( 'de_AT', $own ), 'its own file wins' );
+		} finally {
+			@unlink( $own . 'bluefairy-consent-de_DE.l10n.php' );
+			@unlink( $own . 'bluefairy-consent-de_AT.mo' );
+		}
 	}
 
 	public function test_categories_default_to_necessary_and_analytics(): void {
@@ -140,8 +173,7 @@ final class FrontendTest extends TestCase {
 		$html = Frontend::banner_html();
 		$this->assertStringContainsString( 'href="https://example.com/privacy"', $html );
 		$this->assertStringContainsString( 'body-hook', $html );
-		$this->assertLessThan( strpos( $html, 'data-bfc-action="accept"' ), strpos( $html, 'action-hook' ) );
-		$this->assertGreaterThan( strpos( $html, 'data-bfc-action="reject"' ), strpos( $html, 'action-hook' ) );
+		$this->assertMatchesRegularExpression( '#<div class="bfc-actions"><button id="action-hook"></button><div class="bfc-choice"><button [^>]*data-bfc-action="reject">[^<]*</button><button [^>]*data-bfc-action="accept">[^<]*</button></div></div>#', $html, 'the extra buttons first, then Reject and Accept in a box of their own' );
 		$this->assertStringNotContainsString( 'bfc-reopen', $html );
 		$this->assertStringContainsString( 'bfc--bottom"', $html );
 	}
