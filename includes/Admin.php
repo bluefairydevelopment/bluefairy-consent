@@ -116,16 +116,24 @@ final class Admin {
 	}
 
 	/**
-	 * Until the owner has saved a cookie list of their own. The default one is
+	 * Whether the owner has saved a cookie list of their own. The default one is
 	 * never stored, so the stored option tells.
 	 */
-	private static function cookie_list_hint(): void {
+	private static function has_own_list(): bool {
 		$saved = get_option( Settings::OPTION, [] );
-		if ( is_array( $saved ) && array_key_exists( 'cookie_list', $saved ) ) {
+		return is_array( $saved ) && array_key_exists( 'cookie_list', $saved );
+	}
+
+	/**
+	 * Until the owner has saved a cookie list of their own or said that the
+	 * default one is complete.
+	 */
+	private static function cookie_list_hint(): void {
+		if ( self::has_own_list() || Settings::get( 'cookie_list_complete' ) ) {
 			return;
 		}
 		/* translators: %s: "Cookie list", the name of a setting, as a link to it */
-		echo '<div class="notice notice-info inline"><p>' . sprintf( esc_html__( 'Fill in the %s with every cookie your site sets: the banner tells visitors that it lists them all. This hint goes once you have saved a list of your own.', 'bluefairy-consent' ), '<a href="#bfc-cookie_list">' . esc_html__( 'Cookie list', 'bluefairy-consent' ) . '</a>' ) . '</p></div>';
+		echo '<div class="notice notice-info inline"><p>' . sprintf( esc_html__( 'Fill in the %s with every cookie your site sets: the banner tells visitors that it lists them all. This hint goes once you have saved a list of your own, or have ticked the box below the list to say that nothing is missing.', 'bluefairy-consent' ), '<a href="#bfc-cookie_list">' . esc_html__( 'Cookie list', 'bluefairy-consent' ) . '</a>' ) . '</p></div>';
 	}
 
 	/**
@@ -261,6 +269,12 @@ final class Admin {
 			__( 'Cookie list', 'bluefairy-consent' ),
 			'<textarea class="large-text code" rows="6"' . self::attributes( 'cookie_list', true ) . '>' . esc_textarea( (string) $s['cookie_list'] ) . '</textarea>' . self::help( 'cookie_list', $hint . __( 'Every cookie your site sets, one per line: name | category | provider | purpose | duration. Shown under Cookie list in the banner and by the [bluefairy_consent_cookie_list] shortcode. The consent cookie is listed automatically. Do not use | inside a field. Keep this list complete: the banner tells visitors it lists all cookies.', 'bluefairy-consent' ) . ' ' . $words, 'p' ),
 		];
+		if ( ! self::has_own_list() ) {
+			$fields['cookie_list_complete'] = [
+				__( 'Nothing is missing', 'bluefairy-consent' ),
+				self::checkbox( 'cookie_list_complete', (bool) $s['cookie_list_complete'], __( 'The Cookie list as it is now names every cookie my site sets.', 'bluefairy-consent' ), true ) . self::help( 'cookie_list_complete', __( 'Tick this if you have nothing to add: the hint at the top of this screen goes. The list is not fixed by it; it goes on following your Google IDs and the language of your site.', 'bluefairy-consent' ), 'p' ),
+			];
+		}
 		return $fields;
 	}
 

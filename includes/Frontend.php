@@ -140,11 +140,25 @@ final class Frontend {
 		do_action( 'bfconsent_banner_body' );
 		$body = (string) ob_get_clean();
 
+		$reject = (string) $s['reject_label'];
+		$accept = (string) $s['accept_label'];
+		/**
+		 * Filter the labels of the buttons that stand together in the banner. An
+		 * add-on with buttons of its own adds theirs: all get a row of their own
+		 * where two columns would split a word of any (see consent.css).
+		 *
+		 * @param list<string> $labels Labels, as plain text.
+		 */
+		$labels = apply_filters( 'bfconsent_banner_labels', [ $reject, $accept ] );
+		$words  = implode( "\n", is_array( $labels ) ? array_map( 'strval', $labels ) : [ $reject, $accept ] );
+
 		ob_start();
 		/**
 		 * Extra buttons, before Reject and Accept (Pro: Customize, Save).
+		 *
+		 * @param string $words The labels of all buttons, a line each, for the data-bfc-words attribute of each button.
 		 */
-		do_action( 'bfconsent_banner_actions' );
+		do_action( 'bfconsent_banner_actions', $words );
 		$actions = (string) ob_get_clean();
 
 		$html  = '<div id="bfc-banner" class="bfc bfc--' . esc_attr( $position ) . '" role="region" aria-labelledby="bfc-title" hidden>';
@@ -153,10 +167,10 @@ final class Frontend {
 		$html .= '<p class="bfc-message">' . wp_kses( (string) $s['message'], Settings::allowed_html() ) . $privacy . '</p>';
 		$html .= '<details class="bfc-cookies"><summary>' . esc_html__( 'Cookie list', 'bluefairy-consent' ) . '</summary>' . self::cookie_table() . '</details>';
 		$html .= $body;
-		// Reject and Accept in a box of their own: always side by side and as large as each other.
+		// Reject and Accept in a box of their own, as large as each other: the stylesheet measures both by the two labels.
 		$html .= '<div class="bfc-actions">' . $actions . '<div class="bfc-choice">';
-		$html .= '<button type="button" class="bfc-btn" data-bfc-action="reject">' . esc_html( (string) $s['reject_label'] ) . '</button>';
-		$html .= '<button type="button" class="bfc-btn" data-bfc-action="accept">' . esc_html( (string) $s['accept_label'] ) . '</button>';
+		$html .= self::choice_button( 'reject', $reject, $accept, $words );
+		$html .= self::choice_button( 'accept', $accept, $reject, $words );
 		$html .= '</div></div></div>';
 
 		if ( $s['reopen_button'] ) {
@@ -168,6 +182,18 @@ final class Frontend {
 		/* translators: Read out by screen readers right after the visitor presses Accept, Reject or Save. */
 		$html .= '<div class="bfc-status" role="status" data-bfc-saved="' . esc_attr__( 'Your cookie choice was saved.', 'bluefairy-consent' ) . '"></div>';
 		return $html;
+	}
+
+	/**
+	 * Reject or Accept.
+	 *
+	 * @param string $action reject or accept.
+	 * @param string $label  Its label.
+	 * @param string $other  The label of the other one.
+	 * @param string $words  The labels of all buttons, a line each.
+	 */
+	private static function choice_button( string $action, string $label, string $other, string $words ): string {
+		return '<button type="button" class="bfc-btn" data-bfc-action="' . esc_attr( $action ) . '" data-bfc-other="' . esc_attr( $other ) . '" data-bfc-words="' . esc_attr( $words ) . '"><span>' . esc_html( $label ) . '</span></button>';
 	}
 
 	/**

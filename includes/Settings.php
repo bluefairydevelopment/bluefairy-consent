@@ -121,6 +121,7 @@ final class Settings {
 			'respect_gpc'                  => true,
 			'accent_color'                 => '#1863dc',
 			'cookie_list'                  => self::default_cookie_list(),
+			'cookie_list_complete'         => false,
 			'disable_wc_order_attribution' => false,
 		];
 	}
@@ -334,6 +335,8 @@ final class Settings {
 			unset( $out['cookie_list'] );
 		}
 
+		// What the owner says of the default list; a list of their own needs no word about it.
+		$out['cookie_list_complete']         = ! empty( $input['cookie_list_complete'] ) && ! array_key_exists( 'cookie_list', $out );
 		$out['disable_wc_order_attribution'] = ! empty( $input['disable_wc_order_attribution'] );
 		$defaults                            = self::defaults();
 		$submitted                           = isset( $input['message'] ) && '' !== trim( (string) $input['message'] );

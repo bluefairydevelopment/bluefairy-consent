@@ -58,7 +58,7 @@ final class AdminTest extends TestCase {
 		$groups = [
 			'Banner'  => [ 'title', 'message', 'privacy_url', 'accept_label', 'reject_label', 'reopen_button', 'settings_label', 'position', 'accent_color', 'cookie_days', 'policy_version', 'respect_gpc' ],
 			'Google'  => [ 'ga4_id', 'gtm_id' ],
-			'Cookies' => [ 'disable_wc_order_attribution', 'cookie_list' ],
+			'Cookies' => [ 'disable_wc_order_attribution', 'cookie_list', 'cookie_list_complete' ],
 		];
 		$this->assertSame( array_keys( $groups ), $this->headings( $out ) );
 		$parts = explode( '<h2>', $out );
@@ -109,7 +109,7 @@ final class AdminTest extends TestCase {
 		$GLOBALS['bfct']['privacy_page'] = 'https://example.com/privacy/';
 		$out                             = $this->capture( [ Admin::class, 'render' ] );
 		preg_match_all( '/class="description" id="bfc-(\w+)-help"/', $out, $helps );
-		$this->assertSame( [ 'message', 'privacy_url', 'reopen_button', 'settings_label', 'accent_color', 'policy_version', 'ga4_id', 'gtm_id', 'disable_wc_order_attribution', 'cookie_list' ], $helps[1] );
+		$this->assertSame( [ 'message', 'privacy_url', 'reopen_button', 'settings_label', 'accent_color', 'policy_version', 'ga4_id', 'gtm_id', 'disable_wc_order_attribution', 'cookie_list', 'cookie_list_complete' ], $helps[1] );
 		$this->assertSame( substr_count( $out, 'class="description"' ), count( $helps[1] ), 'every help text can be linked' );
 		foreach ( $helps[1] as $key ) {
 			$this->assertStringContainsString( ' aria-describedby="bfc-' . $key . '-help" id="bfc-' . $key . '"', $out, 'the help text is linked to its field: ' . $key );
@@ -186,6 +186,25 @@ final class AdminTest extends TestCase {
 		$this->assertStringContainsString( $hint, $this->capture( [ Admin::class, 'render' ] ), 'the default list is no list of their own' );
 		update_option( Settings::OPTION, Settings::sanitize( [ 'cookie_list' => 'mine|necessary|Us|Cart|1 day' ] + Settings::all() ) );
 		$this->assertStringNotContainsString( 'Fill in the', $this->capture( [ Admin::class, 'render' ] ), 'gone once a list is saved' );
+	}
+
+	/**
+	 * Planted breaks: in Admin::cookie_list_hint() drop the cookie_list_complete half and "gone" goes red; in
+	 * Settings::sanitize() drop the array_key_exists() half and "says nothing about a list of their own" does.
+	 */
+	public function test_the_hint_goes_when_the_owner_says_the_default_list_is_complete(): void {
+		$form = [ 'ga4_id' => 'G-ABC1234' ] + Settings::all();
+		update_option( Settings::OPTION, Settings::sanitize( [ 'cookie_list_complete' => '1' ] + $form ) );
+		$out = $this->capture( [ Admin::class, 'render' ] );
+		$this->assertStringNotContainsString( 'Fill in the', $out, 'gone' );
+		$this->assertStringContainsString( 'name="bfconsent_settings[cookie_list_complete]" value="1" checked="checked"', $out, 'the tick is shown' );
+		$this->assertArrayNotHasKey( 'cookie_list', get_option( Settings::OPTION ), 'the list is still the default' );
+		$this->assertStringStartsWith( '_ga|', (string) Settings::get( 'cookie_list' ), 'and follows the Google ID' );
+		update_option( Settings::OPTION, Settings::sanitize( $form ) );
+		$this->assertStringContainsString( 'Fill in the', $this->capture( [ Admin::class, 'render' ] ), 'back without the tick' );
+		update_option( Settings::OPTION, Settings::sanitize( [ 'cookie_list_complete' => '1', 'cookie_list' => 'mine|necessary|Us|Cart|1 day' ] + $form ) );
+		$this->assertFalse( get_option( Settings::OPTION )['cookie_list_complete'], 'it says nothing about a list of their own' );
+		$this->assertStringNotContainsString( 'cookie_list_complete', $this->capture( [ Admin::class, 'render' ] ), 'no box then' );
 	}
 
 	/** Planted break: in Admin::way_back_warning() put `if ( false ) {` for the test of reopen_button and "nothing while the button is on" goes red. */

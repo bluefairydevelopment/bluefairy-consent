@@ -166,6 +166,26 @@ final class FrontendTest extends TestCase {
 		$this->assertSame( $before, $after );
 	}
 
+	/**
+	 * Planted breaks: in Frontend::choice_button() put $label for $other and "the label of the other one" goes red; in
+	 * banner_html() take `$words` out of the do_action() call and "the add-on gets them too" does.
+	 */
+	public function test_each_button_knows_the_words_of_all_so_the_stylesheet_can_keep_them_whole(): void {
+		update_option( Settings::OPTION, [ 'reject_label' => 'No "thanks"', 'accept_label' => 'Yes & go' ] );
+		$got = null;
+		add_filter( 'bfconsent_banner_labels', static fn( array $labels ): array => array_merge( [ 'Let me <pick>' ], $labels ) );
+		add_action( 'bfconsent_banner_actions', static function ( $words ) use ( &$got ): void { $got = $words; } );
+		$html = Frontend::banner_html();
+		$all  = "Let me <pick>\nNo \"thanks\"\nYes & go";
+		$this->assertSame( $all, $got, 'the add-on gets them too' );
+		foreach ( [ [ 'reject', 'No "thanks"', 'Yes & go' ], [ 'accept', 'Yes & go', 'No "thanks"' ] ] as [ $action, $label, $other ] ) {
+			$this->assertStringContainsString( 'data-bfc-action="' . $action . '" data-bfc-other="' . esc_attr( $other ) . '" data-bfc-words="' . esc_attr( $all ) . '"><span>' . esc_html( $label ) . '</span></button>', $html, 'the label of the other one, and of all: ' . $action );
+		}
+		remove_all_filters( 'bfconsent_banner_labels' );
+		add_filter( 'bfconsent_banner_labels', static fn() => 'nope' );
+		$this->assertStringContainsString( 'data-bfc-words="' . esc_attr( "No \"thanks\"\nYes & go" ) . '"', Frontend::banner_html(), 'a filter that gives no list' );
+	}
+
 	public function test_banner_includes_privacy_link_hooks_and_honours_reopen_off(): void {
 		update_option( Settings::OPTION, [ 'privacy_url' => 'https://example.com/privacy', 'reopen_button' => false, 'position' => 'bottom' ] );
 		add_action( 'bfconsent_banner_body', static function () { echo '<div id="body-hook"></div>'; } );
@@ -173,7 +193,7 @@ final class FrontendTest extends TestCase {
 		$html = Frontend::banner_html();
 		$this->assertStringContainsString( 'href="https://example.com/privacy"', $html );
 		$this->assertStringContainsString( 'body-hook', $html );
-		$this->assertMatchesRegularExpression( '#<div class="bfc-actions"><button id="action-hook"></button><div class="bfc-choice"><button [^>]*data-bfc-action="reject">[^<]*</button><button [^>]*data-bfc-action="accept">[^<]*</button></div></div>#', $html, 'the extra buttons first, then Reject and Accept in a box of their own' );
+		$this->assertMatchesRegularExpression( '#<div class="bfc-actions"><button id="action-hook"></button><div class="bfc-choice"><button [^>]*data-bfc-action="reject"[^>]*><span>[^<]*</span></button><button [^>]*data-bfc-action="accept"[^>]*><span>[^<]*</span></button></div></div>#', $html, 'the extra buttons first, then Reject and Accept in a box of their own' );
 		$this->assertStringNotContainsString( 'bfc-reopen', $html );
 		$this->assertStringContainsString( 'bfc--bottom"', $html );
 	}

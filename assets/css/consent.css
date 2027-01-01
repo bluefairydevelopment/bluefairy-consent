@@ -87,12 +87,16 @@
 .bfc-close:focus-visible { outline: 3px solid var(--bfc-fg); outline-offset: 2px; }
 .bfc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 /* Reject and Accept: two columns of the same width, whatever their words. One more button stands beside them while
-   every label fits on one line; else they take a row of their own. */
-.bfc-choice { flex: 2 1 auto; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: inherit; }
+   every label fits on one line; else they take a row of their own. Where a column is narrower than the longest word of
+   either label (a phone with enlarged text), each has a row. */
+.bfc-choice { flex: 2 1 auto; min-width: 0; display: flex; flex-wrap: wrap; gap: inherit; }
 .bfc-btn {
 	flex: 1 1 auto;
 	max-width: 100%;
+	/* Only a word wider than the banner is split. */
 	overflow-wrap: break-word;
+	word-break: normal;
+	hyphens: manual;
 	min-height: 44px;
 	padding: 10px 14px;
 	font: inherit;
@@ -103,10 +107,29 @@
 	border-radius: 6px;
 	cursor: pointer;
 }
-.bfc-choice .bfc-btn { min-width: 0; }
-/* Two more buttons (Consent Pro's Customize and Save, while Customize is open): two rows of two, all four as wide. */
-#bfc-banner .bfc-actions > .bfc-btn:not([hidden]):is([aria-expanded="true"], .bfc-btn:not([hidden]) ~ .bfc-btn) { flex: 1 1 40%; min-width: 0; }
+/* Each of the two also holds the other's label, unseen, in the same place: so both are as large as each other on two
+   rows as well, and go to two rows together. */
+#bfc-banner .bfc-choice .bfc-btn { flex: 1 1 40%; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; align-items: center; }
+.bfc-choice .bfc-btn > span { grid-area: 1 / 1; min-width: 0; }
+.bfc-choice .bfc-btn::after { all: unset; grid-area: 1 / 1; min-width: 0; visibility: hidden; content: attr(data-bfc-other); content: attr(data-bfc-other) / ""; }
+/* Two more buttons (Consent Pro's Customize and Save, while Customize is open): two rows of two, all four as wide. The
+   labels of all four, unseen and without height, make each as wide as the longest word of any: where two columns cannot
+   hold it, all four have a row of their own. */
+#bfc-banner .bfc-actions > .bfc-btn:not([hidden]):is([aria-expanded="true"], .bfc-btn:not([hidden]) ~ .bfc-btn) { flex: 1 1 40%; display: block; }
 #bfc-banner .bfc-actions > .bfc-btn:not([hidden]) ~ .bfc-btn:not([hidden]) ~ .bfc-choice { flex-basis: 100%; }
+.bfc-actions > .bfc-btn:not([hidden]):is([aria-expanded="true"], .bfc-btn:not([hidden]) ~ .bfc-btn)::before,
+.bfc-actions > .bfc-btn:not([hidden]) ~ .bfc-btn:not([hidden]) ~ .bfc-choice .bfc-btn::before {
+	all: unset;
+	grid-area: 1 / 1;
+	align-self: start;
+	display: block;
+	height: 0;
+	overflow: hidden;
+	visibility: hidden;
+	white-space: pre-line;
+	content: attr(data-bfc-words);
+	content: attr(data-bfc-words) / "";
+}
 /* Not a lighter button: its white text must stay as easy to read. */
 .bfc-btn:hover { text-decoration: underline; }
 .bfc-btn:focus-visible, .bfc-reopen:focus-visible {
@@ -201,7 +224,8 @@
    included) is 13px or more, the title 16px, every
    button at least 36px tall (WCAG 2.5.8 asks for 24). The buttons share a
    row while they fit; when they do not, Reject and Accept have the last row
-   to themselves. */
+   to themselves, or a row each where the text is so large that a word would
+   be split. */
 @media (orientation: portrait) and (max-width: 480px) {
 	#bfc-banner { bottom: 8px; width: calc(100% - 16px); padding: 10px 12px; }
 	#bfc-banner.bfc--bottom-left { left: 8px; }
