@@ -631,9 +631,15 @@
 	/** The page element on top at a point of the window (the plugin's own boxes left out), else null. */
 	function topAt( x, y ) {
 		var list = document.elementsFromPoint ? document.elementsFromPoint( x, y ) : [];
+		var own = Array.prototype.slice.call( document.querySelectorAll( '.bfc-reopen, #bfc-banner' ) );
+		var isOwn = function ( el ) {
+			return own.some( function ( box ) {
+				return box.contains( el );
+			} );
+		};
 		for ( var i = 0; i < list.length; i++ ) {
 			var el = list[ i ];
-			if ( el.closest( '.bfc-reopen, #bfc-banner' ) ) {
+			if ( isOwn( el ) ) {
 				continue;
 			}
 			return el === document.body || el === document.documentElement ? null : el;
