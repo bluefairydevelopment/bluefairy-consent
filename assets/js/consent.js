@@ -27,6 +27,9 @@
  *   stored}; version is the policy version of the page the choice was made on;
  *   stored is false when the browser did not keep the cookie.
  * Event: document 'bfconsent:default' with detail {choices} after applyDefault().
+ * Event: document 'bfconsent:follow' with detail {choices} when the page is shown again and has
+ *   taken over a choice made on another page or in another tab. It is not a new choice: for a
+ *   record of choices listen to 'bfconsent:change' only.
  * Event: document 'bfconsent:first-visit' (cancelable) when there is no stored
  *   choice and no GPC signal, just before the banner opens. An add-on that
  *   calls preventDefault() takes over: it must call open() or applyDefault().
@@ -72,6 +75,10 @@
 	var forced = false;
 	// The visitor's choice on this page when the browser did not keep the cookie, else null.
 	var unsaved = null;
+	// The choices this page went by last, as text (apply). '' before the start.
+	var applied = '';
+	// Whether the open banner is one that waits for a first answer.
+	var unanswered = false;
 
 	function slugs() {
 		return Object.keys( cats );
@@ -380,10 +387,49 @@
 		}
 	}
 
+	/** Go by these choices, normalised, on this page. */
 	function apply( choices ) {
+		applied = JSON.stringify( choices );
 		window.gtag( 'consent', 'update', signals( choices ) );
 		loadTags( choices );
 		activateScripts();
+	}
+
+	/** Delete the cookies of every category that these choices refuse. After apply(): what writes them has been told no by then. */
+	function deleteRefused( choices ) {
+		slugs().forEach( function ( slug ) {
+			if ( ! choices[ slug ] ) {
+				deleteCookies( slug );
+			}
+		} );
+	}
+
+	/**
+	 * The page is shown again: the visitor comes back to this tab or window, or the
+	 * browser shows the page as it had kept it (Back). They may have chosen in another
+	 * tab or on another page since, so go by the choice that counts now. Nothing is
+	 * stored, recorded or said: it is no new choice. A default applied with force, a
+	 * choice that the browser did not keep and a Global Privacy Control signal stand
+	 * above the stored choice here as everywhere (choicesNow).
+	 */
+	function follow( e ) {
+		if ( forced || ( e.type === 'pageshow' ? ! e.persisted : document.visibilityState !== 'visible' ) ) {
+			return;
+		}
+		var now = normalise( choicesNow() || {} );
+		if ( JSON.stringify( now ) !== applied ) {
+			apply( now );
+			deleteRefused( now );
+			document.dispatchEvent( new CustomEvent( 'bfconsent:follow', { detail: { choices: now } } ) );
+		}
+		var b = banner();
+		if ( current() && b && ! b.hidden ) {
+			if ( unanswered ) {
+				api.close();
+			} else {
+				showNow( b );
+			}
+		}
 	}
 
 	function gpcOn() {
@@ -1529,6 +1575,7 @@
 			opener = from;
 		}
 		showNow( b );
+		unanswered = ! current();
 		b.hidden = false;
 		if ( person ) {
 			raise( b );
@@ -1637,12 +1684,8 @@
 			forced = false;
 			var kept = JSON.stringify( readCookie() ) === JSON.stringify( rec );
 			unsaved = kept ? null : rec;
-			slugs().forEach( function ( slug ) {
-				if ( ! next[ slug ] && ( ! prev || prev.c[ slug ] !== false ) ) {
-					deleteCookies( slug );
-				}
-			} );
 			apply( next );
+			deleteRefused( next );
 			api.close();
 			// Not for a Reject the browser's GPC signal made: nobody chose just now.
 			saySaved( kept && rec.s !== 'gpc' );
@@ -1844,6 +1887,12 @@
 				bannerTitle().focus( { preventScroll: true } );
 			}
 		} );
+
+		// '' unless an add-on has applied something already.
+		applied = applied || JSON.stringify( normalise( {} ) );
+		document.addEventListener( 'visibilitychange', follow );
+		window.addEventListener( 'focus', follow );
+		window.addEventListener( 'pageshow', follow );
 
 		var rec = current();
 		if ( rec && overruled( rec ) ) {
