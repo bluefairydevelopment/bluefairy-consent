@@ -20,6 +20,7 @@ final class Plugin {
 	public static function boot(): void {
 		Settings::upgrade();
 		Frontend::register();
+		ThemeStyles::register();
 		Admin::register();
 		OrderAttribution::register();
 		add_action( 'init', [ self::class, 'load_textdomain' ] );
