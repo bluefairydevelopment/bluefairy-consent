@@ -16,7 +16,8 @@
 	bottom: 16px;
 	/* Above a bar that is pinned to the bottom of the window: how far, set by consent.js. */
 	margin-bottom: var(--bfc-lift, 0px);
-	max-width: 440px;
+	/* 440px; wider for a visitor whose browser enlarges text, so the words of the buttons stay whole. */
+	max-width: max(440px, 29.3em);
 	width: calc(100% - 32px);
 	/* Short windows and zoom (WPMAP-543): at most half the window's height
 	   when it is 480px tall or less, and the window's height less 240px
