@@ -389,12 +389,6 @@ msgstr "Conserva el estado de la visita (sesión)"
 msgid "2 years"
 msgstr "2 años"
 
-#. translators: %s: "Cookie list", the name of a setting, as a link to it
-#: includes/Admin.php:128
-#, php-format
-msgid "Fill in the %s with every cookie your site sets: the banner tells visitors that it lists them all, and so far it holds only the default lines. This hint goes once you have saved a list of your own."
-msgstr ""
-
 #: includes/Admin.php:141
 msgid "The floating settings button is off, and we found no other way back to the banner on your home page or your privacy policy page: visitors cannot change their choice. Turn the button on, or add the [bluefairy_consent_settings] shortcode or a link to #bfc-settings where every visitor can find it, for example in the footer."
 msgstr ""
@@ -409,4 +403,10 @@ msgstr ""
 
 #: includes/Admin.php:223
 msgid "The background of the Accept and Reject buttons, whose text is white, and the colour of the links in the banner and of the floating button. Choose a dark colour, so that the text can be read."
+msgstr ""
+
+#. translators: %s: "Cookie list", the name of a setting, as a link to it
+#: includes/Admin.php:128
+#, php-format
+msgid "Fill in the %s with every cookie your site sets: the banner tells visitors that it lists them all. This hint goes once you have saved a list of your own."
 msgstr ""
