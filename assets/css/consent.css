@@ -59,7 +59,7 @@
    right-to-left site: bottom-left is at the left there too (WPMAP-589). */
 .bfc--bottom-left { left: 16px; }
 .bfc--bottom-right { right: 16px; }
-#bfc-banner.bfc--bottom { left: 50%; transform: translateX(-50%); max-width: 760px; }
+#bfc-banner.bfc--bottom { left: 50%; transform: translateX(-50%); max-width: max(760px, 50.6em); }
 .bfc-title { font-size: 18px; line-height: 1.3; margin: 0 0 8px; color: var(--bfc-fg); }
 .bfc-title:focus { outline: none; }
 .bfc-message { margin: 0 0 16px; color: var(--bfc-muted); }
@@ -86,8 +86,8 @@
 .bfc-close:hover { text-decoration: underline; }
 .bfc-close:focus-visible { outline: 3px solid var(--bfc-fg); outline-offset: 2px; }
 .bfc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-/* Reject and Accept: two columns of the same width, whatever their words. Beside one more button, three of the same
-   width: 72px is what two buttons' padding and the gap between them take. 13em keeps "akzeptieren" whole; where that
+/* Reject and Accept: two columns of the same width, whatever their words. Beside one more button, about a third each:
+   72px is what two buttons' padding and the gap between them take. 13em keeps "akzeptieren" whole; where that
    does not fit beside the other button they take a row of their own. */
 .bfc-choice { flex: 2 1 72px; min-width: min(13em + 72px, 100%); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: inherit; }
 .bfc-btn {
