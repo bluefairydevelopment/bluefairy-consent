@@ -92,7 +92,8 @@
 .bfc-choice { flex: 2 1 72px; min-width: min(13em + 72px, 100%); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: inherit; }
 .bfc-btn {
 	flex: 1 1 0;
-	min-width: 110px;
+	min-width: auto; /* Its longest word. */
+	max-width: 100%;
 	overflow-wrap: break-word;
 	min-height: 44px;
 	padding: 10px 14px;
