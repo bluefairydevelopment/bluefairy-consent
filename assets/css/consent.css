@@ -86,13 +86,11 @@
 .bfc-close:hover { text-decoration: underline; }
 .bfc-close:focus-visible { outline: 3px solid var(--bfc-fg); outline-offset: 2px; }
 .bfc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-/* Reject and Accept: two columns of the same width, whatever their words. Beside one more button, about a third each:
-   72px is what two buttons' padding and the gap between them take. 13em keeps "akzeptieren" whole; where that
-   does not fit beside the other button they take a row of their own. */
-.bfc-choice { flex: 2 1 72px; min-width: min(13em + 72px, 100%); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: inherit; }
+/* Reject and Accept: two columns of the same width, whatever their words. One more button stands beside them while
+   every label fits on one line; else they take a row of their own. */
+.bfc-choice { flex: 2 1 auto; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: inherit; }
 .bfc-btn {
-	flex: 1 1 0;
-	min-width: auto; /* Its longest word. */
+	flex: 1 1 auto;
 	max-width: 100%;
 	overflow-wrap: break-word;
 	min-height: 44px;
@@ -214,9 +212,7 @@
 	#bfc-banner .bfc-now { margin-bottom: 6px; font-size: 13px; line-height: 1.45; }
 	#bfc-banner .bfc-close { min-height: 36px; padding: 4px 10px; }
 	#bfc-banner .bfc-actions { gap: 6px; }
-	#bfc-banner .bfc-choice { flex: 2 1 auto; min-width: 0; }
-	#bfc-banner .bfc-btn { flex: 1 1 auto; min-width: auto; min-height: 36px; padding: 6px 8px; font-size: 13px; }
-	#bfc-banner .bfc-choice .bfc-btn { min-width: 0; }
+	#bfc-banner .bfc-btn { min-height: 36px; padding: 6px 8px; font-size: 13px; }
 	/* The opened Cookie list too (12px elsewhere); the cookie names' monospace
 	   would otherwise be drawn smaller than the cells around it. */
 	#bfc-banner .bfc-cookies table, #bfc-banner .bfc-cookie-table, #bfc-banner .bfc-cookie-table code { font-size: 13px; }
