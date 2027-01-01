@@ -125,7 +125,7 @@ final class Admin {
 			return;
 		}
 		/* translators: %s: "Cookie list", the name of a setting, as a link to it */
-		echo '<div class="notice notice-info inline"><p>' . sprintf( esc_html__( 'Fill in the %s with every cookie your site sets: the banner tells visitors that it lists them all, and so far it holds only the default lines. This hint goes once you have saved a list of your own.', 'bluefairy-consent' ), '<a href="#bfc-cookie_list">' . esc_html__( 'Cookie list', 'bluefairy-consent' ) . '</a>' ) . '</p></div>';
+		echo '<div class="notice notice-info inline"><p>' . sprintf( esc_html__( 'Fill in the %s with every cookie your site sets: the banner tells visitors that it lists them all. This hint goes once you have saved a list of your own.', 'bluefairy-consent' ), '<a href="#bfc-cookie_list">' . esc_html__( 'Cookie list', 'bluefairy-consent' ) . '</a>' ) . '</p></div>';
 	}
 
 	/**
