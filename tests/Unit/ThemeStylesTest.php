@@ -24,9 +24,11 @@ final class ThemeStylesTest extends TestCase {
 		ThemeStyles::add();
 		$this->assertSame( [ 'style:twenty-twenty-one-style' ], array_keys( $GLOBALS['bfct']['inline'] ?? [] ) );
 		$this->assertStringContainsString( 'button.bfc-btn.bfc-btn.bfc-btn{', $GLOBALS['bfct']['inline']['style:twenty-twenty-one-style'] );
+		$this->assertStringContainsString( '.has-background button.bfc-settings-link.bfc-settings-link.bfc-settings-link{color:inherit;', $GLOBALS['bfct']['inline']['style:twenty-twenty-one-style'] );
 		wp_register_style( 'hello-elementor', 'reset.css' );
 		ThemeStyles::add();
 		$this->assertStringContainsString( '.bfc-btn{padding:10px 14px;', $GLOBALS['bfct']['inline']['style:hello-elementor'] );
+		$this->assertStringContainsString( '.bfc-settings-link{padding:0;font:inherit;color:inherit;', $GLOBALS['bfct']['inline']['style:hello-elementor'] );
 	}
 
 	public function test_on_any_other_theme_nothing_is_added(): void {

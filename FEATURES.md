@@ -20,7 +20,7 @@
 | The plugin's own files come from the site; the only outside requests are the browser's, to `www.googletagmanager.com` (`gtag/js`, `gtm.js`), with an ID set and after consent (readme.txt, External services) (WPMAP-595) | `assets/js/consent.js` (`loadTags`) |
 | Cookie table on a page: caption, lines in `currentColor`, one block per cookie up to 600px wide (`data-bfc-head`, ARIA table roles) (WPMAP-595) | `includes/Frontend.php` (`cookie_table`, `cookie_list_shortcode`), `assets/css/consent.css` (`.bfc-cookie-list`) |
 | Button colours for `:hover`, `:focus` and `:active`, in selectors that outweigh a theme's rules for every button (WPMAP-595) | `assets/css/consent.css` |
-| The plugin's look at rest on Hello Elementor and Twenty Twenty-One: inline rules on the theme's stylesheet handle, of the weight of the theme's own (WPMAP-680) | `includes/ThemeStyles.php` |
+| The plugin's look at rest on Hello Elementor and Twenty Twenty-One, the button of `[bluefairy_consent_settings]` included: inline rules on the theme's stylesheet handle, of the weight of the theme's own (WPMAP-680) | `includes/ThemeStyles.php` |
 | Forced colours: the banner's scroll shadows are dropped and "more below" is a border (WPMAP-595) | `assets/css/consent.css` |
 | Cookie list (setting `cookie_list`, banner `<details class="bfc-cookies">`, `[bluefairy_consent_cookie_list]`) | `includes/Settings.php`, `includes/Frontend.php` |
 | Right-to-left sites: cookie table cells `text-align: start`; positions `bfc--bottom-left` / `bfc--bottom-right` stay physical (screen corners) (WPMAP-589) | `assets/css/consent.css` |

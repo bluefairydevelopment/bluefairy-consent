@@ -92,7 +92,7 @@ In the plugin, beside each one: `assets/js/consent.js` for `consent.min.js`, `as
 = Unreleased =
 * Speed plugins: when one runs the plugin's script before its settings, the script now waits for them, so Accept All works on that page too.
 * Speed plugins and the region rules of BlueFairy Consent Pro: the banner waits until the visitor's region is known, also when Pro's script runs last. Before, every visitor got the opt-in banner then.
-* Hello Elementor and Twenty Twenty-One: the banner's buttons, Close and the floating button now have your accent colour and the plugin's look all the time. Before, these themes gave them their own colours until the mouse was on them. If you liked the theme's colours better, set the accent colour or add CSS of your own.
+* Hello Elementor and Twenty Twenty-One: the banner's buttons, Close and the floating button now have your accent colour and the plugin's look all the time. Before, these themes gave them their own colours until the mouse was on them. If you liked the theme's colours better, set the accent colour or add CSS of your own. The "Cookie settings" button of the shortcode now looks like a link in your text there, as on other themes, no longer like a button of the theme.
 * Screen readers: when a choice is made in a modal dialog, such as a lightbox with a video, the words that say it was saved are now put in that dialog.
 * "Cookie settings" pressed in a modal dialog now opens the banner on top of that dialog, where it can be used, not behind it. The dialog stays open.
 
@@ -155,7 +155,7 @@ In the plugin, beside each one: `assets/js/consent.js` for `consent.min.js`, `as
 == Upgrade Notice ==
 
 = Unreleased =
-Clear your page cache after updating. On Hello Elementor and Twenty Twenty-One the banner's buttons now have your accent colour instead of the theme's. With BlueFairy Consent Pro's region rules and a speed plugin, update both plugins.
+Clear your page cache after updating. On Hello Elementor and Twenty Twenty-One the banner's buttons now have your accent colour, and the shortcode's button looks like a link. With BlueFairy Consent Pro's region rules and a speed plugin, update both plugins.
 
 = 1.3.1 =
 Clear your page cache after updating. On networks with sites in subfolders each site now has its own choice, so visitors of those sites, except the main one, are asked once more. The banner fits short windows, zoom and phones, and an unedited default message is updated.

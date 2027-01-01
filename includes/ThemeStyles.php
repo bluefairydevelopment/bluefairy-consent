@@ -23,18 +23,21 @@ final class ThemeStyles {
 	private const CSS = [
 		// Hello Elementor: the rule for buttons by their type attribute in its reset.css.
 		'hello-elementor'         => [
-			'.bfc-btn,.bfc-close,.bfc-reopen{transition:none;white-space:normal}',
+			'.bfc-btn,.bfc-close,.bfc-reopen,.bfc-settings-link{transition:none;white-space:normal}',
 			'.bfc-btn{padding:10px 14px;font:inherit;font-weight:600;color:#fff;background-color:var(--bfc-accent);border:2px solid var(--bfc-accent);border-radius:6px}',
 			'.bfc-close{padding:6px 12px;font:inherit;font-weight:400;color:var(--bfc-fg);background-color:transparent;border:1px solid var(--bfc-muted);border-radius:6px}',
-			'.bfc-btn:hover,.bfc-close:hover{text-decoration:underline}',
+			'.bfc-btn:hover,.bfc-close:hover,.bfc-settings-link:hover,.bfc-settings-link:focus{text-decoration:underline}',
 			'.bfc-reopen{display:grid;width:44px;padding:revert;font-size:15px;color:var(--bfc-accent);background-color:var(--bfc-bg);border:1px solid var(--bfc-line);border-radius:50%}',
+			// The shortcode's button stands in the page's text and looks like a link in it.
+			'.bfc-settings-link{padding:0;font:inherit;color:inherit;background-color:transparent;border:0;border-radius:0}',
 		],
-		// Twenty Twenty-One (style.css): button:not(:hover):not(:active):not(.has-text-color){...}, the same for the background.
+		// Twenty Twenty-One (style.css): button:not(:hover):not(:active):not(.has-text-color){...}, the same for the background, both also in a coloured block.
 		'twenty-twenty-one-style' => [
 			'button.bfc-btn.bfc-btn.bfc-btn{color:#fff;background-color:var(--bfc-accent)}',
 			'button.bfc-close.bfc-close.bfc-close{color:var(--bfc-fg);background-color:transparent}',
 			'button.bfc-reopen.bfc-reopen.bfc-reopen{color:var(--bfc-accent);background-color:var(--bfc-bg)}',
 			'.bfc-reopen{padding:revert}',
+			'button.bfc-settings-link.bfc-settings-link.bfc-settings-link,.has-background button.bfc-settings-link.bfc-settings-link.bfc-settings-link{color:inherit;background-color:transparent}',
 		],
 	];
 
