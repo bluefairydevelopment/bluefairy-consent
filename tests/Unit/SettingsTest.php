@@ -278,6 +278,27 @@ final class SettingsTest extends TestCase {
 		$this->assertSame( [], $this->listed(), 'the ID is taken out: its cookies go' );
 	}
 
+	/**
+	 * Planted breaks: change a word of Settings::GOOGLE_WORDS and "the words of the translation" goes red; take
+	 * in_this_language() out of sanitize() and "shown in German, saved in English" does.
+	 */
+	public function test_the_default_cookie_list_is_known_again_in_every_language(): void {
+		$words = Settings::GOOGLE_WORDS;
+		foreach ( [ 1 => 'de_DE', 2 => 'fr_FR', 3 => 'es_ES' ] as $i => $locale ) {
+			$file = ( require dirname( __DIR__, 2 ) . '/languages/bluefairy-consent-' . $locale . '.l10n.php' )['messages'];
+			foreach ( $words as $all ) {
+				$this->assertSame( $all[ $i ], $file[ $all[0] ] ?? null, 'the words of the translation: ' . $locale );
+			}
+		}
+		$shown = "_ga|analytics|Google Analytics|{$words['visitors'][1]}|{$words['years'][1]}\n_ga_*|analytics|Google Analytics|{$words['visit'][1]}|{$words['years'][1]}";
+		$this->assertArrayNotHasKey( 'cookie_list', Settings::sanitize( [ 'ga4_id' => 'G-ABC1234', 'cookie_list' => $shown ] ), 'shown in German, saved in English' );
+		$own = str_replace( '_ga_*', '_ga_ABC', $shown );
+		$this->assertSame( $own, Settings::sanitize( [ 'ga4_id' => 'G-ABC1234', 'cookie_list' => $own ] )['cookie_list'] ?? null, 'a list of their own is stored as written' );
+		add_filter( 'bfconsent_test_gettext', static fn( string $t ): string => [ $words['visitors'][0] => $words['visitors'][1], $words['visit'][0] => $words['visit'][1], $words['years'][0] => $words['years'][1] ][ $t ] ?? $t );
+		$this->assertSame( $shown, Settings::default_cookie_list( true ), 'the default is in the language in use' );
+		$this->assertArrayNotHasKey( 'cookie_list', Settings::sanitize( [ 'ga4_id' => 'G-ABC1234', 'cookie_list' => $shown ] ) );
+	}
+
 	public function test_a_cookie_list_the_owner_saved_is_never_changed(): void {
 		$google = Settings::default_cookie_list( true );
 		foreach ( [ $google, 'own|analytics|P|W|D', '' ] as $list ) {

@@ -88,6 +88,17 @@ final class Settings {
 	];
 
 	/**
+	 * The words of google_words() in every language the plugin has: English,
+	 * German, French, Spanish. By them a default cookie list is known again
+	 * that was shown in one language and is saved in another.
+	 */
+	public const GOOGLE_WORDS = [
+		'visitors' => [ 'Distinguishes visitors', 'Unterscheidet Besucher', 'Distingue les visiteurs', 'Distingue a los visitantes' ],
+		'visit'    => [ 'Keeps the visit (session) state', 'Behält den Stand des Besuchs (der Sitzung)', 'Conserve l’état de la visite (session)', 'Conserva el estado de la visita (sesión)' ],
+		'years'    => [ '2 years', '2 Jahre', '2 ans', '2 años' ],
+	];
+
+	/**
 	 * Default settings. Wording is a template for the site owner to review with
 	 * their own legal adviser; it is not legal advice.
 	 *
@@ -318,8 +329,8 @@ final class Settings {
 		}
 
 		// While the owner has saved no list of their own, the default one is not
-		// stored, so it keeps following the Google IDs.
-		if ( ! array_key_exists( 'cookie_list', $stored ) && in_array( $out['cookie_list'], [ $before['cookie_list'], self::default_cookie_list( self::uses_google( $out ) ) ], true ) ) {
+		// stored, so it keeps following the Google IDs and the site language.
+		if ( ! array_key_exists( 'cookie_list', $stored ) && in_array( self::in_this_language( (string) $out['cookie_list'] ), [ $before['cookie_list'], self::default_cookie_list( self::uses_google( $out ) ) ], true ) ) {
 			unset( $out['cookie_list'] );
 		}
 
@@ -424,9 +435,10 @@ final class Settings {
 	 * @param bool $google Name Google's cookies: a Google ID is set.
 	 */
 	public static function default_cookie_list( bool $google = false ): string {
+		$words = self::google_words();
 		$lines = $google ? [
-			'_ga|analytics|Google Analytics|Distinguishes visitors|2 years',
-			'_ga_*|analytics|Google Analytics|Keeps the visit (session) state|2 years',
+			'_ga|analytics|Google Analytics|' . $words['visitors'] . '|' . $words['years'],
+			'_ga_*|analytics|Google Analytics|' . $words['visit'] . '|' . $words['years'],
 		] : [];
 		/**
 		 * Filter the default cookie list lines. The list is empty while no
@@ -436,6 +448,43 @@ final class Settings {
 		 */
 		$filtered = apply_filters( 'bfconsent_default_cookie_list', $lines );
 		return self::cookies_to_text( self::parse_cookies( implode( "\n", is_array( $filtered ) ? array_map( 'strval', $filtered ) : $lines ) ) );
+	}
+
+	/**
+	 * What the default list says about Google's cookies, in the language in use.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function google_words(): array {
+		return [
+			'visitors' => __( 'Distinguishes visitors', 'bluefairy-consent' ),
+			'visit'    => __( 'Keeps the visit (session) state', 'bluefairy-consent' ),
+			'years'    => __( '2 years', 'bluefairy-consent' ),
+		];
+	}
+
+	/**
+	 * A cookie list with those words in the language in use, whichever of the
+	 * plugin's languages it has them in: the settings screen can show the list
+	 * in another language than the one in use when it is saved.
+	 *
+	 * @param string $cookies Cookie list text.
+	 */
+	private static function in_this_language( string $cookies ): string {
+		$now   = self::google_words();
+		$lines = [];
+		foreach ( explode( "\n", $cookies ) as $line ) {
+			$parts = explode( '|', $line );
+			foreach ( $parts as $i => $part ) {
+				foreach ( self::GOOGLE_WORDS as $key => $words ) {
+					if ( in_array( $part, $words, true ) ) {
+						$parts[ $i ] = $now[ $key ];
+					}
+				}
+			}
+			$lines[] = implode( '|', $parts );
+		}
+		return implode( "\n", $lines );
 	}
 
 	/**

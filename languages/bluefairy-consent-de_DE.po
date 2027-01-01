@@ -381,3 +381,14 @@ msgstr ""
 msgid "The list names Google Analytics’ cookies (_ga), and no Google ID is set above. If your site does not use Google Analytics, delete those lines. If it loads Google Analytics in another way, keep them."
 msgstr ""
 
+#: includes/Settings.php
+msgid "Distinguishes visitors"
+msgstr "Unterscheidet Besucher"
+
+#: includes/Settings.php
+msgid "Keeps the visit (session) state"
+msgstr "Behält den Stand des Besuchs (der Sitzung)"
+
+#: includes/Settings.php
+msgid "2 years"
+msgstr "2 Jahre"
