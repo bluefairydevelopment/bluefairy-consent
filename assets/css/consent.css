@@ -183,8 +183,8 @@
 	#bfc-banner .bfc-message, #bfc-banner .bfc-cookies { margin-bottom: 10px; }
 }
 /* Phones held upright (WPMAP-543): a compact banner, so its title, message
-   and buttons fit in the height a phone leaves it (320px with the default
-   message at 360 x 640) and the buttons are not left below an inner scroll.
+   and buttons fit in the height a phone leaves it (288px with the English
+   default message at 360 x 640, more in other languages) and the buttons are not left below an inner scroll.
    Nothing is cut: the message stays whole, text (the opened Cookie list
    included) is 13px or more, the title 16px, every
    button at least 36px tall (WCAG 2.5.8 asks for 24). The buttons share a

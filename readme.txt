@@ -77,7 +77,7 @@ Its settings: your banner texts, IDs, Cookie list and every other choice under S
 
 Version 1.3.1 was tested in a real browser on WordPress 7.2 with WooCommerce 11.0.1, on PHP 8.1, 8.3 and 8.5: the full test suite on each.
 
-The browsers are Chromium, the engine of Chrome and Edge, for every test, and WebKit, the engine of Safari, for what visitors see. The plugin needs WordPress 6.6 and PHP 8.1 or later; WooCommerce is optional. Versions that are not in this list were not tested with this release.
+The browsers are Chromium, the engine of Chrome and Edge, for every test, and WebKit, the engine of Safari, for most of what visitors see: the banner, its buttons and links, phones and small windows, the keyboard, and what loads before and after a choice. In Chromium only: the translations, the words of the default message, Windows high contrast, a raised policy version, WooCommerce order attribution and Google's own tag. The plugin needs WordPress 6.6 and PHP 8.1 or later; WooCommerce is optional. Versions that are not in this list were not tested with this release.
 
 = Where is the readable source of the minified files? =
 
@@ -92,6 +92,7 @@ In the plugin, beside each one: `assets/js/consent.js` for `consent.min.js`, `as
 = Unreleased =
 * Speed plugins: when one runs the plugin's script before its settings, the script now waits for them, so Accept All works on that page too.
 * Speed plugins and the region rules of BlueFairy Consent Pro: the banner waits until the visitor's region is known, also when Pro's script runs last. Before, every visitor got the opt-in banner then.
+* Hello Elementor and Twenty Twenty-One: the banner's buttons, Close and the floating button now have your accent colour and the plugin's look all the time. Before, these themes gave them their own colours until the mouse was on them. If you liked the theme's colours better, set the accent colour or add CSS of your own.
 * Screen readers: when a choice is made in a modal dialog, such as a lightbox with a video, the words that say it was saved are now put in that dialog.
 * "Cookie settings" pressed in a modal dialog now opens the banner on top of that dialog, where it can be used, not behind it. The dialog stays open.
 
@@ -152,6 +153,9 @@ In the plugin, beside each one: `assets/js/consent.js` for `consent.min.js`, `as
 * First release.
 
 == Upgrade Notice ==
+
+= Unreleased =
+Clear your page cache after updating. On Hello Elementor and Twenty Twenty-One the banner's buttons now have your accent colour instead of the theme's. With BlueFairy Consent Pro's region rules and a speed plugin, update both plugins.
 
 = 1.3.1 =
 Clear your page cache after updating. On networks with sites in subfolders each site now has its own choice, so visitors of those sites, except the main one, are asked once more. The banner fits short windows, zoom and phones, and an unedited default message is updated.
