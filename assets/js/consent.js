@@ -491,10 +491,18 @@
 	// - when the page cannot otherwise scroll its last content above the
 	//   banner, a spacer at the end of the page adds just the room missing;
 	// - if the browser did not honour scroll-padding when moving focus, the
-	//   focused element is scrolled clear here (WCAG 2.4.11).
+	//   focused element is scrolled clear here (WCAG 2.4.11);
+	// - a bar or control pinned to the bottom of the window under it cannot be
+	//   scrolled clear, so the banner is lifted GAP above it (WPMAP-688).
+	//   Never for a box that reaches higher than a third of the window, which
+	//   would leave the banner too little room.
 	// Everything is removed when the banner closes.
 	var GAP = 8;
-	var guard = { on: false, inline: '', base: 0, spacer: null, ro: null, px: -1, room: -1 };
+	var guard = { on: false, inline: '', base: 0, spacer: null, ro: null, px: -1, room: -1, lift: 0, bars: [], queued: false };
+	// While the page scrolls, what is pinned to the window is looked for once in
+	// so many ms, not in every frame, and once more after the last scroll event.
+	var LOOK = 120;
+	var scrollTimer = 0;
 
 	// ---- Keep page controls clear of the reopen button (WPMAP-588) ----------
 	// The reopen button is fixed in a bottom corner, above the page. While it
@@ -531,7 +539,8 @@
 	// is looked for in the next frame, and a block a script adds after the
 	// room moves the room back to the end. A keyboard focus counts the room
 	// again even if the page's size has not changed (a control shown later).
-	// The work runs at most once a frame. The room is only looked for while
+	// The work runs at most once a frame, and every LOOK ms while the page
+	// scrolls. The room is only looked for while
 	// the end of the page is within two window heights of the window's
 	// bottom: it sits below everything, so adding it then moves nothing the
 	// visitor sees. No scroll-padding here: it spans the whole width of the
@@ -693,7 +702,6 @@
 			reserve.mo = new window.MutationObserver( bodyChanged );
 			reserve.mo.observe( document.body, { childList: true } );
 		}
-		window.addEventListener( 'scroll', queueReserve, { passive: true } );
 		queueReserve();
 	}
 
@@ -727,13 +735,23 @@
 		reserve.bar = null;
 		reserve.low = null;
 		reserve.held = '';
-		window.removeEventListener( 'scroll', queueReserve, { passive: true } );
 		if ( reserve.frame ) {
 			window.cancelAnimationFrame( reserve.frame );
 			reserve.frame = 0;
 		}
 		setRoom( 0 );
 		setLift( 0 );
+	}
+
+	/** The page scrolls: a pinned bar may have come, gone or moved. */
+	function pageScrolled() {
+		if ( ! scrollTimer && ( reserve.on || guard.on ) ) {
+			scrollTimer = window.setTimeout( function () {
+				scrollTimer = 0;
+				queueReserve();
+				queueGuard();
+			}, LOOK );
+		}
 	}
 
 	/** Update in the next frame, once however many changes come before it. */
@@ -1102,7 +1120,92 @@
 		return Math.min( px + GAP, Math.max( 0, Math.ceil( end - ( view - px - GAP ) - maxScroll ) ) );
 	}
 
+	/**
+	 * Lift the open banner above what is pinned to the bottom of the window
+	 * under it, or put it back down. Looks at what is on top of the page every
+	 * 40px along the banner's lower edge, and at what has focus.
+	 */
+	function updateBannerLift( b ) {
+		var view = document.documentElement.clientHeight;
+		var r = b.getBoundingClientRect();
+		// Where its lower edge is when it is not lifted.
+		var bottom = r.bottom + guard.lift;
+		var top = bottom;
+		var bars = [];
+		var tops = [];
+		var add = function ( el ) {
+			var box = tops.indexOf( el ) < 0 ? pinBox( el ) : null;
+			tops.push( el );
+			if ( ! box || bars.indexOf( box ) >= 0 || window.getComputedStyle( box ).opacity === '0' ) {
+				return;
+			}
+			var c = box.getBoundingClientRect();
+			if ( c.height && c.top < bottom && view - c.top <= view / 3 && c.right > r.left && c.left < r.right ) {
+				bars.push( box );
+				top = Math.min( top, c.top );
+			}
+		};
+		// Not while the banner is in a dialog of its own: nothing else can be used then.
+		if ( ! over ) {
+			var from;
+			var n = 0;
+			// One bar can stand on another: look again above the one found.
+			do {
+				from = top;
+				for ( var x = r.left + 4; x < r.right; x += 40 ) {
+					[ 2, 24, 46 ].forEach( function ( up ) {
+						var el = topAt( x, from - up );
+						if ( el ) {
+							add( el );
+						}
+					} );
+				}
+			} while ( top < from && ++n < 3 );
+			var used = document.activeElement;
+			if ( used && ! b.contains( used ) ) {
+				add( used );
+			}
+		}
+		// Follow the bars: when one is hidden or resized the banner comes back down or moves.
+		if ( guard.ro ) {
+			guard.bars.forEach( function ( box ) {
+				if ( bars.indexOf( box ) < 0 ) {
+					guard.ro.unobserve( box );
+				}
+			} );
+			bars.forEach( function ( box ) {
+				if ( guard.bars.indexOf( box ) < 0 ) {
+					guard.ro.observe( box );
+				}
+			} );
+		}
+		guard.bars = bars;
+		var lift = top < bottom ? Math.ceil( bottom - top + GAP ) : 0;
+		if ( lift !== guard.lift ) {
+			guard.lift = lift;
+			b.style.setProperty( '--bfc-lift', lift + 'px' );
+		}
+	}
+
+	/** Look again in the next frame, while the banner is open. */
+	function queueGuard() {
+		if ( guard.on && ! guard.queued ) {
+			guard.queued = true;
+			window.requestAnimationFrame( function () {
+				guard.queued = false;
+				if ( guard.on ) {
+					updateGuard();
+					markMore();
+				}
+			} );
+		}
+	}
+
 	function updateGuard() {
+		var open = banner();
+		if ( open && ! open.hidden ) {
+			updateBannerLift( open );
+		}
 		var px = covered();
 		if ( ! px ) {
 			releaseGuard();
@@ -1177,23 +1280,12 @@
 		// spacer and the banner's cap change sizes this observer watches, and
 		// a change made inside the callback makes the browser report "ResizeObserver
 		// loop completed with undelivered notifications" as a page error.
-		var queued = false;
-		guard.ro = new window.ResizeObserver( function () {
-			if ( queued ) {
-				return;
-			}
-			queued = true;
-			window.requestAnimationFrame( function () {
-				queued = false;
-				if ( ! b.hidden ) {
-					updateGuard();
-					markMore();
-				}
-			} );
-		} );
+		guard.ro = new window.ResizeObserver( queueGuard );
 		guard.ro.observe( b );
 		// The page's own content can grow or shrink while the banner is open.
 		guard.ro.observe( document.body );
+		// A pinned bar that is added later does not change the page's size.
+		new window.MutationObserver( queueGuard ).observe( document.body, { childList: true } );
 		b.addEventListener( 'scroll', markMore, { passive: true } );
 		// Opening the Cookie list or a category description changes what is
 		// below without resizing the capped banner.
@@ -1786,6 +1878,25 @@
 		window.addEventListener( 'load', again );
 	}
 
+	/**
+	 * A cookie table on a page that is wider than its column ([bluefairy_consent_cookie_list]): Tab stops at it, so that the
+	 * arrow keys can scroll it. Safari does not do that by itself. One that fits is no stop.
+	 */
+	function reachTables() {
+		Array.prototype.forEach.call( document.querySelectorAll( '.bfc-cookie-list' ), function ( box ) {
+			var caption = box.querySelector( 'caption' );
+			var wide = box.scrollWidth > box.clientWidth;
+			var set = { tabindex: '0', role: 'region', 'aria-label': caption ? caption.textContent : '' };
+			Object.keys( set ).forEach( function ( name ) {
+				if ( wide ) {
+					box.setAttribute( name, set[ name ] );
+				} else {
+					box.removeAttribute( name );
+				}
+			} );
+		} );
+	}
+
 	function init() {
 		document.addEventListener( 'click', function ( e ) {
 			var t = e.target.closest ? e.target.closest( '[data-bfc-action],[data-bfc-open],a[href="#bfc-settings"]' ) : null;
@@ -1823,7 +1934,12 @@
 			if ( ! b || ! el || ! el.getBoundingClientRect || b.contains( el ) ) {
 				return;
 			}
-			if ( b !== banner() ) {
+			if ( b === banner() ) {
+				// In a pinned bar: the banner is lifted above it.
+				if ( pinned( el ) ) {
+					updateGuard();
+				}
+			} else {
 				// The reopen button: only focus from the keyboard is moved. A
 				// click or tap focuses what is under the pointer, which must stay
 				// there for the click to land on it.
@@ -1858,7 +1974,12 @@
 				updateGuard();
 			}
 			queueReserve();
+			reachTables();
 		} );
+		window.addEventListener( 'scroll', pageScrolled, { passive: true } );
+		reachTables();
+		// Once more with the page's own fonts.
+		window.addEventListener( 'load', reachTables );
 		// Was the last input a key? (byKeyboard)
 		document.addEventListener( 'keydown', function () {
 			lastKey = true;

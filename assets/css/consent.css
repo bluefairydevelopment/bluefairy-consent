@@ -14,6 +14,8 @@
 	position: fixed;
 	z-index: 2147483000;
 	bottom: 16px;
+	/* Above a bar that is pinned to the bottom of the window: how far, set by consent.js. */
+	margin-bottom: var(--bfc-lift, 0px);
 	max-width: 440px;
 	width: calc(100% - 32px);
 	/* Short windows and zoom (WPMAP-543): at most half the window's height
@@ -22,8 +24,8 @@
 	   above the banner. The rest scrolls inside. svh: the height does not
 	   jump as a phone's toolbar shows and hides. */
 	max-height: calc(100vh - 32px);
-	max-height: max(50vh, 100vh - 240px);
-	max-height: max(50svh, 100svh - 240px);
+	max-height: max(50vh, 100vh - 240px - var(--bfc-lift, 0px));
+	max-height: max(50svh, 100svh - 240px - var(--bfc-lift, 0px));
 	overflow: auto;
 	overscroll-behavior: contain;
 	/* Keyboard focus scrolled into view inside the banner keeps its outline clear of the edge. */
@@ -46,7 +48,7 @@
    whole banner; only keep a strip of page above it (WPMAP-543). */
 @media (orientation: portrait) and (min-height: 481px) {
 	/* --bfc-top-inset: the theme's scroll-padding-top (a sticky header), set by consent.js. */
-	#bfc-banner { max-height: calc(100vh - 64px - var(--bfc-top-inset, 0px)); max-height: calc(100svh - 64px - var(--bfc-top-inset, 0px)); }
+	#bfc-banner { max-height: calc(100vh - 64px - var(--bfc-top-inset, 0px) - var(--bfc-lift, 0px)); max-height: calc(100svh - 64px - var(--bfc-top-inset, 0px) - var(--bfc-lift, 0px)); }
 }
 /* More to scroll to below: a line in the accent colour along the bottom edge
    (consent.js sets the class). It is painted inside the bottom padding, under
@@ -170,6 +172,7 @@
    page's own text, outside .bfc where the plugin's colours are defined: its
    lines take the colour of that text. */
 .bfc-cookie-list { position: relative; overflow-x: auto; }
+.bfc-cookie-list:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
 .bfc-cookie-list .bfc-cookie-table { font-size: .875em; }
 .bfc-cookie-list .bfc-cookie-table caption { padding: 4px 6px; font-weight: 600; text-align: start; }
 .bfc-cookie-list .bfc-cookie-table th, .bfc-cookie-list .bfc-cookie-table td { padding: 6px; border: 0; border-bottom: 1px solid currentColor; }
