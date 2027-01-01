@@ -74,7 +74,8 @@ The banner shows the list under **Cookie list**, with the consent cookie (`bfc_c
 - Enter your **Google Analytics 4 ID** (`G-…`) and it is loaded only after the visitor allows Analytics.
 - Enter your **Tag Manager ID** (`GTM-…`) and it is loaded only after the visitor allows at least one optional category.
 - **Consent Mode v2:** every signal starts `denied` (only `security_storage` is granted) before any tag runs, and is updated the moment the visitor chooses. A returning visitor's stored choice is applied in the same first script.
-- **Withdrawal deletes cookies:** choosing Reject after Accept deletes the Google Analytics cookies (`_ga*`, `_gid`, `_gat*`) and stops GA4 for the rest of the page.
+- **Withdrawal deletes cookies:** choosing Reject deletes the Google Analytics cookies (`_ga*`, `_gid`, `_gat*`) and stops GA4 for the rest of the page.
+- **Pages open in other tabs follow:** when the visitor comes back to a page that was open while they chose in another tab, or goes back to it, that page goes by the new choice at once, without loading again. Until they come back to it, it goes by the choice it had.
 
 If another plugin already adds Google Analytics, remove it there and enter the ID here, or it will load before consent.
 

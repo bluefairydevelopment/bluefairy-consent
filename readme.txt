@@ -90,6 +90,8 @@ In the plugin, beside each one: `assets/js/consent.js` for `consent.min.js`, `as
 == Changelog ==
 
 = Unreleased =
+* A choice made in another tab now counts on a page that is still open as soon as the visitor comes back to it. Before, Google Analytics went on measuring there until the page was loaded again.
+* Every Reject All deletes the cookies of the refused categories, also when the visitor had refused before.
 * Speed plugins: when one runs the plugin's script before its settings, the script now waits for them, so Accept All works on that page too.
 * Speed plugins and the region rules of BlueFairy Consent Pro: the banner waits until the visitor's region is known, also when Pro's script runs last. Before, every visitor got the opt-in banner then.
 * Hello Elementor and Twenty Twenty-One: the banner's buttons, Close and the floating button now have your accent colour and the plugin's look all the time. Before, these themes gave them their own colours until the mouse was on them. If you liked the theme's colours better, set the accent colour or add CSS of your own. The "Cookie settings" button of the shortcode now looks like a link in your text there, as on other themes, no longer like a button of the theme.
