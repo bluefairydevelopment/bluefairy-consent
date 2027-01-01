@@ -27,14 +27,14 @@ final class ThemeStyles {
 			'.bfc-btn{padding:10px 14px;font:inherit;font-weight:600;color:#fff;background-color:var(--bfc-accent);border:2px solid var(--bfc-accent);border-radius:6px}',
 			'.bfc-close{padding:6px 12px;font:inherit;font-weight:400;color:var(--bfc-fg);background-color:transparent;border:1px solid var(--bfc-muted);border-radius:6px}',
 			'.bfc-btn:hover,.bfc-close:hover{text-decoration:underline}',
-			'.bfc-reopen{display:grid;padding:1px 6px;color:var(--bfc-accent);background-color:var(--bfc-bg);border:1px solid var(--bfc-line);border-radius:50%}',
+			'.bfc-reopen{display:grid;width:44px;padding:revert;font-size:15px;color:var(--bfc-accent);background-color:var(--bfc-bg);border:1px solid var(--bfc-line);border-radius:50%}',
 		],
 		// Twenty Twenty-One (style.css): button:not(:hover):not(:active):not(.has-text-color){...}, the same for the background.
 		'twenty-twenty-one-style' => [
 			'button.bfc-btn.bfc-btn.bfc-btn{color:#fff;background-color:var(--bfc-accent)}',
 			'button.bfc-close.bfc-close.bfc-close{color:var(--bfc-fg);background-color:transparent}',
 			'button.bfc-reopen.bfc-reopen.bfc-reopen{color:var(--bfc-accent);background-color:var(--bfc-bg)}',
-			'.bfc-reopen{padding:1px 6px}',
+			'.bfc-reopen{padding:revert}',
 		],
 	];
 
