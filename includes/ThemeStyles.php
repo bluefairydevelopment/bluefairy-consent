@@ -21,8 +21,8 @@ final class ThemeStyles {
 
 	/** The CSS, by the handle of the theme's stylesheet. */
 	private const CSS = [
-		// Hello Elementor (reset.css): [type=button]{...}.
-		'hello-elementor' => [
+		// Hello Elementor: the rule for buttons by their type attribute in its reset.css.
+		'hello-elementor'         => [
 			'.bfc-btn,.bfc-close,.bfc-reopen{transition:none;white-space:normal}',
 			'.bfc-btn{padding:10px 14px;font:inherit;font-weight:600;color:#fff;background-color:var(--bfc-accent);border:2px solid var(--bfc-accent);border-radius:6px}',
 			'.bfc-close{padding:6px 12px;font:inherit;font-weight:400;color:var(--bfc-fg);background-color:transparent;border:1px solid var(--bfc-muted);border-radius:6px}',
