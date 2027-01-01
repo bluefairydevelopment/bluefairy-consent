@@ -112,9 +112,11 @@ function switch_to_blog( int $id ): bool {
 }
 // 'subdomains': a network whose sites have addresses of their own.
 function is_subdomain_install(): bool { return ! empty( $GLOBALS['bfct']['subdomains'] ); }
-if ( ! getenv( 'BFCONSENT_TEST_FREE_DIR' ) ) { // The Pro suite has its own two.
+if ( ! getenv( 'BFCONSENT_TEST_FREE_DIR' ) ) { // The Pro suite has its own.
 	function get_current_blog_id(): int { return (int) $GLOBALS['bfct']['blog']; }
 	function is_main_site(): bool { return ! is_multisite() || 1 === get_current_blog_id(); }
+	function home_url( string $path = '' ): string { return 'https://example.com' . $path; }
+	function wp_parse_url( string $url, int $component = -1 ): mixed { return parse_url( $url, $component ); }
 }
 function restore_current_blog(): bool {
 	$prev = array_pop( $GLOBALS['bfct']['blogstack'] );

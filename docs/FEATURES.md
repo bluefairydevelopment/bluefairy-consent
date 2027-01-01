@@ -15,6 +15,7 @@ The default wording is a template for you to review with your own legal adviser.
 1. In WordPress go to **Plugins → Add New → Upload Plugin**, choose `bluefairy-consent.zip` and click **Install Now**.
 2. Click **Activate**.
 3. Go to **Settings → Consent** (or press **Settings** beside the plugin on the Plugins screen), review the wording, check the privacy policy URL and, if you use them, add your GA4 ID and/or Tag Manager ID.
+4. On the same screen fill in the **Cookie list** with every cookie your site sets (see *Cookie list* below). The banner tells visitors that it lists them all. Until you have saved a list of your own, a hint at the top of the screen reminds you.
 
 ## The banner
 
@@ -97,6 +98,8 @@ The plugin sends its scripts and stylesheet in minified copies, so they load fas
 
 **Networks with sites in subfolders.** From version 1.3.1 each site of such a network (`example.com/shop/`, `example.com/blog/`) has its own choice. Before, a choice made on one site counted on all of them. Visitors of those sites, except the main one, are asked once more after the update.
 
+**Two separate WordPress sites on one domain.** When `example.com` and `example.com/shop` are two installations of WordPress and not one network, both use the cookie `bfc_consent`, and the browser sends it to both. So they share one choice: a visitor who has answered the banner on one is not asked on the other. Offer the same categories on both, and raise the **Policy version** on both together. To ask on each, give one of them a name of its own, such as `shop.example.com`.
+
 ## WooCommerce shops: order attribution
 
 WooCommerce's Order Attribution feature loads a script (Sourcebuster) that sets `sbjs_*` cookies on the first page view, before the visitor has chosen anything. To stop it, tick **Turn off WooCommerce order attribution** under **Settings → Consent**. WooCommerce then loads no attribution script and sets no `sbjs_*` cookies; checkout works as before, and new orders show no Origin. It applies to every visitor, including those who accept. This plugin does not write WooCommerce's own Features setting: while the box is ticked, WooCommerce → Settings → Advanced → Features shows Order Attribution as off and changes made there have no effect; unticking the box hands the decision back to that setting.
@@ -137,7 +140,7 @@ The settings are in three groups: **Banner**, **Google** and **Cookies**. BlueFa
 | Remember choice for (days) | 1 to 395; default 182 (six months). If you empty the box, 182 is saved, and a message says so. |
 | Cookie list | Every cookie your site sets, shown in the banner and by `[bluefairy_consent_cookie_list]`. The default names Google Analytics' cookies while a Google ID is set, in the site language. |
 | Policy version | A whole number. Raise it to ask everyone again. If you empty the box, the number it had is kept, and a message says so. If you save a lower number, a message says that visitors who chose under the higher one are asked again only when the number is above it. After raising it clear your page cache, if you have one: pages it holds from before the change do not ask again. |
-| Accent colour | The background of the Accept and Reject buttons, and with BlueFairy Consent Pro 1.4.1 of the Allow and load button on held embeds. Their text is white: if the colour is too light to read it, a message says so when you save. |
+| Accent colour | The background of the Accept and Reject buttons, the colour of the links in the banner and of the floating button, and with BlueFairy Consent Pro of the switches and the Allow and load button on held embeds. Press the button to open WordPress's colour picker, or type the colour there, for example `#1863dc`; **Default** goes back to ours. The buttons' text is white: if the colour is too light to read it, a message says so when you save. |
 | Floating settings button | Shows the small reopen button. |
 | Global Privacy Control | Treat GPC as Reject All (on by default). |
 | WooCommerce order attribution | Shown only with WooCommerce. Turns off WooCommerce order attribution and its `sbjs_*` cookies (off by default). |
@@ -146,6 +149,7 @@ The settings are in three groups: **Banner**, **Google** and **Cookies**. BlueFa
 
 - **Google Analytics loads before consent:** another plugin or your theme is adding it. Remove it there and use the GA4 ID setting here.
 - **Something you typed is gone after Save Changes:** read the messages at the top of the screen. They name each ID, colour or Cookie list line that was not saved and say why.
+- **A warning says that visitors have no way back to the banner:** the floating settings button is off, and neither your home page nor your privacy policy page has the `[bluefairy_consent_settings]` shortcode or a link to `#bfc-settings`. Turn the button on, or add one of the two, for example to your footer. The screen looks at these two pages only: if the link is on other pages, or a script adds it, you can leave the warning.
 - **The banner does not appear:** you have already chosen on this browser. Use the Cookie settings link, or open the site in a private window.
 - **Visitors are not asked again after a policy change:** raise the Policy version, then clear your page cache. If the number was higher at some time, raise it above that.
 

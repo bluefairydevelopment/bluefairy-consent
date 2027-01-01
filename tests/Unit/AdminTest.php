@@ -109,7 +109,7 @@ final class AdminTest extends TestCase {
 		$GLOBALS['bfct']['privacy_page'] = 'https://example.com/privacy/';
 		$out                             = $this->capture( [ Admin::class, 'render' ] );
 		preg_match_all( '/class="description" id="bfc-(\w+)-help"/', $out, $helps );
-		$this->assertSame( [ 'message', 'privacy_url', 'accent_color', 'policy_version', 'ga4_id', 'gtm_id', 'disable_wc_order_attribution', 'cookie_list' ], $helps[1] );
+		$this->assertSame( [ 'message', 'privacy_url', 'reopen_button', 'settings_label', 'accent_color', 'policy_version', 'ga4_id', 'gtm_id', 'disable_wc_order_attribution', 'cookie_list' ], $helps[1] );
 		$this->assertSame( substr_count( $out, 'class="description"' ), count( $helps[1] ), 'every help text can be linked' );
 		foreach ( $helps[1] as $key ) {
 			$this->assertStringContainsString( ' aria-describedby="bfc-' . $key . '-help" id="bfc-' . $key . '"', $out, 'the help text is linked to its field: ' . $key );
@@ -176,6 +176,37 @@ final class AdminTest extends TestCase {
 		$this->assertCount( 1, apply_filters( $hook, null ), 'a filter that returned no list' );
 		$GLOBALS['bfct']['can'] = false;
 		$this->assertSame( [ 'Deactivate' ], apply_filters( $hook, [ 'Deactivate' ] ), 'no link for a user who may not open it' );
+	}
+
+	/** Planted break: in Admin::cookie_list_hint() put `if ( false ) {` for the test of the stored option and "gone once a list is saved" goes red. */
+	public function test_the_hint_about_the_cookie_list_goes_once_one_is_saved(): void {
+		$hint = '<div class="notice notice-info inline"><p>Fill in the <a href="#bfc-cookie_list">Cookie list</a> with every cookie your site sets';
+		$this->assertStringContainsString( $hint, $this->capture( [ Admin::class, 'render' ] ), 'nothing saved yet' );
+		update_option( Settings::OPTION, Settings::sanitize( Settings::all() ) );
+		$this->assertStringContainsString( $hint, $this->capture( [ Admin::class, 'render' ] ), 'the default list is no list of their own' );
+		update_option( Settings::OPTION, Settings::sanitize( [ 'cookie_list' => 'mine|necessary|Us|Cart|1 day' ] + Settings::all() ) );
+		$this->assertStringNotContainsString( 'Fill in the', $this->capture( [ Admin::class, 'render' ] ), 'gone once a list is saved' );
+	}
+
+	/** Planted break: in Admin::way_back_warning() put `if ( false ) {` for the test of reopen_button and "nothing while the button is on" goes red. */
+	public function test_the_warning_about_no_way_back_waits_hidden_for_the_script(): void {
+		$this->assertStringNotContainsString( 'bfc-no-way-back', $this->capture( [ Admin::class, 'render' ] ), 'nothing while the button is on' );
+		foreach ( [ '' => '["https:\/\/example.com\/"]', 'https://example.com/privacy/' => '["https:\/\/example.com\/","https:\/\/example.com\/privacy\/"]', 'https://other.example/privacy/' => '["https:\/\/example.com\/"]' ] as $privacy => $pages ) {
+			update_option( Settings::OPTION, [ 'reopen_button' => false, 'privacy_url' => $privacy ] );
+			$this->assertStringContainsString( '<div role="status"><div class="notice notice-warning inline" id="bfc-no-way-back" data-bfc-pages="' . esc_attr( $pages ) . '" hidden>', $this->capture( [ Admin::class, 'render' ] ), 'hidden, with the pages to read: ' . $privacy );
+		}
+	}
+
+	/** Planted break: in Admin::enqueue() put `if ( false ) {` for the test of the hook and "nothing on another screen" goes red. */
+	public function test_the_script_and_the_colour_picker_are_for_the_settings_screen_only(): void {
+		wp_register_style( 'wp-color-picker', '/wp-admin/css/color-picker.css' ); // WordPress has done so.
+		Admin::enqueue( 'index.php' );
+		$this->assertSame( [], $GLOBALS['bfct']['scripts'] ?? [], 'nothing on another screen' );
+		Admin::enqueue( 'settings_page_bluefairy-consent' );
+		$this->assertStringContainsString( 'assets/js/settings-screen', $GLOBALS['bfct']['scripts']['bfconsent-settings']['src'] );
+		$this->assertSame( [ 'wp-color-picker' ], $GLOBALS['bfct']['scripts']['bfconsent-settings']['deps'] );
+		$this->assertArrayHasKey( 'wp-color-picker', $GLOBALS['bfct']['styles'] );
+		$this->assertStringContainsString( ' data-default-color="#1863dc" value="', $this->capture( [ Admin::class, 'render' ] ), 'the picker knows the default' );
 	}
 
 	public function test_render_refuses_without_capability(): void {

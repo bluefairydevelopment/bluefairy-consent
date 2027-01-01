@@ -58,8 +58,8 @@ final class AssetsTest extends TestCase {
 		$files   = array_map( static fn( string $file ): string => substr( $file, strlen( BFCONSENT_DIR ) ), array_merge( (array) glob( BFCONSENT_DIR . 'assets/js/*.js' ), (array) glob( BFCONSENT_DIR . 'assets/css/*.css' ) ) );
 		$copies  = array_values( array_filter( $files, static fn( string $file ): bool => str_contains( $file, '.min.' ) ) );
 		$sources = array_values( array_diff( $files, $copies ) );
-		$this->assertCount( 3, $sources, 'every source was looked at' );
-		$this->assertCount( 3, $copies, 'one minified copy for each source: run bin/build-assets.sh' );
+		$this->assertCount( 4, $sources, 'every source was looked at' );
+		$this->assertCount( 4, $copies, 'one minified copy for each source: run bin/build-assets.sh' );
 		foreach ( $sources as $source ) {
 			$copy = (string) preg_replace( '/\.(js|css)$/D', '.min.$1', $source );
 			$this->assertContains( $copy, $copies );

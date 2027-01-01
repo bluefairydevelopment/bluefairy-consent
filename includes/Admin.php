@@ -22,6 +22,7 @@ final class Admin {
 	public static function register(): void {
 		add_action( 'admin_init', [ self::class, 'register_setting' ] );
 		add_action( 'admin_menu', [ self::class, 'menu' ] );
+		add_action( 'admin_enqueue_scripts', [ self::class, 'enqueue' ] );
 		add_filter( 'plugin_action_links_' . plugin_basename( BFCONSENT_FILE ), [ self::class, 'action_links' ] );
 	}
 
@@ -54,6 +55,20 @@ final class Admin {
 	}
 
 	/**
+	 * Load the script of Settings > Consent, with WordPress's colour picker, on
+	 * that screen only.
+	 *
+	 * @param mixed $hook Admin page hook suffix.
+	 */
+	public static function enqueue( mixed $hook ): void {
+		if ( 'settings_page_' . self::PAGE !== $hook ) {
+			return;
+		}
+		wp_enqueue_style( 'wp-color-picker' );
+		wp_enqueue_script( 'bfconsent-settings', BFCONSENT_URL . Assets::path( 'assets/js/settings-screen.js' ), [ 'wp-color-picker' ], BFCONSENT_VERSION, [ 'in_footer' => true ] );
+	}
+
+	/**
 	 * A Settings link in front of the plugin's links on the Plugins screen.
 	 *
 	 * @param mixed $links Links WordPress and other plugins put there.
@@ -77,6 +92,8 @@ final class Admin {
 		self::register_fields();
 		echo '<div class="wrap"><h1>' . esc_html__( 'Consent', 'bluefairy-consent' ) . '</h1>';
 		echo '<p>' . esc_html__( 'The default wording is a template. Review it, and your privacy policy, with your own legal adviser; it is not legal advice.', 'bluefairy-consent' ) . '</p>';
+		self::cookie_list_hint();
+		self::way_back_warning();
 		echo '<form method="post" action="options.php">';
 		settings_fields( 'bfconsent' );
 		do_settings_sections( self::PAGE );
@@ -96,6 +113,41 @@ final class Admin {
 		}
 		submit_button();
 		echo '</form></div>';
+	}
+
+	/**
+	 * Until the owner has saved a cookie list of their own. The default one is
+	 * never stored, so the stored option tells.
+	 */
+	private static function cookie_list_hint(): void {
+		$saved = get_option( Settings::OPTION, [] );
+		if ( is_array( $saved ) && array_key_exists( 'cookie_list', $saved ) ) {
+			return;
+		}
+		/* translators: %s: "Cookie list", the name of a setting, as a link to it */
+		echo '<div class="notice notice-info inline"><p>' . sprintf( esc_html__( 'Fill in the %s with every cookie your site sets: the banner tells visitors that it lists them all, and so far it holds only the default lines. This hint goes once you have saved a list of your own.', 'bluefairy-consent' ), '<a href="#bfc-cookie_list">' . esc_html__( 'Cookie list', 'bluefairy-consent' ) . '</a>' ) . '</p></div>';
+	}
+
+	/**
+	 * While the floating button is off: a hidden warning. settings-screen.js
+	 * shows it when neither the home page nor the privacy policy has another
+	 * way back to the banner.
+	 */
+	private static function way_back_warning(): void {
+		if ( Settings::get( 'reopen_button' ) ) {
+			return;
+		}
+		$pages = array_values( array_filter( [ home_url( '/' ), (string) Settings::get( 'privacy_url' ) ], [ self::class, 'on_this_site' ] ) );
+		echo '<div role="status"><div class="notice notice-warning inline" id="bfc-no-way-back" data-bfc-pages="' . esc_attr( (string) wp_json_encode( $pages ) ) . '" hidden><p>' . esc_html__( 'The floating settings button is off, and we found no other way back to the banner on your home page or your privacy policy page: visitors cannot change their choice. Turn the button on, or add the [bluefairy_consent_settings] shortcode or a link to #bfc-settings where every visitor can find it, for example in the footer.', 'bluefairy-consent' ) . '</p></div></div>';
+	}
+
+	/**
+	 * Whether an address is on this site's host.
+	 *
+	 * @param string $url Address.
+	 */
+	private static function on_this_site( string $url ): bool {
+		return wp_parse_url( $url, PHP_URL_HOST ) === wp_parse_url( home_url( '/' ), PHP_URL_HOST );
 	}
 
 	/**
@@ -165,10 +217,10 @@ final class Admin {
 			'privacy_url'    => [ __( 'Privacy policy URL', 'bluefairy-consent' ), self::privacy_url( (string) $s['privacy_url'] ) ],
 			'accept_label'   => [ __( 'Accept button', 'bluefairy-consent' ), self::input( 'accept_label', (string) $s['accept_label'] ) ],
 			'reject_label'   => [ __( 'Reject button', 'bluefairy-consent' ), self::input( 'reject_label', (string) $s['reject_label'] ) ],
-			'reopen_button'  => [ __( 'Floating settings button', 'bluefairy-consent' ), self::checkbox( 'reopen_button', (bool) $s['reopen_button'], __( 'Show a small button that reopens the banner. You can also use the [bluefairy_consent_settings] shortcode or a link to #bfc-settings.', 'bluefairy-consent' ) ) ],
-			'settings_label' => [ __( 'Settings link text', 'bluefairy-consent' ), self::input( 'settings_label', (string) $s['settings_label'] ) ],
+			'reopen_button'  => [ __( 'Floating settings button', 'bluefairy-consent' ), self::checkbox( 'reopen_button', (bool) $s['reopen_button'], __( 'Show a small button that reopens the banner. You can also use the [bluefairy_consent_settings] shortcode or a link to #bfc-settings.', 'bluefairy-consent' ), true ) . self::help( 'reopen_button', __( 'If you turn it off, add one of these two where every visitor can find it: without a way back to the banner they cannot change their choice.', 'bluefairy-consent' ), 'p' ) ],
+			'settings_label' => [ __( 'Settings link text', 'bluefairy-consent' ), self::input( 'settings_label', (string) $s['settings_label'], __( 'The words on the floating button (a screen reader reads them, and they show under the mouse) and on the button of the [bluefairy_consent_settings] shortcode. The default message names them too.', 'bluefairy-consent' ) ) ],
 			'position'       => [ __( 'Position', 'bluefairy-consent' ), '<select' . self::attributes( 'position' ) . '>' . $options . '</select>' ],
-			'accent_color'   => [ __( 'Accent colour', 'bluefairy-consent' ), '<input type="text"' . self::attributes( 'accent_color', true ) . ' value="' . esc_attr( (string) $s['accent_color'] ) . '"> ' . self::help( 'accent_color', __( 'The background of the Accept and Reject buttons, whose text is white. Choose a dark colour, so that the text can be read.', 'bluefairy-consent' ) ) ],
+			'accent_color'   => [ __( 'Accent colour', 'bluefairy-consent' ), '<input type="text"' . self::attributes( 'accent_color', true ) . ' data-default-color="' . esc_attr( (string) Settings::defaults()['accent_color'] ) . '" value="' . esc_attr( (string) $s['accent_color'] ) . '"> ' . self::help( 'accent_color', __( 'The background of the Accept and Reject buttons, whose text is white, and the colour of the links in the banner and of the floating button. Choose a dark colour, so that the text can be read.', 'bluefairy-consent' ), 'p' ) ],
 			'cookie_days'    => [ __( 'Remember choice for (days)', 'bluefairy-consent' ), self::number( 'cookie_days', (int) $s['cookie_days'] ) ],
 			'policy_version' => [ __( 'Policy version', 'bluefairy-consent' ), self::number( 'policy_version', (int) $s['policy_version'], true ) . ' ' . self::help( 'policy_version', __( 'Raise it to ask every visitor again. Then clear your page cache, if you have one: pages it holds from before the change do not ask again.', 'bluefairy-consent' ) ) ],
 			'respect_gpc'    => [ __( 'Global Privacy Control', 'bluefairy-consent' ), self::checkbox( 'respect_gpc', (bool) $s['respect_gpc'], __( 'Treat a browser GPC signal as Reject All.', 'bluefairy-consent' ) ) ],
@@ -230,9 +282,10 @@ final class Admin {
 	 *
 	 * @param string $key   Setting key.
 	 * @param string $value Value.
+	 * @param string $help  Help text below it, if any.
 	 */
-	private static function input( string $key, string $value ): string {
-		return '<input type="text" class="regular-text"' . self::attributes( $key ) . ' value="' . esc_attr( $value ) . '">';
+	private static function input( string $key, string $value, string $help = '' ): string {
+		return '<input type="text" class="regular-text"' . self::attributes( $key, '' !== $help ) . ' value="' . esc_attr( $value ) . '">' . ( '' === $help ? '' : self::help( $key, $help, 'p' ) );
 	}
 
 	/**
