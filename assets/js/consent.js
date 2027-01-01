@@ -1387,12 +1387,71 @@
 	function topDialog() {
 		try {
 			var open = document.querySelectorAll( 'dialog:modal' );
-			// A press, and focus, can only be in the one on top.
-			var el = pressed() || document.activeElement;
+			// A press, and focus, can only be in the one on top. A press in the
+			// banner says nothing: it may have left that dialog's place by now.
+			var el = pressed();
+			el = el && ! inBanner( el ) ? el : document.activeElement;
 			return ( el && el.closest( 'dialog:modal' ) ) || open[ open.length - 1 ] || null;
 		} catch ( e ) {
 			// A browser that does not know :modal.
 			return null;
+		}
+	}
+
+	// ---- The banner over a modal dialog of the page (WPMAP-679) -------------
+	// While a modal dialog is open the browser draws it over everything and lets
+	// nobody use the page around it, the banner included. So when a person asks
+	// for the banner then, it is shown in a modal dialog of our own, on top of
+	// the page's. Not in the page's dialog: that one may be closed by a click
+	// beside it or taken out of the page, and the banner with it. Ours is in a
+	// shadow root, where the page's styles and scripts for dialogs do not reach.
+	// The element with that dialog while the banner is in it, else null.
+	var over = null;
+
+	/** Put the banner on top when a modal dialog is open. */
+	function raise( b ) {
+		lower();
+		if ( ! topDialog() ) {
+			return;
+		}
+		var host = document.createElement( 'div' );
+		var own = document.createElement( 'dialog' );
+		host.className = 'bfc-over';
+		host.style.display = 'contents';
+		// No box of its own: only the banner is seen.
+		own.style.cssText = 'all:unset!important';
+		own.setAttribute( 'aria-label', bannerTitle() ? bannerTitle().textContent : '' );
+		own.appendChild( document.createElement( 'slot' ) );
+		// Closed by the browser itself: Back on a phone.
+		own.addEventListener( 'close', function () {
+			if ( over === host ) {
+				stepBack();
+			}
+		} );
+		host.attachShadow( { mode: 'open' } ).appendChild( own );
+		b.parentNode.insertBefore( host, b );
+		host.appendChild( b );
+		over = host;
+		own.showModal();
+	}
+
+	/** Put the banner back where it was in the page. */
+	function lower() {
+		var host = over;
+		if ( host ) {
+			over = null;
+			host.shadowRoot.firstChild.close();
+			host.replaceWith( host.firstChild );
+		}
+	}
+
+	/** Close the banner. Before a first choice it stays open, and only goes back behind the page's dialog. */
+	function stepBack() {
+		if ( current() ) {
+			api.close();
+		} else {
+			lower();
+			giveFocusBack( opener );
 		}
 	}
 
@@ -1469,6 +1528,9 @@
 		}
 		showNow( b );
 		b.hidden = false;
+		if ( person ) {
+			raise( b );
+		}
 		saySaved();
 		showReopen( false );
 		watchBanner( b );
@@ -1617,12 +1679,13 @@
 			var b = banner();
 			// Safari gives no focus to a button that is pressed with a mouse or by
 			// touch: then nothing has it, and the press was in the banner.
-			var inside = !! b && ! b.hidden && ( b.contains( document.activeElement ) || ( nothingFocused() && b.contains( pressed() ) ) );
+			var inside = !! b && ! b.hidden && ( !! over || b.contains( document.activeElement ) || ( nothingFocused() && b.contains( pressed() ) ) );
 			var from = opener;
 			opener = null;
 			if ( b ) {
 				b.hidden = true;
 			}
+			lower();
 			releaseGuard();
 			showReopen( true );
 			if ( inside ) {
@@ -1723,8 +1786,12 @@
 		} );
 		document.addEventListener( 'keydown', function ( e ) {
 			var b = banner();
-			if ( e.key === 'Escape' && b && ! b.hidden && current() ) {
-				api.close();
+			if ( e.key === 'Escape' && b && ! b.hidden && ( over ? ! e.target.closest( 'dialog:modal' ) : current() ) ) {
+				if ( over ) {
+					// The browser would close the page's dialog with the same key.
+					e.preventDefault();
+				}
+				stepBack();
 			}
 			if ( e.key === 'Tab' && ! e.shiftKey && firstTab && b && ! b.hidden && nothingFocused() ) {
 				// Only the start: the browser's own Tab then moves on from the
