@@ -59,13 +59,9 @@ final class Plugin {
 		if ( 'bluefairy-consent' !== $domain || ! is_string( $file ) || self::translated( $file ) || 1 !== preg_match( '/^bluefairy-consent-(de|fr|es)(?:_\w+)?\.mo$/', basename( $file ), $found ) ) {
 			return $file;
 		}
-		foreach ( [ WP_LANG_DIR . '/plugins/', BFCONSENT_DIR . 'languages/' ] as $dir ) {
-			$other = $dir . 'bluefairy-consent-' . $near[ $found[1] ] . '.mo';
-			if ( self::translated( $other ) ) {
-				return $other;
-			}
-		}
-		return $file;
+		$name = 'bluefairy-consent-' . $near[ $found[1] ] . '.mo';
+		$own  = WP_LANG_DIR . '/plugins/' . $name;
+		return self::translated( $own ) ? $own : BFCONSENT_DIR . 'languages/' . $name;
 	}
 
 	/**
