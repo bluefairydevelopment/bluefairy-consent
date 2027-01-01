@@ -10,6 +10,14 @@
 ( function () {
 	'use strict';
 	var cfg = window.bfconsentConfig || {};
+	// A press on "Cookie settings" before consent.js is there: remembered, and carried out once by its init().
+	document.addEventListener( 'click', function ( e ) {
+		var t = cfg.early !== null && e.isTrusted && e.target.closest && e.target.closest( '[data-bfc-open],a[href="#bfc-settings"]' );
+		if ( t ) {
+			cfg.early = t;
+			e.preventDefault();
+		}
+	} );
 	window.dataLayer = window.dataLayer || [];
 	window.gtag = window.gtag || function () {
 		window.dataLayer.push( arguments );

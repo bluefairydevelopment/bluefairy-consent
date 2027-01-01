@@ -22,6 +22,9 @@
  *   close()              -> close it; focus that was in it goes back to the
  *                          control that opened it, else to the floating button,
  *                          else to the page's main content
+ *   lastChange           -> the detail of the last 'bfconsent:change' on this page view, undefined
+ *                          before the first: for an add-on that a speed plugin runs after the
+ *                          visitor has chosen. Look once, when you add your listener
  * Event: document 'bfconsent:open' each time the banner opens.
  * Event: document 'bfconsent:change' with detail {choices, previous, source, id, version,
  *   stored}; version is the policy version of the page the choice was made on;
@@ -333,7 +336,8 @@
 			}
 			s.src = src;
 		} else {
-			s.text = old.text;
+			// Not old.text: a script in a drawing (SVG) has none.
+			s.text = old.textContent;
 		}
 		old.parentNode.insertBefore( s, old.nextSibling );
 	}
@@ -1689,10 +1693,9 @@
 			api.close();
 			// Not for a Reject the browser's GPC signal made: nobody chose just now.
 			saySaved( kept && rec.s !== 'gpc' );
-			document.dispatchEvent( new CustomEvent( 'bfconsent:change', {
-				// The version whose words the visitor had before them, for a record of the choice.
-				detail: { choices: next, previous: prev ? prev.c : null, source: rec.s, id: rec.id, version: cfg.version, stored: kept }
-			} ) );
+			// The version whose words the visitor had before them, for a record of the choice.
+			api.lastChange = { choices: next, previous: prev ? prev.c : null, source: rec.s, id: rec.id, version: cfg.version, stored: kept };
+			document.dispatchEvent( new CustomEvent( 'bfconsent:change', { detail: api.lastChange } ) );
 			return rec;
 		},
 		acceptAll: function ( source ) {
@@ -1888,6 +1891,10 @@
 			}
 		} );
 
+		// From here on this script hears the presses itself (consent-mode.js).
+		var press = cfg.early;
+		cfg.early = null;
+
 		// '' unless an add-on has applied something already.
 		applied = applied || JSON.stringify( normalise( {} ) );
 		document.addEventListener( 'visibilitychange', follow );
@@ -1905,8 +1912,8 @@
 		} else {
 			firstVisit();
 		}
-		if ( location.hash === '#bfc-settings' ) {
-			show( true, null );
+		if ( press || location.hash === '#bfc-settings' ) {
+			show( true, press || null );
 		}
 		window.addEventListener( 'hashchange', function () {
 			if ( location.hash === '#bfc-settings' ) {
