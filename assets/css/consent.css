@@ -108,8 +108,8 @@
 	cursor: pointer;
 }
 /* Each of the two also holds the other's label, unseen, in the same place: so both are as large as each other on two
-   rows as well, and go to two rows together. */
-#bfc-banner .bfc-choice .bfc-btn { flex: 1 1 40%; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; align-items: center; }
+   rows as well, and go to two rows together. (1fr, not minmax(0, 1fr): a button that may be 0 wide never goes to a new row.) */
+#bfc-banner .bfc-choice .bfc-btn { flex: 1 1 40%; display: grid; grid-template-columns: 1fr; align-content: center; align-items: center; }
 .bfc-choice .bfc-btn > span { grid-area: 1 / 1; min-width: 0; }
 .bfc-choice .bfc-btn::after { all: unset; grid-area: 1 / 1; min-width: 0; visibility: hidden; content: attr(data-bfc-other); content: attr(data-bfc-other) / ""; }
 /* Two more buttons (Consent Pro's Customize and Save, while Customize is open): two rows of two, all four as wide. The
