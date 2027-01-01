@@ -30,6 +30,8 @@
  * Event: document 'bfconsent:first-visit' (cancelable) when there is no stored
  *   choice and no GPC signal, just before the banner opens. An add-on that
  *   calls preventDefault() takes over: it must call open() or applyDefault().
+ *   With bfconsentConfig.region (region rules) and nobody taking over, the banner
+ *   waits up to 5 seconds and the event comes again each time something has loaded.
  */
 ( function begin() {
 	'use strict';
@@ -1695,6 +1697,49 @@
 	};
 	window.BFConsent = api;
 
+	/** No choice yet: an add-on decides what the visitor gets, else the banner opens. */
+	function firstVisit() {
+		var tookOver = function () {
+			return ! document.dispatchEvent( new CustomEvent( 'bfconsent:first-visit', { cancelable: true } ) );
+		};
+		// If nothing has opened the banner or applied a default after 5 seconds, open it so the visitor can choose.
+		var openLater = function () {
+			return window.setTimeout( function () {
+				var b = banner();
+				waiting = false;
+				if ( ! current() && ! defaults && b && b.hidden ) {
+					api.open();
+				}
+			}, 5000 );
+		};
+		var waiting = false;
+		if ( tookOver() ) {
+			openLater();
+			return;
+		}
+		if ( ! cfg.region ) {
+			api.open();
+			return;
+		}
+		// Region rules, and a speed plugin runs the script that knows them after this one: ask again each time something
+		// has loaded. A banner opened now would show a visitor the words of another region.
+		waiting = true;
+		var timer = openLater();
+		var again = function () {
+			if ( waiting && ( current() || defaults || tookOver() ) ) {
+				waiting = false;
+				window.clearTimeout( timer );
+				openLater();
+			}
+			if ( ! waiting ) {
+				document.removeEventListener( 'load', again, true );
+				window.removeEventListener( 'load', again );
+			}
+		};
+		document.addEventListener( 'load', again, true );
+		window.addEventListener( 'load', again );
+	}
+
 	function init() {
 		document.addEventListener( 'click', function ( e ) {
 			var t = e.target.closest ? e.target.closest( '[data-bfc-action],[data-bfc-open],a[href="#bfc-settings"]' ) : null;
@@ -1808,17 +1853,8 @@
 			showReopen( true );
 		} else if ( gpcOn() ) {
 			api.rejectAll( 'gpc' );
-		} else if ( ! document.dispatchEvent( new CustomEvent( 'bfconsent:first-visit', { cancelable: true } ) ) ) {
-			// An add-on took over. If it has neither opened the banner nor
-			// applied a default after 5 seconds, open it so the visitor can choose.
-			window.setTimeout( function () {
-				var b = banner();
-				if ( ! current() && ! defaults && b && b.hidden ) {
-					api.open();
-				}
-			}, 5000 );
 		} else {
-			api.open();
+			firstVisit();
 		}
 		if ( location.hash === '#bfc-settings' ) {
 			show( true, null );

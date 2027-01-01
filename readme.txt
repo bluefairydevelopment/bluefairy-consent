@@ -91,6 +91,7 @@ In the plugin, beside each one: `assets/js/consent.js` for `consent.min.js`, `as
 
 = Unreleased =
 * Speed plugins: when one runs the plugin's script before its settings, the script now waits for them, so Accept All works on that page too.
+* Speed plugins and the region rules of BlueFairy Consent Pro: the banner waits until the visitor's region is known, also when Pro's script runs last. Before, every visitor got the opt-in banner then.
 * Screen readers: when a choice is made in a modal dialog, such as a lightbox with a video, the words that say it was saved are now put in that dialog.
 * "Cookie settings" pressed in a modal dialog now opens the banner on top of that dialog, where it can be used, not behind it. The dialog stays open.
 
