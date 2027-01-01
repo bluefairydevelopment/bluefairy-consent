@@ -258,8 +258,9 @@ function sanitize_textarea_field( mixed $t ): string { return bfconsent_test_san
 function sanitize_key( mixed $k ): string { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $k ) ); }
 function sanitize_html_class( mixed $c ): string { return preg_replace( '/[^A-Za-z0-9_-]/', '', (string) $c ); }
 function sanitize_hex_color( string $c ): ?string { return 1 === preg_match( '/^#([A-Fa-f0-9]{3}){1,2}$/', $c ) ? $c : null; }
-// Tags that are not allowed go, and so do an allowed tag's attributes that are not.
+// Tags that are not allowed go, and so do an allowed tag's attributes that are not. A "<" that no ">" closes and a lone "&" are text.
 function wp_kses( string $html, array $allowed ): string {
+	$html = (string) preg_replace( '/&(?!#?[a-z0-9]+;)/i', '&amp;', bfconsent_test_less_than( $html ) );
 	$html = strip_tags( $html, array_map( static fn( $t ) => '<' . $t . '>', array_keys( $allowed ) ) );
 	return (string) preg_replace_callback(
 		'/<([a-z][a-z0-9]*)(\s[^>]*?)?(\s*\/)?>/i',
