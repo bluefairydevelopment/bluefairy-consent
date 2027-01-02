@@ -68,7 +68,13 @@ name | category | provider | purpose | duration
 _ga|analytics|Google Analytics|Distinguishes visitors|2 years
 ```
 
-Until you save a list of your own, the box holds Google Analytics' cookies while a Google Analytics 4 ID or Tag Manager ID is set, and is empty without one. If it names every cookie your site sets as it is, tick **Nothing is missing** below the box: the hint at the top of the screen goes, and the list goes on following your Google IDs and the site language. A list of your own is never changed: if you add or remove an ID later, update the list yourself. Versions before 1.3.1 stored the default list, with Google Analytics' cookies in it, each time you saved the settings. That stored list is kept when you update. If it names Google Analytics' cookies and you have no ID here, a hint below the box says so: delete those lines if your site does not use Google Analytics, and keep them if it loads Google Analytics in another way. If you have no ID here and add Google Analytics in another way, enter its cookies (`_ga` and `_ga_*`) in the list yourself.
+Until you save a list of your own, the box holds Google Analytics' cookies while a Google Analytics 4 ID or Tag Manager ID is set, and is empty without one. The box shows it in the language of your site, as visitors read it. If it names every cookie your site sets as it is, tick **Nothing is missing** below the box: the hint at the top of the screen goes, and the list goes on following your Google IDs and the site language. To go back to this list later, empty the box and save. A list of your own is never changed: if you add or remove an ID later, update the list yourself. Versions before 1.3.1 stored the default list, with Google Analytics' cookies in it, each time you saved the settings. That stored list is kept when you update, and the hint at the top of the screen asks you to look at it. With a Google ID here it follows the ID again once you save. If it names Google Analytics' cookies and you have no ID here, a hint below the box says so: delete those lines if your site does not use Google Analytics, and keep them if it loads Google Analytics in another way. If you have no ID here and add Google Analytics in another way, enter its cookies (`_ga` and `_ga_*`) in the list yourself.
+
+**How to find the cookies your site sets:**
+
+1. Open your site in a private window, so that the cookies of your own sign-in are not among them, and choose **Accept All**.
+2. Press F12 (on a Mac Option + Command + I) and open **Application → Cookies** in Chrome or Edge, **Storage → Cookies** in Firefox, and there the address of your site.
+3. Visit a few kinds of pages, for example one with a form or a video and the cart, and compare the names with your list.
 
 The banner shows the list under **Cookie list**, with the consent cookie (`bfc_consent`, or this site's own name for it on a network) added automatically at the lifetime you chose. The category is one of the words listed under the box (`necessary` and `analytics`; BlueFairy Consent Pro adds `functional` and `marketing`). When you save, a message names each line that was not saved and why, and each line whose category does not exist on your site: such a line is kept but not shown. Put the same table on your privacy policy page with the shortcode `[bluefairy_consent_cookie_list]`. There it has the caption "Cookies used on this site" and lines in the colour of your text. On a phone each cookie is shown as a block with one line per column, so nobody has to scroll sideways.
 
@@ -77,7 +83,7 @@ The banner shows the list under **Cookie list**, with the consent cookie (`bfc_c
 - Enter your **Google Analytics 4 ID** (`G-…`) and it is loaded only after the visitor allows Analytics.
 - Enter your **Tag Manager ID** (`GTM-…`) and it is loaded only after the visitor allows at least one optional category.
 - **Consent Mode v2:** every signal starts `denied` (only `security_storage` is granted) before any tag runs, and is updated the moment the visitor chooses. A returning visitor's stored choice is applied in the same first script.
-- **Withdrawal deletes cookies:** choosing Reject deletes the Google Analytics cookies (`_ga*`, `_gid`, `_gat*`) and stops GA4 for the rest of the page.
+- **Withdrawal deletes Google Analytics' cookies:** choosing Reject deletes the cookies the plugin knows, `_ga*`, `_gid` and `_gat*`, and stops GA4 for the rest of the page. If a script that still runs writes one again, it is deleted on the next page. Cookies of any other service stay in the visitor's browser until they expire or the visitor deletes them. BlueFairy Consent Pro adds the cookies of Meta and Google Ads.
 - **Pages open in other tabs follow:** when the visitor comes back to a page that was open while they chose in another tab, or goes back to it, that page goes by the new choice at once, without loading again. Until they come back to it, it goes by the choice it had. Global Privacy Control switched on meanwhile counts there in the same way.
 
 If another plugin already adds Google Analytics, remove it there and enter the ID here, or it will load before consent.
@@ -133,12 +139,12 @@ The settings are in three groups: **Banner**, **Google** and **Cookies**. BlueFa
 | Setting | What it does |
 | :--- | :--- |
 | Banner title, Message | The banner text. The message may contain links and bold text. The default message follows your other settings (button names, categories, Google ID, floating button). Once you change it, it stays as you wrote it; empty the box and save to go back to the default. |
-| Accept / Reject button, Settings link text | Button and link labels. |
+| Accept / Reject button, Settings link text | Button and link labels. Empty a box and save to go back to the default; the same goes for the Banner title. |
 | Privacy policy URL | Shown as a link in the banner when set. Until you have saved the settings once, the field is filled in from your site’s privacy policy page; press **Save Changes** to use it. |
 | Position | Bottom left corner, bottom right corner, or across the bottom. |
 | Google Analytics 4 ID, Tag Manager ID | Loaded only after consent. |
 | Remember choice for (days) | 1 to 395; default 182 (six months). If you empty the box, 182 is saved, and a message says so. |
-| Cookie list | Every cookie your site sets, shown in the banner and by `[bluefairy_consent_cookie_list]`. The default names Google Analytics' cookies while a Google ID is set, in the site language. |
+| Cookie list | Every cookie your site sets, shown in the banner and by `[bluefairy_consent_cookie_list]`. The default names Google Analytics' cookies while a Google ID is set, in the site language. Empty the box and save to go back to it. |
 | Nothing is missing | Tick it when the default Cookie list names every cookie your site sets: the hint at the top of the screen goes. The box is there until you save a list of your own. |
 | Policy version | A whole number. Raise it to ask everyone again. If you empty the box, the number it had is kept, and a message says so. If you save a lower number, a message says that visitors who chose under the higher one are asked again only when the number is above it. After raising it clear your page cache, if you have one: pages it holds from before the change do not ask again. |
 | Accent colour | The background of the Accept and Reject buttons, the colour of the links in the banner and of the floating button, and with BlueFairy Consent Pro of the switches and the Allow and load button on held embeds. Press the button to open WordPress's colour picker, or type the colour there, for example `#1863dc`; **Default** goes back to ours. The buttons' text is white: if the colour is too light to read it, a message says so when you save. |
@@ -150,7 +156,7 @@ The settings are in three groups: **Banner**, **Google** and **Cookies**. BlueFa
 
 - **Google Analytics loads before consent:** another plugin or your theme is adding it. Remove it there and use the GA4 ID setting here.
 - **Something you typed is gone after Save Changes:** read the messages at the top of the screen. They name each ID, colour or Cookie list line that was not saved and say why.
-- **A warning says that visitors have no way back to the banner:** the floating settings button is off, and neither your home page nor your privacy policy page has the `[bluefairy_consent_settings]` shortcode or a link to `#bfc-settings`. Turn the button on, or add one of the two, for example to your footer. The screen looks at these two pages only: if the link is on other pages, or a script adds it, you can leave the warning.
+- **A warning says that visitors have no way back to the banner:** the floating settings button is off, and the screen found neither the `[bluefairy_consent_settings]` shortcode nor a link to `#bfc-settings` (with or without the address of a page of this site before it) on your home page, nor on your privacy policy page if you have entered one. Turn the button on, or add one of the two, for example to your footer. The warning names the pages that were read. If visitors can find a way back on another page, or a script adds it, you can leave the warning.
 - **The banner does not appear:** you have already chosen on this browser. Use the Cookie settings link, or open the site in a private window.
 - **Visitors are not asked again after a policy change:** raise the Policy version, then clear your page cache. If the number was higher at some time, raise it above that.
 

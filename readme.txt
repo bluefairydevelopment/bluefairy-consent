@@ -19,7 +19,7 @@ BlueFairy Consent shows a small banner the first time someone visits. **Accept A
 * **Google Consent Mode v2.** Every signal starts `denied` (only `security_storage` is granted) before any tag runs, and is updated the moment the visitor chooses. A returning visitor's stored choice is applied in the same first script.
 * **Global Privacy Control.** A browser that sends GPC is treated as Reject All, without showing the banner, including for a visitor who had accepted before turning GPC on. The visitor can still opt in from Cookie settings while GPC is on, and that explicit choice is kept. You can switch this off.
 * **Analytics only after consent.** Enter your Google Analytics 4 ID and/or Tag Manager ID in the settings: neither is requested until the visitor allows Analytics (Tag Manager: any optional category).
-* **Withdrawal deletes cookies.** Choosing Reject after Accept deletes the Google Analytics cookies (`_ga*`, `_gid`, `_gat*`) and stops GA4 for the rest of the page.
+* **Withdrawal deletes Google Analytics' cookies.** Choosing Reject deletes the cookies the plugin knows, those of Google Analytics (`_ga*`, `_gid`, `_gat*`), and stops GA4 for the rest of the page. Cookies of other services stay until they expire or the visitor deletes them.
 * **Page-cache safe.** The server sends the same HTML to every visitor; the browser decides what to show and load. Cloudflare and caching plugins can cache the page.
 * **No account, and no CDN for the plugin's own files.** The banner's script, stylesheet and texts come from your own site. Google's scripts load from Google, only if you enter an ID and only after consent: see External services.
 * **Cookie list.** The banner has a Cookie list that shows every cookie you declare under **Settings → Consent → Cookie list** (name, category, provider, purpose, duration), plus the consent cookie itself. Put the same table on your privacy policy page with `[bluefairy_consent_cookie_list]`; on a phone it shows each cookie as a block, so nobody scrolls sideways. Keep the list complete: the default message tells visitors it lists all cookies.
@@ -70,6 +70,16 @@ Remove it there and enter the ID here, or wrap that plugin's tag in `type="text/
 
 That is WooCommerce's Order Attribution. Tick **Turn off WooCommerce order attribution** under Settings → Consent, or, if you keep attribution, list the `sbjs_*` cookies in the Cookie list.
 
+= How do I find out which cookies my site sets? =
+
+1. Open your site in a private window, so that the cookies of your own sign-in are not among them, and choose Accept All.
+2. Press F12 (on a Mac Option + Command + I) and open **Application → Cookies** in Chrome or Edge, **Storage → Cookies** in Firefox, and there the address of your site.
+3. Visit a few kinds of pages, for example one with a form or a video and the cart, and compare the names with your Cookie list.
+
+= Which cookies are deleted when a visitor chooses Reject All? =
+
+Those the plugin knows: Google Analytics' `_ga*`, `_gid` and `_gat*` (BlueFairy Consent Pro adds those of Meta and Google Ads). Cookies of any other service stay in the visitor's browser until they expire or the visitor deletes them.
+
 = What is deleted when I delete the plugin? =
 
 Its settings: your banner texts, IDs, Cookie list and every other choice under Settings → Consent, on a network for every site. Deactivating keeps them. The choices of your visitors are kept in their own browsers, in the cookie `bfc_consent`, until it expires.
@@ -91,12 +101,14 @@ In the plugin, beside each one: `assets/js/consent.js` for `consent.min.js`, `as
 == Changelog ==
 
 = Unreleased =
-* Settings > Consent: a hint at the top until you have saved a Cookie list of your own, or have ticked Nothing is missing because the default list is complete.
-* Settings > Consent: with the floating button off, a warning when neither your home page nor your privacy policy page has another way back to the banner.
+* Settings > Consent: a hint at the top until you have saved a Cookie list of your own, or have ticked Nothing is missing because the list is complete. Also for a default list that an earlier version stored. An emptied Cookie list box brings the default list back.
+* Settings > Consent: with the floating button off, a warning when we find no other way back to the banner on your home page and your privacy policy page. Any link to this site that ends in #bfc-settings counts.
+* Settings > Consent: the Cookie list box is in the language of your site, as visitors read it, also when your own profile is in another language.
+* The readme and the guide say how to find out which cookies your site sets, and which cookies Reject All deletes.
 * Settings > Consent: the accent colour has WordPress's colour picker, and the floating button, its text and the accent colour say what they are for.
 * A choice made in another tab now counts on a page that is still open as soon as the visitor comes back to it. Before, Google Analytics went on measuring there until the page was loaded again. So does Global Privacy Control when the visitor switches it on meanwhile.
-* Every Reject All deletes the cookies of the refused categories, also when the visitor had refused before.
-* A press on "Cookie settings" that comes before the plugin's script is there is remembered, and the banner then opens. A small turning ring shows that it was heard.
+* Every Reject All deletes the cookies the plugin knows (Google Analytics' `_ga*`, `_gid`, `_gat*`; with BlueFairy Consent Pro those of Meta and Google Ads too), also when the visitor had refused before. Cookies of other services stay until they expire or the visitor deletes them.
+* A press on "Cookie settings" that comes before the plugin's script is there is remembered, and the banner then opens. A broken line that moves under its words shows that it was heard.
 * Speed plugins: when one runs the plugin's script before its settings, the script now waits for them, so Accept All works on that page too.
 * Speed plugins and the region rules of BlueFairy Consent Pro: the banner waits until the visitor's region is known, also when Pro's script runs last. Before, every visitor got the opt-in banner then.
 * Hello Elementor and Twenty Twenty-One: the banner's buttons, Close and the floating button now have your accent colour and the plugin's look also when nobody touches them, unless you have set button styles in Elementor's Site Settings or in CSS of your own. Before, these themes gave them their own colours until the mouse was on them. If you liked the theme's colours better, set the accent colour or add CSS of your own. The "Cookie settings" button of the shortcode now looks like a link in your text there, as on other themes, no longer like a button of the theme.
