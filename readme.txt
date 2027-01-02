@@ -4,7 +4,7 @@ Tags: cookie consent, gdpr, consent mode, global privacy control, cookies
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 1.3.1
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -86,9 +86,9 @@ Its settings: your banner texts, IDs, Cookie list and every other choice under S
 
 = Which versions is it tested on? =
 
-Version 1.3.1 was tested in a real browser on WordPress 7.2 with WooCommerce 11.0.1, on PHP 8.1, 8.3 and 8.5: the full test suite on each.
+Version 1.4.0 was tested in a real browser on WordPress 7.2 with WooCommerce 11.4.2, on PHP 8.3 and 8.5: the full test suite on each.
 
-The browsers are Chromium, the engine of Chrome and Edge, for every test, and WebKit, the engine of Safari, for most of what visitors see: the banner, its buttons and links, phones and small windows, the keyboard, and what loads before and after a choice. In Chromium only: the translations, the words of the default message, Windows high contrast, a raised policy version, WooCommerce order attribution and Google's own tag. The plugin needs WordPress 6.6 and PHP 8.1 or later; WooCommerce is optional. Versions that are not in this list were not tested with this release.
+The browsers are Chromium, the engine of Chrome and Edge, for every test, and WebKit, the engine of Safari, for most of what visitors see: the banner, its buttons and links, phones and small windows, the keyboard, and what loads before and after a choice. In Chromium only: the translations, the words of the default message, Windows high contrast, a raised policy version, WooCommerce order attribution and Google's own tag. The plugin needs WordPress 6.6 and PHP 8.3 or later; WooCommerce is optional. Versions that are not in this list were not tested with this release.
 
 = Where is the readable source of the minified files? =
 
@@ -100,7 +100,9 @@ In the plugin, beside each one: `assets/js/consent.js` for `consent.min.js`, `as
 
 == Changelog ==
 
-= Unreleased =
+= 1.4.0 =
+* Needs PHP 8.3 or later. A site on PHP 8.1 or 8.2 keeps the version it has until it moves to PHP 8.3.
+* Clear your page cache (also LiteSpeed Cache) once after updating. If you use BlueFairy Consent Pro, update both plugins together.
 * Settings > Consent: a hint at the top until you have saved a Cookie list of your own, or have ticked Nothing is missing because the list is complete. Also for a default list that an earlier version stored. An emptied Cookie list box brings the default list back.
 * Settings > Consent: with the floating button off, a warning when we find no other way back to the banner on your home page and your privacy policy page. Any link to this site that ends in #bfc-settings counts.
 * Settings > Consent: the Cookie list box is in the language of your site, as visitors read it, also when your own profile is in another language.
@@ -108,19 +110,21 @@ In the plugin, beside each one: `assets/js/consent.js` for `consent.min.js`, `as
 * Settings > Consent: the accent colour has WordPress's colour picker, and the floating button, its text and the accent colour say what they are for.
 * A choice made in another tab now counts on a page that is still open as soon as the visitor comes back to it. Before, Google Analytics went on measuring there until the page was loaded again. So does Global Privacy Control when the visitor switches it on meanwhile.
 * Every Reject All deletes the cookies the plugin knows (Google Analytics' `_ga*`, `_gid`, `_gat*`; with BlueFairy Consent Pro those of Meta and Google Ads too), also when the visitor had refused before. Cookies of other services stay until they expire or the visitor deletes them.
-* A press on "Cookie settings" that comes before the plugin's script is there is remembered, and the banner then opens. A broken line that moves under its words shows that it was heard.
+* A press on "Cookie settings" that comes before the plugin's script is there is remembered, and the banner then opens. A dashed line that moves under its words shows that it was heard.
 * Speed plugins: when one runs the plugin's script before its settings, the script now waits for them, so Accept All works on that page too.
 * Speed plugins and the region rules of BlueFairy Consent Pro: the banner waits until the visitor's region is known, also when Pro's script runs last. Before, every visitor got the opt-in banner then.
 * Hello Elementor and Twenty Twenty-One: the banner's buttons, Close and the floating button now have your accent colour and the plugin's look also when nobody touches them, unless you have set button styles in Elementor's Site Settings or in CSS of your own. Before, these themes gave them their own colours until the mouse was on them. If you liked the theme's colours better, set the accent colour or add CSS of your own. The "Cookie settings" button of the shortcode now looks like a link in your text there, as on other themes, no longer like a button of the theme.
 * Screen readers: when a choice is made in a modal dialog, such as a lightbox with a video, the words that say it was saved are now put in that dialog.
 * "Cookie settings" pressed in a modal dialog now opens the banner on top of that dialog, where it can be used, not behind it. The dialog stays open.
-* Accept All and Reject All are now side by side and exactly as large as each other, in every language and on every screen. On a phone with much larger text, where a long word would be split, each button has a row of its own, all of the same width. Before, on phones the one with the longer words was a little wider, and with large text they could stand one above the other. With BlueFairy Consent Pro, Customize now comes before them, and with Customize open there are two rows of two buttons, all four as wide.
+* Accept All and Reject All are now side by side and exactly as large as each other, in every language and on every screen. On a phone with much larger text, where a long word would be split, each button has a row of its own, all of the same width. If you have CSS of your own for the banner's buttons, check it: Reject All and Accept All now stand in a box of their own. Before, on phones the one with the longer words was a little wider, and with large text they could stand one above the other. With BlueFairy Consent Pro, Customize now comes before them, and with Customize open there are two rows of two buttons, all four as wide.
 * The open banner now stands above a bar, a chat button or a "Call us" button that your theme or a plugin keeps at the bottom of the screen. Before, it covered them. With a browser zoomed to 400% the banner is lower there, so that page stays in view above it.
 * Sites in Austrian, Swiss or formal German, Canadian French, Mexican Spanish and the like now get the German, French or Spanish texts. Before, they got the English ones. A translation of your own still wins. German addresses visitors with Sie.
 * The default Cookie list says in the site language what Google Analytics' cookies are for and how long they stay. Before, those words were English.
 * A cookie table that is wider than its column can be scrolled with the keyboard in Safari too.
 * Less work for the visitor's browser while the page scrolls.
 * A known cookie that a running script writes again after a visitor has rejected is now deleted on the next page.
+* With the region rules of BlueFairy Consent Pro, what a visitor refused before you raised the Policy version stays off until they answer again.
+* For add-on developers: new `BFConsent.lastChange`, the event `bfconsent:follow` and the filter `bfconsent_banner_labels`. `bfconsent_banner_actions` now prints before Reject All.
 * A link to #bfc-settings now works each time, also when it is written with the full address of the page. Before, such a link worked once on a page, and loading the page again opened the banner again.
 
 = 1.3.1 =
@@ -181,8 +185,8 @@ In the plugin, beside each one: `assets/js/consent.js` for `consent.min.js`, `as
 
 == Upgrade Notice ==
 
-= Unreleased =
-Clear your page cache after updating. On Hello Elementor and Twenty Twenty-One the banner's buttons now have your accent colour, and the shortcode's button looks like a link. With BlueFairy Consent Pro's region rules and a speed plugin, update both plugins.
+= 1.4.0 =
+Needs PHP 8.3 (on 8.1 or 8.2 you keep your version until you move). Update BlueFairy Consent Pro at the same time, then clear your page cache once, LiteSpeed Cache too. Hello Elementor and Twenty Twenty-One: the buttons now have your accent colour.
 
 = 1.3.1 =
 Clear your page cache after updating. On networks with sites in subfolders each site now has its own choice, so visitors of those sites, except the main one, are asked once more. The banner fits short windows, zoom and phones, and an unedited default message is updated.
