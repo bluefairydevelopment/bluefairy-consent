@@ -150,19 +150,21 @@
 	outline: 3px solid currentColor;
 	outline-offset: 2px;
 }
-/* A press that came before consent.js was there (consent-mode.js): a broken line that moves under the words, in their colour.
-   It is a background of the link or button itself, so it covers nothing beside it and nothing moves. The attribute is
-   written more than once to outweigh the rule for .bfc-settings-link below. */
+/* A press that came before consent.js was there (consent-mode.js): a broken line that moves under the words, in their
+   colour. It is a line of the text, not a background, so a button keeps its own, also a gradient; it covers no other
+   words and nothing moves. !important: also where a theme or a style attribute takes lines away. The attribute is
+   written more than once to outweigh such a rule of a theme's that is !important too. */
 :is([data-bfc-open], a[href$="#bfc-settings"])[aria-busy="true"][aria-busy="true"][aria-busy="true"][aria-busy="true"] {
-	background-image: linear-gradient(90deg, currentColor 6px, transparent 6px);
-	background-origin: content-box;
-	background-position: 0 100%;
-	background-repeat: repeat-x;
-	background-size: 10px 3px;
-	text-decoration-line: none;
+	text-decoration-line: underline !important;
+	text-decoration-style: dashed !important;
+	text-decoration-color: currentColor !important;
+	text-decoration-thickness: 2px !important;
+	text-underline-offset: 2px;
 }
-@media (forced-colors: active) {
-	:is([data-bfc-open], a[href$="#bfc-settings"])[aria-busy="true"][aria-busy="true"][aria-busy="true"][aria-busy="true"] { text-decoration: underline dashed; }
+/* A button with a picture and no words has no line to draw. */
+:is([data-bfc-open], a[href$="#bfc-settings"])[aria-busy="true"][aria-busy="true"][aria-busy="true"][aria-busy="true"] > :is(img, svg) {
+	outline: 2px dashed currentColor !important;
+	outline-offset: -2px !important;
 }
 .bfc-reopen {
 	position: fixed;
@@ -205,8 +207,8 @@
 @media (prefers-reduced-motion: no-preference) {
 	#bfc-banner { animation: bfc-in .2s ease-out; }
 	@keyframes bfc-in { from { opacity: 0; } to { opacity: 1; } }
-	:is([data-bfc-open], a[href$="#bfc-settings"])[aria-busy="true"] { animation: bfc-busy .6s linear infinite; }
-	@keyframes bfc-busy { to { background-position: 10px 100%; } }
+	:is([data-bfc-open], a[href$="#bfc-settings"])[aria-busy="true"] { animation: bfc-busy .8s linear infinite; }
+	@keyframes bfc-busy { 0%, 100% { text-underline-offset: 1px; } 50% { text-underline-offset: 3px; } }
 }
 .bfc-cookies { overflow-x: auto; margin: 0 0 14px; color: var(--bfc-muted); font-size: 13px; }
 .bfc-cookies summary { cursor: pointer; color: var(--bfc-accent); text-decoration: underline; }

@@ -14,7 +14,11 @@
  *                          without storing them (add-ons: region rules,
  *                          cookie scanner). Ignored after the visitor has
  *                          chosen unless force is true: then granted() answers
- *                          these choices until the next set(). Returns bool.
+ *                          these choices until the next set(). Returns true when
+ *                          they are applied. false, without force: a choice is
+ *                          stored, the GPC signal is on, or the visitor refused
+ *                          something in a choice made before the policy version
+ *                          was raised, which they are still to answer.
  *   acceptAll(source) / rejectAll(source)
  *   open()               -> open the banner. Focus goes to its title only when a
  *                          person's click or key press is being handled; else
@@ -409,24 +413,31 @@
 	}
 
 	/**
+	 * Whether the stored choice refuses something, also one made before the policy version was raised: that one does not
+	 * count as the answer to this page, but it says that nothing may be on until there is one.
+	 */
+	function refusedInStored() {
+		var rec = readCookie();
+		return !! rec && Object.keys( rec.c ).some( function ( slug ) {
+			return rec.c[ slug ] !== true;
+		} );
+	}
+
+	/**
 	 * The page is shown again: the visitor comes back to this tab or window, or the
 	 * browser shows the page as it had kept it (Back). They may have chosen in another
 	 * tab or on another page since, so go by the choice that counts now. Nothing is
 	 * stored, recorded or said: it is no new choice. A default applied with force, a
 	 * choice that the browser did not keep and a Global Privacy Control signal stand
 	 * above the stored choice here as everywhere (choicesNow). A default without force
-	 * ends here with a Global Privacy Control signal, and with a refusal made on a page
-	 * from before the policy version was raised: that one does not count as the answer
-	 * to this page, but it says that nothing may be on until there is one.
+	 * ends here with a Global Privacy Control signal, and with a refusal in the stored
+	 * choice (refusedInStored).
 	 */
 	function follow( e ) {
 		if ( forced || ( e.type === 'pageshow' ? ! e.persisted : document.visibilityState !== 'visible' ) ) {
 			return;
 		}
-		var older = readCookie();
-		if ( gpcOn() || ( older && Object.keys( older.c ).some( function ( slug ) {
-			return older.c[ slug ] !== true;
-		} ) ) ) {
+		if ( gpcOn() || refusedInStored() ) {
 			defaults = null;
 		}
 		var now = normalise( choicesNow() || {} );
@@ -510,6 +521,8 @@
 	//   a very low one), which would leave the banner too little room.
 	// Everything is removed when the banner closes.
 	var GAP = 8;
+	// A browser without `translate` does not move the banner: a lift counted there would start the next look from a wrong place.
+	var canLift = !! ( window.CSS && window.CSS.supports && window.CSS.supports( 'translate', '0 1px' ) );
 	var guard = { on: false, inline: '', base: 0, spacer: null, ro: null, px: -1, room: -1, lift: 0, bars: [], queued: false };
 	// While the page scrolls, what is pinned to the window is looked for once in
 	// so many ms, not in every frame, and once more after the last scroll event.
@@ -1221,7 +1234,7 @@
 			} );
 		}
 		guard.bars = bars;
-		var lift = top < bottom ? Math.ceil( bottom - top + GAP ) : 0;
+		var lift = canLift && top < bottom ? Math.ceil( bottom - top + GAP ) : 0;
 		if ( lift !== guard.lift ) {
 			guard.lift = lift;
 			b.style.setProperty( '--bfc-lift', lift + 'px' );
@@ -1843,8 +1856,8 @@
 			return api.set( {}, source || 'reject' );
 		},
 		applyDefault: function ( choices, force ) {
-			// Without force, a stored choice or a GPC signal wins.
-			if ( ! force && ( current() || gpcOn() ) ) {
+			// Without force, a stored choice, a GPC signal or a refusal on an older page wins.
+			if ( ! force && ( current() || gpcOn() || refusedInStored() ) ) {
 				return false;
 			}
 			defaults = normalise( choices || {} );

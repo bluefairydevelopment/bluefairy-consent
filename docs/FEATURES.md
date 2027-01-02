@@ -104,7 +104,7 @@ The plugin sends its scripts and stylesheet in minified copies, so they load fas
 
 **Networks with sites in subfolders.** From version 1.3.1 each site of such a network (`example.com/shop/`, `example.com/blog/`) has its own choice. Before, a choice made on one site counted on all of them. Visitors of those sites, except the main one, are asked once more after the update.
 
-**Two separate WordPress sites on one domain.** When `example.com` and `example.com/shop` are two installations of WordPress and not one network, both use the cookie `bfc_consent`, and the browser sends it to both. So they share one choice: a visitor who has answered the banner on one is not asked on the other. Offer the same categories on both, and raise the **Policy version** on both together. To ask on each, give one of them a name of its own, such as `shop.example.com`.
+**Two separate WordPress sites on one domain.** When `example.com` and `example.com/shop` are two installations of WordPress and not one network, both use the cookie `bfc_consent`, and the browser sends it to both. So they share one choice: a visitor who has answered the banner on one is not asked on the other. Offer the same categories on both, and raise the **Policy version** on both together. To ask on each, give one of them a name of its own, such as `shop.example.com`. A refusal on one of them still deletes the Google (with BlueFairy Consent Pro also Meta) cookies that are shared with the others.
 
 ## WooCommerce shops: order attribution
 
@@ -131,6 +131,8 @@ Any script can wait for consent. Write it as
 or, for an external file, `<script type="text/plain" data-bfc-category="analytics" data-bfc-src="https://…"></script>`. It runs only once that category is allowed. A script's `nonce`, `onload` and `onerror` are kept.
 
 Held scripts run one at a time, in the order they have on the page, each at most once. An external file is waited for before the next one runs, unless you add `async` to it; a file that does not answer is waited for 10 seconds. A file marked `nomodule`, meant for old browsers only, holds nothing up in a current one. While one file loads, the browser already fetches the allowed ones behind it, after the page's own content. The visitor's choice counts at once: if they choose **Reject All** while one file is still loading, the scripts waiting behind it do not run.
+
+**For developers.** An add-on can apply a default for one page view with `BFConsent.applyDefault( { analytics: true } )`. It returns `true` when the default is applied. It returns `false`, and nothing is switched on, when the visitor has made a choice, when their browser sends Global Privacy Control, or when they refused something before the Policy version was raised and have not answered again.
 
 ## Settings reference
 
