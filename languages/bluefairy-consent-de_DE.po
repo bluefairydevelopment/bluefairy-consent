@@ -116,10 +116,6 @@ msgstr ""
 msgid "Cookie list"
 msgstr "Cookie-Liste"
 
-#: includes/Admin.php:86
-msgid "Every cookie your site sets, one per line: name | category | provider | purpose | duration. Shown under Cookie list in the banner and by the [bluefairy_consent_cookie_list] shortcode. The consent cookie is listed automatically. Do not use | inside a field. Keep this list complete: the banner tells visitors it lists all cookies."
-msgstr ""
-
 #: includes/Admin.php:89
 msgid "WooCommerce order attribution"
 msgstr ""
@@ -389,10 +385,6 @@ msgstr "Behält den Stand des Besuchs (der Sitzung)"
 msgid "2 years"
 msgstr "2 Jahre"
 
-#: includes/Admin.php:141
-msgid "The floating settings button is off, and we found no other way back to the banner on your home page or your privacy policy page: visitors cannot change their choice. Turn the button on, or add the [bluefairy_consent_settings] shortcode or a link to #bfc-settings where every visitor can find it, for example in the footer."
-msgstr ""
-
 #: includes/Admin.php:220
 msgid "If you turn it off, add one of these two where every visitor can find it: without a way back to the banner they cannot change their choice."
 msgstr ""
@@ -421,4 +413,28 @@ msgstr ""
 
 #: includes/Admin.php:275
 msgid "Tick this if you have nothing to add: the hint at the top of this screen goes. The list is not fixed by it; it goes on following your Google IDs and the language of your site."
+msgstr ""
+
+#: includes/Admin.php:151
+msgid "The floating settings button is off, and we found no other way back to the banner on your home page."
+msgstr ""
+
+#: includes/Admin.php:152
+msgid "The floating settings button is off, and we found no other way back to the banner on your home page or your privacy policy page."
+msgstr ""
+
+#: includes/Admin.php:153
+msgid "Visitors need one to change their choice. Turn the button on, or add the [bluefairy_consent_settings] shortcode or a link to #bfc-settings where every visitor can find it, for example in the footer. If visitors can find one on another page, you can leave this as it is."
+msgstr ""
+
+#: includes/Admin.php:218
+msgid "Empty the box and save to go back to the default."
+msgstr ""
+
+#: includes/Admin.php:278
+msgid "Every cookie your site sets, one per line: name | category | provider | purpose | duration. Shown under Cookie list in the banner and by the [bluefairy_consent_cookie_list] shortcode. The consent cookie is listed automatically. Do not use | inside a field. Keep this list complete: the banner tells visitors it lists all cookies. Empty the box and save to go back to the default list: Google Analytics’ cookies while a Google ID is set, and no others."
+msgstr ""
+
+#: includes/Admin.php:282
+msgid "Tick this if you have nothing to add: the hint at the top of this screen goes. The list stays as it is."
 msgstr ""
