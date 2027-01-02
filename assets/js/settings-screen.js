@@ -24,9 +24,24 @@
 		return;
 	}
 
-	// What consent.js opens the banner for.
-	function hasWayBack( html ) {
-		return !! new DOMParser().parseFromString( html, 'text/html' ).querySelector( '[data-bfc-open], a[href="#bfc-settings"]' );
+	// An address without its scheme and the slash at its end.
+	function place( address ) {
+		return address.host + address.pathname.replace( /\/$/, '' ) + '/';
+	}
+
+	var site = place( new URL( warning.getAttribute( 'data-bfc-home' ), window.location.href ) );
+
+	// What consent.js opens the banner for: its own button, and a link that ends in #bfc-settings, on the page itself or on
+	// another page of this site.
+	function hasWayBack( html, page ) {
+		var doc = new DOMParser().parseFromString( html, 'text/html' );
+		return !! doc.querySelector( '[data-bfc-open]' ) || Array.prototype.some.call( doc.querySelectorAll( 'a[href$="#bfc-settings"]' ), function ( link ) {
+			try {
+				return place( new URL( link.getAttribute( 'href' ), page ) ).indexOf( site ) === 0;
+			} catch ( e ) {
+				return false;
+			}
+		} );
 	}
 
 	function read( address ) {
@@ -36,7 +51,9 @@
 		url.searchParams.set( 'bfc-look', String( Date.now() ) );
 		return window.fetch( url.href, { credentials: 'omit' } ).then( function ( response ) {
 			return response.ok ? response.text() : Promise.reject();
-		} ).then( hasWayBack );
+		} ).then( function ( html ) {
+			return hasWayBack( html, url.href );
+		} );
 	}
 
 	Promise.all( JSON.parse( warning.getAttribute( 'data-bfc-pages' ) ).map( read ) ).then( function ( found ) {

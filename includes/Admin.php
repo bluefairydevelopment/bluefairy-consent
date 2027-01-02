@@ -116,12 +116,13 @@ final class Admin {
 	}
 
 	/**
-	 * Whether the owner has saved a cookie list of their own. The default one is
-	 * never stored, so the stored option tells.
+	 * The stored settings.
+	 *
+	 * @return array<string, mixed>
 	 */
-	private static function has_own_list(): bool {
+	private static function saved(): array {
 		$saved = get_option( Settings::OPTION, [] );
-		return is_array( $saved ) && array_key_exists( 'cookie_list', $saved );
+		return is_array( $saved ) ? $saved : [];
 	}
 
 	/**
@@ -129,7 +130,7 @@ final class Admin {
 	 * default one is complete.
 	 */
 	private static function cookie_list_hint(): void {
-		if ( self::has_own_list() || Settings::get( 'cookie_list_complete' ) ) {
+		if ( Settings::has_own_list( self::saved() ) || Settings::get( 'cookie_list_complete' ) ) {
 			return;
 		}
 		/* translators: %s: "Cookie list", the name of a setting, as a link to it */
@@ -138,15 +139,18 @@ final class Admin {
 
 	/**
 	 * While the floating button is off: a hidden warning. settings-screen.js
-	 * shows it when neither the home page nor the privacy policy has another
-	 * way back to the banner.
+	 * shows it when the pages it reads, the home page and a privacy policy page
+	 * on this site, have no other way back to the banner.
 	 */
 	private static function way_back_warning(): void {
 		if ( Settings::get( 'reopen_button' ) ) {
 			return;
 		}
-		$pages = array_values( array_filter( [ home_url( '/' ), (string) Settings::get( 'privacy_url' ) ], [ self::class, 'on_this_site' ] ) );
-		echo '<div role="status"><div class="notice notice-warning inline" id="bfc-no-way-back" data-bfc-pages="' . esc_attr( (string) wp_json_encode( $pages ) ) . '" hidden><p>' . esc_html__( 'The floating settings button is off, and we found no other way back to the banner on your home page or your privacy policy page: visitors cannot change their choice. Turn the button on, or add the [bluefairy_consent_settings] shortcode or a link to #bfc-settings where every visitor can find it, for example in the footer.', 'bluefairy-consent' ) . '</p></div></div>';
+		$pages = array_values( array_unique( array_filter( [ home_url( '/' ), (string) Settings::get( 'privacy_url' ) ], [ self::class, 'on_this_site' ] ) ) );
+		$found = 1 === count( $pages )
+			? __( 'The floating settings button is off, and we found no other way back to the banner on your home page.', 'bluefairy-consent' )
+			: __( 'The floating settings button is off, and we found no other way back to the banner on your home page or your privacy policy page.', 'bluefairy-consent' );
+		echo '<div role="status"><div class="notice notice-warning inline" id="bfc-no-way-back" data-bfc-home="' . esc_url( home_url( '/' ) ) . '" data-bfc-pages="' . esc_attr( (string) wp_json_encode( $pages ) ) . '" hidden><p>' . esc_html( $found ) . ' ' . esc_html__( 'Visitors need one to change their choice. Turn the button on, or add the [bluefairy_consent_settings] shortcode or a link to #bfc-settings where every visitor can find it, for example in the footer. If visitors can find one on another page, you can leave this as it is.', 'bluefairy-consent' ) . '</p></div></div>';
 	}
 
 	/**
@@ -211,6 +215,7 @@ final class Admin {
 	 */
 	private static function banner_fields(): array {
 		$s       = Settings::all();
+		$empty   = __( 'Empty the box and save to go back to the default.', 'bluefairy-consent' );
 		$options = '';
 		foreach ( [
 			'bottom-left'  => __( 'Bottom left corner', 'bluefairy-consent' ),
@@ -220,13 +225,13 @@ final class Admin {
 			$options .= '<option value="' . esc_attr( $position ) . '"' . selected( $s['position'], $position, false ) . '>' . esc_html( $label ) . '</option>';
 		}
 		return [
-			'title'          => [ __( 'Banner title', 'bluefairy-consent' ), self::input( 'title', (string) $s['title'] ) ],
+			'title'          => [ __( 'Banner title', 'bluefairy-consent' ), self::input( 'title', (string) $s['title'], $empty ) ],
 			'message'        => [ __( 'Message', 'bluefairy-consent' ), '<textarea class="large-text" rows="4"' . self::attributes( 'message', true ) . '>' . esc_textarea( (string) $s['message'] ) . '</textarea>' . self::help( 'message', __( 'The default follows your other settings: the names of your buttons, the categories you offer, and Google only while a Google ID is set. Once you change the text, it stays as you wrote it, so check it when you change those settings. Empty the box and save to go back to the default. Links and bold text are allowed (HTML).', 'bluefairy-consent' ), 'p' ) ],
 			'privacy_url'    => [ __( 'Privacy policy URL', 'bluefairy-consent' ), self::privacy_url( (string) $s['privacy_url'] ) ],
-			'accept_label'   => [ __( 'Accept button', 'bluefairy-consent' ), self::input( 'accept_label', (string) $s['accept_label'] ) ],
-			'reject_label'   => [ __( 'Reject button', 'bluefairy-consent' ), self::input( 'reject_label', (string) $s['reject_label'] ) ],
+			'accept_label'   => [ __( 'Accept button', 'bluefairy-consent' ), self::input( 'accept_label', (string) $s['accept_label'], $empty ) ],
+			'reject_label'   => [ __( 'Reject button', 'bluefairy-consent' ), self::input( 'reject_label', (string) $s['reject_label'], $empty ) ],
 			'reopen_button'  => [ __( 'Floating settings button', 'bluefairy-consent' ), self::checkbox( 'reopen_button', (bool) $s['reopen_button'], __( 'Show a small button that reopens the banner. You can also use the [bluefairy_consent_settings] shortcode or a link to #bfc-settings.', 'bluefairy-consent' ), true ) . self::help( 'reopen_button', __( 'If you turn it off, add one of these two where every visitor can find it: without a way back to the banner they cannot change their choice.', 'bluefairy-consent' ), 'p' ) ],
-			'settings_label' => [ __( 'Settings link text', 'bluefairy-consent' ), self::input( 'settings_label', (string) $s['settings_label'], __( 'The words on the floating button (a screen reader reads them, and they show under the mouse) and on the button of the [bluefairy_consent_settings] shortcode. The default message names them too.', 'bluefairy-consent' ) ) ],
+			'settings_label' => [ __( 'Settings link text', 'bluefairy-consent' ), self::input( 'settings_label', (string) $s['settings_label'], __( 'The words on the floating button (a screen reader reads them, and they show under the mouse) and on the button of the [bluefairy_consent_settings] shortcode. The default message names them too.', 'bluefairy-consent' ) . ' ' . $empty ) ],
 			'position'       => [ __( 'Position', 'bluefairy-consent' ), '<select' . self::attributes( 'position' ) . '>' . $options . '</select>' ],
 			'accent_color'   => [ __( 'Accent colour', 'bluefairy-consent' ), '<input type="text"' . self::attributes( 'accent_color', true ) . ' data-default-color="' . esc_attr( (string) Settings::defaults()['accent_color'] ) . '" value="' . esc_attr( (string) $s['accent_color'] ) . '"> ' . self::help( 'accent_color', __( 'The background of the Accept and Reject buttons, whose text is white, and the colour of the links in the banner and of the floating button. Choose a dark colour, so that the text can be read.', 'bluefairy-consent' ), 'p' ) ],
 			'cookie_days'    => [ __( 'Remember choice for (days)', 'bluefairy-consent' ), self::number( 'cookie_days', (int) $s['cookie_days'] ) ],
@@ -263,16 +268,21 @@ final class Admin {
 			];
 		}
 		/* translators: %s: the category words, for example necessary, analytics */
-		$words                 = sprintf( __( 'Category words you can use: %s.', 'bluefairy-consent' ), implode( ', ', array_keys( Categories::all() ) ) );
-		$hint                  = Settings::lists_google_without_id( $s ) ? __( 'The list names Google Analytics’ cookies (_ga), and no Google ID is set above. If your site does not use Google Analytics, delete those lines. If it loads Google Analytics in another way, keep them.', 'bluefairy-consent' ) . ' ' : '';
+		$words = sprintf( __( 'Category words you can use: %s.', 'bluefairy-consent' ), implode( ', ', array_keys( Categories::all() ) ) );
+		$hint  = Settings::lists_google_without_id( $s ) ? __( 'The list names Google Analytics’ cookies (_ga), and no Google ID is set above. If your site does not use Google Analytics, delete those lines. If it loads Google Analytics in another way, keep them.', 'bluefairy-consent' ) . ' ' : '';
+		$saved = self::saved();
+		// A list that is not stored is shown as visitors read it: once the owner adds a line, all of it is stored.
+		$list                  = '' === trim( (string) ( $saved['cookie_list'] ?? '' ) ) ? Settings::site_cookie_list( $s ) : (string) $s['cookie_list'];
 		$fields['cookie_list'] = [
 			__( 'Cookie list', 'bluefairy-consent' ),
-			'<textarea class="large-text code" rows="6"' . self::attributes( 'cookie_list', true ) . '>' . esc_textarea( (string) $s['cookie_list'] ) . '</textarea>' . self::help( 'cookie_list', $hint . __( 'Every cookie your site sets, one per line: name | category | provider | purpose | duration. Shown under Cookie list in the banner and by the [bluefairy_consent_cookie_list] shortcode. The consent cookie is listed automatically. Do not use | inside a field. Keep this list complete: the banner tells visitors it lists all cookies.', 'bluefairy-consent' ) . ' ' . $words, 'p' ),
+			'<textarea class="large-text code" rows="6"' . self::attributes( 'cookie_list', true ) . '>' . esc_textarea( $list ) . '</textarea>' . self::help( 'cookie_list', $hint . __( 'Every cookie your site sets, one per line: name | category | provider | purpose | duration. Shown under Cookie list in the banner and by the [bluefairy_consent_cookie_list] shortcode. The consent cookie is listed automatically. Do not use | inside a field. Keep this list complete: the banner tells visitors it lists all cookies. Empty the box and save to go back to the default list: Google Analytics’ cookies while a Google ID is set, and no others.', 'bluefairy-consent' ) . ' ' . $words, 'p' ),
 		];
-		if ( ! self::has_own_list() ) {
+		if ( ! Settings::has_own_list( $saved ) ) {
+			// Google's cookies without a Google ID, from an older version or typed: that list is stored.
+			$stays                          = '' !== $hint ? __( 'Tick this if you have nothing to add: the hint at the top of this screen goes. The list stays as it is.', 'bluefairy-consent' ) : __( 'Tick this if you have nothing to add: the hint at the top of this screen goes. The list is not fixed by it; it goes on following your Google IDs and the language of your site.', 'bluefairy-consent' );
 			$fields['cookie_list_complete'] = [
 				__( 'Nothing is missing', 'bluefairy-consent' ),
-				self::checkbox( 'cookie_list_complete', (bool) $s['cookie_list_complete'], __( 'The Cookie list as it is now names every cookie my site sets.', 'bluefairy-consent' ), true ) . self::help( 'cookie_list_complete', __( 'Tick this if you have nothing to add: the hint at the top of this screen goes. The list is not fixed by it; it goes on following your Google IDs and the language of your site.', 'bluefairy-consent' ), 'p' ),
+				self::checkbox( 'cookie_list_complete', (bool) $s['cookie_list_complete'], __( 'The Cookie list as it is now names every cookie my site sets.', 'bluefairy-consent' ), true ) . self::help( 'cookie_list_complete', $stays, 'p' ),
 			];
 		}
 		return $fields;

@@ -109,7 +109,7 @@ final class AdminTest extends TestCase {
 		$GLOBALS['bfct']['privacy_page'] = 'https://example.com/privacy/';
 		$out                             = $this->capture( [ Admin::class, 'render' ] );
 		preg_match_all( '/class="description" id="bfc-(\w+)-help"/', $out, $helps );
-		$this->assertSame( [ 'message', 'privacy_url', 'reopen_button', 'settings_label', 'accent_color', 'policy_version', 'ga4_id', 'gtm_id', 'disable_wc_order_attribution', 'cookie_list', 'cookie_list_complete' ], $helps[1] );
+		$this->assertSame( [ 'title', 'message', 'privacy_url', 'accept_label', 'reject_label', 'reopen_button', 'settings_label', 'accent_color', 'policy_version', 'ga4_id', 'gtm_id', 'disable_wc_order_attribution', 'cookie_list', 'cookie_list_complete' ], $helps[1] );
 		$this->assertSame( substr_count( $out, 'class="description"' ), count( $helps[1] ), 'every help text can be linked' );
 		foreach ( $helps[1] as $key ) {
 			$this->assertStringContainsString( ' aria-describedby="bfc-' . $key . '-help" id="bfc-' . $key . '"', $out, 'the help text is linked to its field: ' . $key );
@@ -208,12 +208,36 @@ final class AdminTest extends TestCase {
 		$this->assertStringNotContainsString( 'cookie_list_complete', $this->capture( [ Admin::class, 'render' ] ), 'no box then' );
 	}
 
+	/** Planted break: in Admin::cookie_fields() put `$s['cookie_list']` for `$list` in the box and "as visitors read it" goes red. */
+	public function test_the_cookie_list_box_is_in_the_language_of_the_site(): void {
+		$words = array_column( Settings::GOOGLE_WORDS, 1, 0 );
+		add_filter( 'bfconsent_test_gettext', static fn( string $t ): string => 'de_DE' === determine_locale() ? $words[ $t ] ?? $t : $t );
+		$GLOBALS['bfct']['locale'] = 'de_DE'; // The profile; the site is in English.
+		update_option( Settings::OPTION, [ 'ga4_id' => 'G-ABC1234' ] );
+		$this->assertStringContainsString( '>_ga|analytics|Google Analytics|Distinguishes visitors|2 years', $this->capture( [ Admin::class, 'render' ] ), 'as visitors read it' );
+		$own = '_ga|analytics|Google Analytics|Unterscheidet Besucher|2 Jahre' . "\n" . 'mine|necessary|Us|Cart|1 day';
+		update_option( Settings::OPTION, [ 'ga4_id' => 'G-ABC1234', 'cookie_list' => $own ] );
+		$this->assertStringContainsString( '>' . $own . '</textarea>', $this->capture( [ Admin::class, 'render' ] ), 'a list of their own as it is' );
+	}
+
+	/** Planted break: in Admin::cookie_fields() put the second text for both and "a list that is stored stays" goes red. */
+	public function test_the_tick_says_what_it_does_with_the_list(): void {
+		$old = "_ga|analytics|Google Analytics|Distinguishes visitors|2 years\n_ga_*|analytics|Google Analytics|Keeps the visit (session) state|2 years";
+		update_option( Settings::OPTION, [ 'cookie_list' => $old ] );
+		$out = $this->capture( [ Admin::class, 'render' ] );
+		$this->assertStringContainsString( 'Fill in the', $out, 'the old default list is no list of their own' );
+		$this->assertStringContainsString( 'The list stays as it is.', $out, 'a list that is stored stays' );
+		update_option( Settings::OPTION, [ 'ga4_id' => 'G-ABC1234' ] );
+		$this->assertStringContainsString( 'it goes on following your Google IDs', $this->capture( [ Admin::class, 'render' ] ) );
+	}
+
 	/** Planted break: in Admin::way_back_warning() put `if ( false ) {` for the test of reopen_button and "nothing while the button is on" goes red. */
 	public function test_the_warning_about_no_way_back_waits_hidden_for_the_script(): void {
 		$this->assertStringNotContainsString( 'bfc-no-way-back', $this->capture( [ Admin::class, 'render' ] ), 'nothing while the button is on' );
-		foreach ( [ '' => '["https:\/\/example.com\/"]', 'https://example.com/privacy/' => '["https:\/\/example.com\/","https:\/\/example.com\/privacy\/"]', 'https://other.example/privacy/' => '["https:\/\/example.com\/"]' ] as $privacy => $pages ) {
+		foreach ( [ '' => '["https:\/\/example.com\/"]', 'https://example.com/' => '["https:\/\/example.com\/"]', 'https://example.com/privacy/' => '["https:\/\/example.com\/","https:\/\/example.com\/privacy\/"]', 'https://other.example/privacy/' => '["https:\/\/example.com\/"]' ] as $privacy => $pages ) {
 			update_option( Settings::OPTION, [ 'reopen_button' => false, 'privacy_url' => $privacy ] );
-			$this->assertStringContainsString( '<div role="status"><div class="notice notice-warning inline" id="bfc-no-way-back" data-bfc-pages="' . esc_attr( $pages ) . '" hidden>', $this->capture( [ Admin::class, 'render' ] ), 'hidden, with the pages to read: ' . $privacy );
+			$this->assertStringContainsString( '<div role="status"><div class="notice notice-warning inline" id="bfc-no-way-back" data-bfc-home="https://example.com/" data-bfc-pages="' . esc_attr( $pages ) . '" hidden>', $this->capture( [ Admin::class, 'render' ] ), 'hidden, with the pages to read: ' . $privacy );
+			$this->assertSame( str_contains( $pages, 'privacy' ), str_contains( $this->capture( [ Admin::class, 'render' ] ), 'on your home page or your privacy policy page.' ), 'only the pages that are read are named' );
 		}
 	}
 

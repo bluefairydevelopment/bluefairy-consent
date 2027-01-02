@@ -218,7 +218,18 @@ function set_transient( string $name, mixed $value, int $exp = 0 ): bool {
 	return true;
 }
 
-// i18n and escaping.
+// i18n and escaping. 'locale' is the language in use, 'site_locale' the one of the site.
+function determine_locale(): string { return (string) ( $GLOBALS['bfct']['locale'] ?? 'en_US' ); }
+function get_locale(): string { return (string) ( $GLOBALS['bfct']['site_locale'] ?? 'en_US' ); }
+function switch_to_locale( string $locale ): bool {
+	if ( determine_locale() === $locale ) {
+		return false;
+	}
+	$GLOBALS['bfct']['locales'][] = determine_locale();
+	$GLOBALS['bfct']['locale']    = $locale;
+	return true;
+}
+function restore_previous_locale(): string|false { $GLOBALS['bfct']['locale'] = array_pop( $GLOBALS['bfct']['locales'] ); return determine_locale(); }
 function __( string $t, string $d = 'default' ): string { return (string) apply_filters( 'bfconsent_test_gettext', $t, $d ); }
 function load_plugin_textdomain( string $domain, mixed $deprecated = false, string|false $path = false ): bool { $GLOBALS['bfct']['textdomains'][ $domain ] = $path; return true; }
 if ( ! function_exists( 'plugin_basename' ) ) {

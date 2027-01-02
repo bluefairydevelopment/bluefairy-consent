@@ -141,7 +141,7 @@ final class Settings {
 		if ( $all['message'] === $defaults['message'] && empty( $saved[ self::MESSAGE_AS_WRITTEN ] ) ) {
 			$all['message'] = self::default_message( $all );
 		}
-		if ( ! array_key_exists( 'cookie_list', $saved ) ) {
+		if ( '' === trim( (string) ( $saved['cookie_list'] ?? '' ) ) ) {
 			$all['cookie_list'] = self::default_cookie_list( self::uses_google( $all ) );
 		}
 		return $all;
@@ -329,14 +329,12 @@ final class Settings {
 			self::report_cookie_list( (string) ( $input['cookie_list'] ?? '' ) );
 		}
 
-		// While the owner has saved no list of their own, the default one is not
-		// stored, so it keeps following the Google IDs and the site language.
-		if ( ! array_key_exists( 'cookie_list', $stored ) && in_array( self::in_this_language( (string) $out['cookie_list'] ), [ $before['cookie_list'], self::default_cookie_list( self::uses_google( $out ) ) ], true ) ) {
+		if ( self::is_default_list( $out, $before, array_key_exists( 'cookie_list', $stored ) ) ) {
 			unset( $out['cookie_list'] );
 		}
 
 		// What the owner says of the default list; a list of their own needs no word about it.
-		$out['cookie_list_complete']         = ! empty( $input['cookie_list_complete'] ) && ! array_key_exists( 'cookie_list', $out );
+		$out['cookie_list_complete']         = ! empty( $input['cookie_list_complete'] ) && ! self::has_own_list( $out );
 		$out['disable_wc_order_attribution'] = ! empty( $input['disable_wc_order_attribution'] );
 		$defaults                            = self::defaults();
 		$submitted                           = isset( $input['message'] ) && '' !== trim( (string) $input['message'] );
@@ -438,11 +436,7 @@ final class Settings {
 	 * @param bool $google Name Google's cookies: a Google ID is set.
 	 */
 	public static function default_cookie_list( bool $google = false ): string {
-		$words = self::google_words();
-		$lines = $google ? [
-			'_ga|analytics|Google Analytics|' . $words['visitors'] . '|' . $words['years'],
-			'_ga_*|analytics|Google Analytics|' . $words['visit'] . '|' . $words['years'],
-		] : [];
+		$lines = $google ? self::google_lines() : [];
 		/**
 		 * Filter the default cookie list lines. The list is empty while no
 		 * Google ID is set.
@@ -451,6 +445,73 @@ final class Settings {
 		 */
 		$filtered = apply_filters( 'bfconsent_default_cookie_list', $lines );
 		return self::cookies_to_text( self::parse_cookies( implode( "\n", is_array( $filtered ) ? array_map( 'strval', $filtered ) : $lines ) ) );
+	}
+
+	/**
+	 * Whether the Cookie list about to be saved is the default one. That one is
+	 * not stored, so it keeps following the Google IDs and the site language:
+	 * an emptied box, or the list as the screen showed it, in the language of
+	 * the site or of the owner's profile. A list that is stored already goes
+	 * only when it is today's default word for word: a site that loads Google
+	 * Analytics another way keeps its lines.
+	 *
+	 * @param array<string, string|int|bool> $out    Settings about to be saved.
+	 * @param array<string, string|int|bool> $before The settings before the save.
+	 * @param bool                           $stored A list is stored now.
+	 */
+	private static function is_default_list( array $out, array $before, bool $stored ): bool {
+		$list = self::in_this_language( (string) $out['cookie_list'] );
+		if ( '' === $list ) {
+			return true;
+		}
+		foreach ( $stored ? [ $out ] : [ $out, $before ] as $s ) {
+			foreach ( [ self::default_cookie_list( self::uses_google( $s ) ), self::site_cookie_list( $s ) ] as $default ) {
+				if ( self::in_this_language( $default ) === $list ) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether these stored settings hold a cookie list of the owner's own. Not
+	 * an empty one, and not the default list that 1.0.0 to 1.3.0 stored with
+	 * every save, edited or not.
+	 *
+	 * @param array<string, mixed> $saved Stored settings.
+	 */
+	public static function has_own_list( array $saved ): bool {
+		$list = trim( (string) ( $saved['cookie_list'] ?? '' ) );
+		return '' !== $list && self::in_this_language( $list ) !== implode( "\n", self::google_lines() );
+	}
+
+	/**
+	 * The default cookie list as visitors get it: in the language of the site,
+	 * also when the owner who looks at it has another one in their profile.
+	 *
+	 * @param array<string, mixed> $s Settings (ga4_id, gtm_id).
+	 */
+	public static function site_cookie_list( array $s ): string {
+		$switched = switch_to_locale( get_locale() );
+		$list     = self::default_cookie_list( self::uses_google( $s ) );
+		if ( $switched ) {
+			restore_previous_locale();
+		}
+		return $list;
+	}
+
+	/**
+	 * The lines about Google's cookies, in the language in use.
+	 *
+	 * @return list<string>
+	 */
+	private static function google_lines(): array {
+		$words = self::google_words();
+		return [
+			'_ga|analytics|Google Analytics|' . $words['visitors'] . '|' . $words['years'],
+			'_ga_*|analytics|Google Analytics|' . $words['visit'] . '|' . $words['years'],
+		];
 	}
 
 	/**

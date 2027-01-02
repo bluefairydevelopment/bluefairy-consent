@@ -254,8 +254,8 @@ final class SettingsTest extends TestCase {
 	 * The default Cookie list names Google's cookies only while a Google ID is
 	 * set, and a list the owner saved is never changed. Planted breaks, in
 	 * Settings: put `self::default_cookie_list( true )` in all() and "no Google
-	 * cookie without an ID" goes red; drop `! array_key_exists( 'cookie_list',
-	 * $stored ) &&` in sanitize() and "a stored list stays stored" goes red.
+	 * cookie without an ID" goes red; put `[ $out, $before ]` for the choice by
+	 * $stored in is_default_list() and "a stored list stays stored" goes red.
 	 */
 
 	/** @return list<string> The names in the Cookie list visitors see. */
@@ -280,7 +280,7 @@ final class SettingsTest extends TestCase {
 
 	/**
 	 * Planted breaks: change a word of Settings::GOOGLE_WORDS and "the words of the translation" goes red; take
-	 * in_this_language() out of sanitize() and "shown in German, saved in English" does.
+	 * in_this_language() out of is_default_list() and "shown in German, saved in English" does.
 	 */
 	public function test_the_default_cookie_list_is_known_again_in_every_language(): void {
 		$words = Settings::GOOGLE_WORDS;
@@ -300,18 +300,82 @@ final class SettingsTest extends TestCase {
 	}
 
 	public function test_a_cookie_list_the_owner_saved_is_never_changed(): void {
-		$google = Settings::default_cookie_list( true );
-		foreach ( [ $google, 'own|analytics|P|W|D', '' ] as $list ) {
+		foreach ( [ Settings::default_cookie_list( true ), 'own|analytics|P|W|D' ] as $list ) {
 			foreach ( [ '', 'G-ABC1234' ] as $id ) {
 				update_option( Settings::OPTION, [ 'ga4_id' => $id, 'cookie_list' => $list ] );
 				$this->assertSame( $list, Settings::get( 'cookie_list' ), 'shown as saved' );
+				// The form without an ID: the site may load Google Analytics another way.
 				$this->assertSame( $list, Settings::sanitize( [ 'cookie_list' => $list ] )['cookie_list'] ?? null, 'a stored list stays stored' );
 				$this->assertSame( $list, Settings::sanitize( [] )['cookie_list'] ?? null, 'also when the form had no such field' );
 			}
 		}
-		// The owner deletes Google's lines while the ID is set: that is their list.
-		update_option( Settings::OPTION, [ 'ga4_id' => 'G-ABC1234' ] );
-		$this->assertSame( '', Settings::sanitize( [ 'ga4_id' => 'G-ABC1234', 'cookie_list' => '' ] )['cookie_list'] ?? null, 'an emptied list stays empty' );
+	}
+
+	/**
+	 * Planted breaks, in Settings: put `array_key_exists( 'cookie_list', $saved )` for the test of '' in all() and "emptied before
+	 * the update" goes red; in is_default_list() delete the test of '' and "not stored" does.
+	 */
+	public function test_an_emptied_cookie_list_is_the_default_one_again(): void {
+		$google = Settings::default_cookie_list( true );
+		foreach ( [ '' => '', 'G-ABC1234' => $google ] as $id => $default ) {
+			update_option( Settings::OPTION, [ 'ga4_id' => $id, 'cookie_list' => 'own|analytics|P|W|D' ] );
+			$out = Settings::sanitize( [ 'ga4_id' => $id, 'cookie_list' => " \n" ] );
+			$this->assertArrayNotHasKey( 'cookie_list', $out, 'not stored' );
+			update_option( Settings::OPTION, $out );
+			$this->assertSame( $default, Settings::get( 'cookie_list' ) );
+			update_option( Settings::OPTION, [ 'ga4_id' => $id, 'cookie_list' => '' ] );
+			$this->assertSame( $default, Settings::get( 'cookie_list' ), 'emptied before the update' );
+		}
+	}
+
+	/** Planted break: in Settings::has_own_list() put `return '' !== $list;` and "what 1.0.0 to 1.3.0 stored with every save" goes red. */
+	public function test_the_default_list_of_an_older_version_is_no_list_of_their_own(): void {
+		$old = "_ga|analytics|Google Analytics|Distinguishes visitors|2 years\n_ga_*|analytics|Google Analytics|Keeps the visit (session) state|2 years";
+		foreach ( [ 'what 1.0.0 to 1.3.0 stored with every save' => $old, 'in German' => str_replace( array_column( Settings::GOOGLE_WORDS, 0 ), array_column( Settings::GOOGLE_WORDS, 1 ), $old ), 'emptied' => '' ] as $what => $list ) {
+			$this->assertFalse( Settings::has_own_list( [ 'cookie_list' => $list ] ), $what );
+		}
+		$this->assertFalse( Settings::has_own_list( [] ), 'never saved' );
+		$this->assertTrue( Settings::has_own_list( [ 'cookie_list' => $old . "\nmine|necessary|Us|Cart|1 day" ] ), 'with a line of their own' );
+		// With a Google ID it follows the ID from the next save on; without one it stays, and the owner can say it is complete.
+		update_option( Settings::OPTION, [ 'ga4_id' => 'G-ABC1234', 'cookie_list' => $old ] );
+		$out = Settings::sanitize( [ 'ga4_id' => 'G-ABC1234', 'cookie_list' => $old, 'cookie_list_complete' => '1' ] );
+		$this->assertSame( [ false, true ], [ array_key_exists( 'cookie_list', $out ), $out['cookie_list_complete'] ] );
+		update_option( Settings::OPTION, [ 'cookie_list' => $old ] );
+		$out = Settings::sanitize( [ 'cookie_list' => $old, 'cookie_list_complete' => '1' ] );
+		$this->assertSame( [ $old, true ], [ $out['cookie_list'] ?? null, $out['cookie_list_complete'] ] );
+	}
+
+	/** German for the language in use 'de_DE', as WordPress translates. */
+	private function german(): void {
+		$words = array_column( Settings::GOOGLE_WORDS, 1, 0 );
+		add_filter( 'bfconsent_test_gettext', static fn( string $t ): string => 'de_DE' === determine_locale() ? $words[ $t ] ?? $t : $t );
+	}
+
+	/**
+	 * Planted breaks, in Settings: take switch_to_locale() out of site_cookie_list() and "in the language of the site" goes red; in
+	 * is_default_list() put `$default === $list` for the comparison and "the line of an add-on" does.
+	 */
+	public function test_the_default_list_is_known_again_whatever_the_language_of_the_profile(): void {
+		$this->german();
+		foreach ( [ [ 'en_US', 'de_DE', '2 years' ], [ 'de_DE', 'en_US', '2 Jahre' ], [ 'de_DE', 'de_DE', '2 Jahre' ] ] as [ $site, $profile, $years ] ) {
+			$GLOBALS['bfct']['site_locale'] = $site;
+			$GLOBALS['bfct']['locale']      = $profile;
+			$shown                          = Settings::site_cookie_list( [ 'ga4_id' => 'G-ABC1234' ] );
+			$this->assertStringContainsString( $years, $shown, 'in the language of the site: ' . $site );
+			$this->assertSame( $profile, determine_locale(), 'and back' );
+			$this->assertArrayNotHasKey( 'cookie_list', Settings::sanitize( [ 'ga4_id' => 'G-ABC1234', 'cookie_list' => $shown ] ), 'saved as shown' );
+		}
+		// A line of an add-on, in English on a German site, or in the language in use.
+		foreach ( [ '2 years', 'its own words' ] as $own ) {
+			add_filter( 'bfconsent_default_cookie_list', static fn( array $l ): array => array_merge( $l, [ 'its own words' === $own ? '_x|analytics|X|' . determine_locale() . '|D' : '_fbp|analytics|Meta|Ads|2 years' ] ) );
+			foreach ( [ 'de_DE', 'en_US' ] as $profile ) {
+				$GLOBALS['bfct']['locale'] = $profile;
+				foreach ( [ [], [ 'cookie_list' => Settings::site_cookie_list( [ 'ga4_id' => 'G-ABC1234' ] ) ] ] as $sent ) {
+					$this->assertArrayNotHasKey( 'cookie_list', Settings::sanitize( [ 'ga4_id' => 'G-ABC1234' ] + $sent ), 'the line of an add-on: ' . $own . ', ' . $profile );
+				}
+			}
+			remove_all_filters( 'bfconsent_default_cookie_list' );
+		}
 	}
 
 	/*
