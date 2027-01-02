@@ -10,12 +10,21 @@
 ( function () {
 	'use strict';
 	var cfg = window.bfconsentConfig || {};
-	// A press on "Cookie settings" before consent.js is there: remembered, and carried out once by its init().
+	// A press on "Cookie settings" before consent.js is there: remembered, and carried out once by its init(). Until then it is
+	// marked as busy (consent.css), for 10 seconds at most: the script may never come.
 	document.addEventListener( 'click', function ( e ) {
-		var t = cfg.early !== null && e.isTrusted && e.target.closest && e.target.closest( '[data-bfc-open],a[href="#bfc-settings"]' );
-		if ( t ) {
+		var t = cfg.early !== null && e.isTrusted && e.target.closest && e.target.closest( '[data-bfc-open],a[href$="#bfc-settings"]' );
+		// A link with the full address of this page too, not one to another page.
+		if ( t && ( t.hasAttribute( 'data-bfc-open' ) || t.getAttribute( 'href' ).charAt( 0 ) === '#' || String( t.href ).split( '#' )[ 0 ] === location.href.split( '#' )[ 0 ] ) ) {
+			if ( cfg.early ) {
+				cfg.early.removeAttribute( 'aria-busy' );
+			}
 			cfg.early = t;
 			e.preventDefault();
+			t.setAttribute( 'aria-busy', 'true' );
+			setTimeout( function () {
+				t.removeAttribute( 'aria-busy' );
+			}, 10000 );
 		}
 	} );
 	window.dataLayer = window.dataLayer || [];

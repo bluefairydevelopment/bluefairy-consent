@@ -14,8 +14,9 @@
 	position: fixed;
 	z-index: 2147483000;
 	bottom: 16px;
-	/* Above a bar that is pinned to the bottom of the window: how far, set by consent.js. */
-	margin-bottom: var(--bfc-lift, 0px);
+	/* Above a bar that is pinned to the bottom of the window: how far, set by consent.js. No margin: to the browser that
+	   would be the page moving (layout shift). */
+	translate: 0 calc(-1 * var(--bfc-lift, 0px));
 	/* 440px; wider for a visitor whose browser enlarges text, so the words of the buttons stay whole. */
 	max-width: max(440px, 29.3em);
 	width: calc(100% - 32px);
@@ -50,6 +51,11 @@
 @media (orientation: portrait) and (min-height: 481px) {
 	/* --bfc-top-inset: the theme's scroll-padding-top (a sticky header), set by consent.js. */
 	#bfc-banner { max-height: calc(100vh - 64px - var(--bfc-top-inset, 0px) - var(--bfc-lift, 0px)); max-height: calc(100svh - 64px - var(--bfc-top-inset, 0px) - var(--bfc-lift, 0px)); }
+}
+/* A very low window (a small one at 400 % zoom) with a bar at its bottom: the lifted banner gives way, so that page stays in
+   view above it, below a header too. At least 72px: a whole button. */
+@media (max-height: 480px) {
+	#bfc-banner.bfc--lifted { max-height: min(50vh, max(72px, 100vh - 128px - var(--bfc-lift, 0px))); max-height: min(50svh, max(72px, 100svh - 128px - var(--bfc-lift, 0px))); }
 }
 /* More to scroll to below: a line in the accent colour along the bottom edge
    (consent.js sets the class). It is painted inside the bottom padding, under
@@ -144,6 +150,20 @@
 	outline: 3px solid currentColor;
 	outline-offset: 2px;
 }
+/* A press that came before consent.js was there (consent-mode.js): a turning ring after the words, which takes no room, so
+   nothing moves. */
+:is([data-bfc-open], a[href$="#bfc-settings"])[aria-busy="true"]::after {
+	content: "";
+	display: inline-block;
+	box-sizing: border-box;
+	width: 10px;
+	height: 10px;
+	margin-inline: 4px -14px;
+	vertical-align: baseline;
+	border: 2px solid currentColor;
+	border-inline-end-color: transparent;
+	border-radius: 50%;
+}
 .bfc-reopen {
 	position: fixed;
 	z-index: 2147482999;
@@ -185,6 +205,8 @@
 @media (prefers-reduced-motion: no-preference) {
 	#bfc-banner { animation: bfc-in .2s ease-out; }
 	@keyframes bfc-in { from { opacity: 0; } to { opacity: 1; } }
+	:is([data-bfc-open], a[href$="#bfc-settings"])[aria-busy="true"]::after { animation: bfc-busy 1s linear infinite; }
+	@keyframes bfc-busy { to { transform: rotate(1turn); } }
 }
 .bfc-cookies { overflow-x: auto; margin: 0 0 14px; color: var(--bfc-muted); font-size: 13px; }
 .bfc-cookies summary { cursor: pointer; color: var(--bfc-accent); text-decoration: underline; }

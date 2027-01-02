@@ -124,14 +124,14 @@
 	 * The choices that count now: a forced default, else the visitor's choice,
 	 * else this page view's default, else null. An overruled choice does not
 	 * count, also not for an add-on that asks before start-up has stored the
-	 * reject.
+	 * reject. Nor does a default without force while the GPC signal is on.
 	 */
 	function choicesNow() {
 		var rec = forced ? null : current();
 		if ( rec && overruled( rec ) ) {
 			return null;
 		}
-		return rec ? rec.c : defaults;
+		return rec ? rec.c : ! forced && gpcOn() ? null : defaults;
 	}
 
 	/** Whether choices c (or null) allow a category. One the site does not offer is never allowed. */
@@ -414,11 +414,20 @@
 	 * tab or on another page since, so go by the choice that counts now. Nothing is
 	 * stored, recorded or said: it is no new choice. A default applied with force, a
 	 * choice that the browser did not keep and a Global Privacy Control signal stand
-	 * above the stored choice here as everywhere (choicesNow).
+	 * above the stored choice here as everywhere (choicesNow). A default without force
+	 * ends here with a Global Privacy Control signal, and with a refusal made on a page
+	 * from before the policy version was raised: that one does not count as the answer
+	 * to this page, but it says that nothing may be on until there is one.
 	 */
 	function follow( e ) {
 		if ( forced || ( e.type === 'pageshow' ? ! e.persisted : document.visibilityState !== 'visible' ) ) {
 			return;
+		}
+		var older = readCookie();
+		if ( gpcOn() || ( older && Object.keys( older.c ).some( function ( slug ) {
+			return older.c[ slug ] !== true;
+		} ) ) ) {
+			defaults = null;
 		}
 		var now = normalise( choicesNow() || {} );
 		if ( JSON.stringify( now ) !== applied ) {
@@ -427,8 +436,11 @@
 			document.dispatchEvent( new CustomEvent( 'bfconsent:follow', { detail: { choices: now } } ) );
 		}
 		var b = banner();
-		if ( current() && b && ! b.hidden ) {
-			if ( unanswered ) {
+		if ( current() && b ) {
+			if ( b.hidden ) {
+				// The page was still waiting for an add-on (firstVisit).
+				showReopen( true );
+			} else if ( unanswered ) {
 				api.close();
 			} else {
 				showNow( b );
@@ -494,15 +506,19 @@
 	//   focused element is scrolled clear here (WCAG 2.4.11);
 	// - a bar or control pinned to the bottom of the window under it cannot be
 	//   scrolled clear, so the banner is lifted GAP above it (WPMAP-688).
-	//   Never for a box that reaches higher than a third of the window, which
-	//   would leave the banner too little room.
+	//   Never for a box that reaches higher than a third of the window (half in
+	//   a very low one), which would leave the banner too little room.
 	// Everything is removed when the banner closes.
 	var GAP = 8;
 	var guard = { on: false, inline: '', base: 0, spacer: null, ro: null, px: -1, room: -1, lift: 0, bars: [], queued: false };
 	// While the page scrolls, what is pinned to the window is looked for once in
 	// so many ms, not in every frame, and once more after the last scroll event.
+	// A bar that slides in or out is still moving then: looked for again when its
+	// movement ends (barMoved) and SETTLE ms after the last scroll event.
 	var LOOK = 120;
+	var SETTLE = 400;
 	var scrollTimer = 0;
+	var settleTimer = 0;
 
 	// ---- Keep page controls clear of the reopen button (WPMAP-588) ----------
 	// The reopen button is fixed in a bottom corner, above the page. While it
@@ -751,12 +767,28 @@
 
 	/** The page scrolls: a pinned bar may have come, gone or moved. */
 	function pageScrolled() {
-		if ( ! scrollTimer && ( reserve.on || guard.on ) ) {
+		if ( ! reserve.on && ! guard.on ) {
+			return;
+		}
+		if ( ! scrollTimer ) {
 			scrollTimer = window.setTimeout( function () {
 				scrollTimer = 0;
-				queueReserve();
-				queueGuard();
+				lookAgain();
 			}, LOOK );
+		}
+		window.clearTimeout( settleTimer );
+		settleTimer = window.setTimeout( lookAgain, SETTLE );
+	}
+
+	function lookAgain() {
+		queueReserve();
+		queueGuard();
+	}
+
+	/** A movement in the page has ended (transition or animation): look again when it was that of a pinned bar. */
+	function barMoved( e ) {
+		if ( ( reserve.on || guard.on ) && e.target.nodeType === 1 && ! inBanner( e.target ) && pinned( e.target ) ) {
+			lookAgain();
 		}
 	}
 
@@ -1129,10 +1161,13 @@
 	/**
 	 * Lift the open banner above what is pinned to the bottom of the window
 	 * under it, or put it back down. Looks at what is on top of the page every
-	 * 40px along the banner's lower edge, and at what has focus.
+	 * 40px along the banner's lower edge, and at what has focus. In a very low
+	 * window (400% zoom) a bar of ordinary height is more than a third of it:
+	 * there it may be half, and the stylesheet makes the lifted banner lower.
 	 */
 	function updateBannerLift( b ) {
 		var view = document.documentElement.clientHeight;
+		var most = view <= 480 ? view / 2 : view / 3;
 		var r = b.getBoundingClientRect();
 		// Where its lower edge is when it is not lifted.
 		var bottom = r.bottom + guard.lift;
@@ -1146,7 +1181,7 @@
 				return;
 			}
 			var c = box.getBoundingClientRect();
-			if ( c.height && c.top < bottom && view - c.top <= view / 3 && c.right > r.left && c.left < r.right ) {
+			if ( c.height && c.top < bottom && view - c.top <= most && c.right > r.left && c.left < r.right ) {
 				bars.push( box );
 				top = Math.min( top, c.top );
 			}
@@ -1190,6 +1225,7 @@
 		if ( lift !== guard.lift ) {
 			guard.lift = lift;
 			b.style.setProperty( '--bfc-lift', lift + 'px' );
+			b.classList.toggle( 'bfc--lifted', lift > 0 );
 		}
 	}
 
@@ -1639,26 +1675,26 @@
 	}
 
 	/**
-	 * For a visitor who has chosen, show in the banner what they allow now and
+	 * For a visitor who has chosen, show in the banner what is allowed now and
 	 * the Close button. Never before a choice: there is no way round it.
 	 */
 	function showNow( b ) {
 		var row = b.querySelector( '.bfc-now' );
-		var rec = current();
 		if ( ! row ) {
 			return;
 		}
-		row.hidden = ! rec;
-		if ( ! rec ) {
+		row.hidden = ! current();
+		if ( row.hidden ) {
 			return;
 		}
+		var c = choicesNow() || {};
 		var text = row.querySelector( '.bfc-now__text' );
 		var names = slugs().filter( function ( slug ) {
-			return allowed( slug, rec.c );
+			return allowed( slug, c );
 		} ).map( function ( slug ) {
 			return text.getAttribute( 'data-bfc-label-' + slug ) || slug;
 		} ).join( text.getAttribute( 'data-bfc-separator' ) );
-		text.textContent = grantsOptional( rec.c ) ? text.getAttribute( 'data-bfc-some' ).split( '%s' ).join( names ) : text.getAttribute( 'data-bfc-none' );
+		text.textContent = grantsOptional( c ) ? text.getAttribute( 'data-bfc-some' ).split( '%s' ).join( names ) : text.getAttribute( 'data-bfc-none' );
 	}
 
 	/**
@@ -1903,10 +1939,35 @@
 		} );
 	}
 
+	/**
+	 * The address of the page ends in #bfc-settings: open the banner and take the ending off, so that the next link to it
+	 * works too, and loading the page again does not open the banner again.
+	 *
+	 * @param {boolean} open Whether the banner is still to be opened.
+	 */
+	function openFromAddress( open ) {
+		if ( location.hash !== '#bfc-settings' ) {
+			return;
+		}
+		try {
+			window.history.replaceState( window.history.state, '', location.pathname + location.search );
+		} catch ( e ) {
+			// A page in a closed frame (sandbox) may not.
+		}
+		if ( open ) {
+			show( true, null );
+		}
+	}
+
+	/** Whether a link leads to this page itself: its address without the ending is the page's, or is not written. As in consent-mode.js. */
+	function toThisPage( link ) {
+		return link.getAttribute( 'href' ).charAt( 0 ) === '#' || String( link.href ).split( '#' )[ 0 ] === location.href.split( '#' )[ 0 ];
+	}
+
 	function init() {
 		document.addEventListener( 'click', function ( e ) {
-			var t = e.target.closest ? e.target.closest( '[data-bfc-action],[data-bfc-open],a[href="#bfc-settings"]' ) : null;
-			if ( ! t ) {
+			var t = e.target.closest ? e.target.closest( '[data-bfc-action],[data-bfc-open],a[href$="#bfc-settings"]' ) : null;
+			if ( ! t || ! ( t.hasAttribute( 'data-bfc-action' ) || t.hasAttribute( 'data-bfc-open' ) || toThisPage( t ) ) ) {
 				return;
 			}
 			var action = t.getAttribute( 'data-bfc-action' );
@@ -1983,9 +2044,18 @@
 			reachTables();
 		} );
 		window.addEventListener( 'scroll', pageScrolled, { passive: true } );
+		document.addEventListener( 'transitionend', barMoved );
+		document.addEventListener( 'animationend', barMoved );
 		reachTables();
 		// Once more with the page's own fonts.
 		window.addEventListener( 'load', reachTables );
+		if ( window.ResizeObserver ) {
+			// A table in a closed tab, accordion or Details has no width until the visitor opens it.
+			var tables = new window.ResizeObserver( reachTables );
+			Array.prototype.forEach.call( document.querySelectorAll( '.bfc-cookie-list' ), function ( box ) {
+				tables.observe( box );
+			} );
+		}
 		// Was the last input a key? (byKeyboard)
 		document.addEventListener( 'keydown', function () {
 			lastKey = true;
@@ -2033,19 +2103,22 @@
 			api.rejectAll( 'gpc' );
 		} else if ( rec ) {
 			apply( normalise( rec.c ) );
+			// A script of the page before can have written one again after the refusal.
+			deleteRefused( normalise( rec.c ) );
 			showReopen( true );
 		} else if ( gpcOn() ) {
 			api.rejectAll( 'gpc' );
 		} else {
 			firstVisit();
 		}
-		if ( press || location.hash === '#bfc-settings' ) {
-			show( true, press || null );
+		if ( press ) {
+			press.removeAttribute( 'aria-busy' );
+			// A visitor who has gone on to something else since stays there. In a dialog nothing outside it can be used: the banner must have the focus.
+			show( nothingFocused() || document.activeElement.contains( press ) || !! topDialog(), press );
 		}
+		openFromAddress( ! press );
 		window.addEventListener( 'hashchange', function () {
-			if ( location.hash === '#bfc-settings' ) {
-				show( true, null );
-			}
+			openFromAddress( true );
 		} );
 	}
 
