@@ -7,7 +7,7 @@ The default wording is a template for you to review with your own legal adviser.
 ## Requirements
 
 - WordPress 6.6 or later
-- PHP 8.1 or later
+- PHP 8.3 or later
 - No account. The plugin's own files are served from your own site, not from a CDN. Google's scripts load from Google, only if you enter an ID and only after the visitor allows them.
 
 ## Installation

@@ -5,7 +5,7 @@
  * Description:       Cookie consent banner with Accept and Reject given equal weight, Google Consent Mode v2, Global Privacy Control, and Google Analytics 4 / Tag Manager loaded only after consent. Page-cache safe: the decision is made in the browser. The plugin's own files come from your site. No account.
  * Version:           1.3.1
  * Requires at least: 6.6
- * Requires PHP:      8.1
+ * Requires PHP:      8.3
  * Author:            Blue Fairy Development
  * Author URI:        https://bluefairydevelopment.com
  * License:           GPL-2.0-or-later

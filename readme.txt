@@ -3,7 +3,7 @@ Contributors: bluefairydevelopment
 Tags: cookie consent, gdpr, consent mode, global privacy control, cookies
 Requires at least: 6.6
 Tested up to: 7.2
-Requires PHP: 8.1
+Requires PHP: 8.3
 Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
