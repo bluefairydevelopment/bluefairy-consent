@@ -152,8 +152,8 @@ final class FrontendTest extends TestCase {
 	public function test_banner_has_equal_weight_buttons_and_is_hidden_until_script_runs(): void {
 		$html = $this->capture( [ Frontend::class, 'print_banner' ] );
 		$this->assertMatchesRegularExpression( '/<div id="bfc-banner"[^>]* hidden>/', $html );
-		$this->assertStringContainsString( '<button type="button" class="bfc-btn" data-bfc-action="reject">Reject All</button>', $html );
-		$this->assertStringContainsString( '<button type="button" class="bfc-btn" data-bfc-action="accept">Accept All</button>', $html );
+		$this->assertStringContainsString( '<button type="button" class="bfc-btn" data-bfc-action="reject" data-bfc-pair="Reject All' . "\n" . 'Accept All" data-bfc-words="Reject All' . "\n" . 'Accept All"><span data-bfc-other="Accept All"><span>Reject All</span></span></button>', $html );
+		$this->assertStringContainsString( '<button type="button" class="bfc-btn" data-bfc-action="accept" data-bfc-pair="Accept All' . "\n" . 'Reject All" data-bfc-words="Reject All' . "\n" . 'Accept All"><span data-bfc-other="Reject All"><span>Accept All</span></span></button>', $html );
 		$this->assertStringContainsString( 'class="bfc bfc-reopen', $html );
 		$this->assertStringNotContainsString( 'bfc-privacy', $html );
 	}
@@ -193,7 +193,7 @@ final class FrontendTest extends TestCase {
 		$html = Frontend::banner_html();
 		$this->assertStringContainsString( 'href="https://example.com/privacy"', $html );
 		$this->assertStringContainsString( 'body-hook', $html );
-		$this->assertMatchesRegularExpression( '#<div class="bfc-actions"><button id="action-hook"></button><div class="bfc-choice"><button [^>]*data-bfc-action="reject"[^>]*><span>[^<]*</span></button><button [^>]*data-bfc-action="accept"[^>]*><span>[^<]*</span></button></div></div>#', $html, 'the extra buttons first, then Reject and Accept in a box of their own' );
+		$this->assertMatchesRegularExpression( '#<div class="bfc-actions"><button id="action-hook"></button><div class="bfc-choice"><button [^>]*data-bfc-action="reject"[^>]*><span [^>]*><span>[^<]*</span></span></button><button [^>]*data-bfc-action="accept"[^>]*><span [^>]*><span>[^<]*</span></span></button></div></div>#', $html, 'the extra buttons first, then Reject and Accept in a box of their own' );
 		$this->assertStringNotContainsString( 'bfc-reopen', $html );
 		$this->assertStringContainsString( 'bfc--bottom"', $html );
 	}

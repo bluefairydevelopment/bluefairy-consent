@@ -200,7 +200,7 @@ final class AdminTest extends TestCase {
 		$this->assertStringContainsString( 'name="bfconsent_settings[cookie_list_complete]" value="1" checked="checked"', $out, 'the tick is shown' );
 		$this->assertArrayNotHasKey( 'cookie_list', get_option( Settings::OPTION ), 'the list is still the default' );
 		$this->assertStringStartsWith( '_ga|', (string) Settings::get( 'cookie_list' ), 'and follows the Google ID' );
-		update_option( Settings::OPTION, Settings::sanitize( $form ) );
+		update_option( Settings::OPTION, Settings::sanitize( [ 'cookie_list_complete' => '' ] + Settings::all() ) ); // The screen as it is, without the tick.
 		$this->assertStringContainsString( 'Fill in the', $this->capture( [ Admin::class, 'render' ] ), 'back without the tick' );
 		update_option( Settings::OPTION, Settings::sanitize( [ 'cookie_list_complete' => '1', 'cookie_list' => 'mine|necessary|Us|Cart|1 day' ] + $form ) );
 		$this->assertFalse( get_option( Settings::OPTION )['cookie_list_complete'], 'it says nothing about a list of their own' );
