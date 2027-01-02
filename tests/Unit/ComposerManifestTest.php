@@ -1,9 +1,12 @@
 <?php
 /**
- * composer.json must not carry a "version" field. This plugin
- * has no composer.lock; the field would make one stale at every version bump
- * if a lock were added. The plugin's version lives in the plugin header and
- * BFCONSENT_VERSION only.
+ * composer.json must not carry a "version" field, and
+ * composer.lock's content-hash must match composer.json.
+ *
+ * A "version" field feeds the lock's content-hash, so every version bump left
+ * the lock stale. The plugin's version lives in the plugin header and
+ * BFCONSENT_VERSION only. The hash is recomputed here the way Composer's
+ * Locker::getContentHash() does, so the check needs no composer binary.
  *
  * @package BlueFairy\Consent
  */
@@ -29,12 +32,45 @@ final class ComposerManifestTest extends TestCase {
 		return $data;
 	}
 
+	/**
+	 * Composer's Locker::getContentHash(), for the keys Composer hashes.
+	 *
+	 * @param array<string, mixed> $manifest Decoded composer.json.
+	 */
+	private static function content_hash( array $manifest ): string {
+		$relevant = array();
+		foreach (
+			array(
+				'name', 'version', 'require', 'require-dev', 'conflict', 'replace', 'provide',
+				'minimum-stability', 'prefer-stable', 'repositories', 'extra',
+			) as $key
+		) {
+			if ( array_key_exists( $key, $manifest ) ) {
+				$relevant[ $key ] = $manifest[ $key ];
+			}
+		}
+		if ( is_array( $manifest['config'] ?? null ) && isset( $manifest['config']['platform'] ) ) {
+			$relevant['config']['platform'] = $manifest['config']['platform'];
+		}
+		ksort( $relevant );
+		return md5( (string) json_encode( $relevant ) );
+	}
+
 	public function test_composer_json_has_no_version_field(): void {
 		self::assertArrayNotHasKey(
 			'version',
 			self::read_json( 'composer.json' ),
 			'composer.json must not carry "version" (WPMAP-374): it makes composer.lock stale at every bump. '
 			. 'The version lives in the plugin header and BFCONSENT_VERSION.'
+		);
+	}
+
+	public function test_lock_content_hash_matches_composer_json(): void {
+		$lock = self::read_json( 'composer.lock' );
+		self::assertSame(
+			$lock['content-hash'] ?? null,
+			self::content_hash( self::read_json( 'composer.json' ) ),
+			'composer.lock is stale: run composer update --lock.'
 		);
 	}
 }
