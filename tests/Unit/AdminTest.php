@@ -204,6 +204,7 @@ final class AdminTest extends TestCase {
 		$this->assertStringContainsString( 'Fill in the', $this->capture( [ Admin::class, 'render' ] ), 'back without the tick' );
 		update_option( Settings::OPTION, Settings::sanitize( [ 'cookie_list_complete' => '1', 'cookie_list' => 'mine|necessary|Us|Cart|1 day' ] + $form ) );
 		$this->assertFalse( get_option( Settings::OPTION )['cookie_list_complete'], 'it says nothing about a list of their own' );
+		unset( $GLOBALS['bfct']['fields'] ); // The next page load.
 		$this->assertStringNotContainsString( 'cookie_list_complete', $this->capture( [ Admin::class, 'render' ] ), 'no box then' );
 	}
 
