@@ -193,7 +193,7 @@ final class Frontend {
 	 * @param string $words  The labels of all buttons, a line each.
 	 */
 	private static function choice_button( string $action, string $label, string $other, string $words ): string {
-		return '<button type="button" class="bfc-btn" data-bfc-action="' . esc_attr( $action ) . '" data-bfc-other="' . esc_attr( $other ) . '" data-bfc-words="' . esc_attr( $words ) . '"><span>' . esc_html( $label ) . '</span></button>';
+		return '<button type="button" class="bfc-btn" data-bfc-action="' . esc_attr( $action ) . '" data-bfc-pair="' . esc_attr( $label . "\n" . $other ) . '" data-bfc-words="' . esc_attr( $words ) . '"><span data-bfc-other="' . esc_attr( $other ) . '"><span>' . esc_html( $label ) . '</span></span></button>';
 	}
 
 	/**

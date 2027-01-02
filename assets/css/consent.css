@@ -107,29 +107,30 @@
 	border-radius: 6px;
 	cursor: pointer;
 }
-/* Each of the two also holds the other's label, unseen, in the same place: so both are as large as each other on two
-   rows as well, and go to two rows together. (1fr, not minmax(0, 1fr): a button that may be 0 wide never goes to a new row.) */
-#bfc-banner .bfc-choice .bfc-btn { flex: 1 1 40%; display: grid; grid-template-columns: 1fr; align-content: center; align-items: center; }
-.bfc-choice .bfc-btn > span { grid-area: 1 / 1; min-width: 0; }
-.bfc-choice .bfc-btn::after { all: unset; grid-area: 1 / 1; min-width: 0; visibility: hidden; content: attr(data-bfc-other); content: attr(data-bfc-other) / ""; }
-/* Two more buttons (Consent Pro's Customize and Save, while Customize is open): two rows of two, all four as wide. The
-   labels of all four, unseen and without height, make each as wide as the longest word of any: where two columns cannot
-   hold it, all four have a row of their own. */
+/* Each of the two also holds both labels, unseen: ::before, without height, makes it as wide as the longest word of
+   either, so they go to two rows together; the other label in the same place as its own makes them as high as each other
+   there too. (The button itself is no grid: with items that may be 0 wide, a grid's least width is 0.) */
+#bfc-banner .bfc-choice .bfc-btn { flex: 1 1 40%; display: block; }
+.bfc-choice .bfc-btn > span { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; }
+.bfc-choice .bfc-btn > span > span { grid-area: 1 / 1; min-width: 0; }
+.bfc-choice .bfc-btn > span::after { grid-area: 1 / 1; min-width: 0; visibility: hidden; content: attr(data-bfc-other); content: attr(data-bfc-other) / ""; }
+/* Two more buttons (Consent Pro's Customize and Save, while Customize is open): two rows of two, all four as wide. Then
+   the unseen labels are those of all four: where two columns cannot hold the longest word, all four have a row of their
+   own. */
 #bfc-banner .bfc-actions > .bfc-btn:not([hidden]):is([aria-expanded="true"], .bfc-btn:not([hidden]) ~ .bfc-btn) { flex: 1 1 40%; display: block; }
 #bfc-banner .bfc-actions > .bfc-btn:not([hidden]) ~ .bfc-btn:not([hidden]) ~ .bfc-choice { flex-basis: 100%; }
-.bfc-actions > .bfc-btn:not([hidden]):is([aria-expanded="true"], .bfc-btn:not([hidden]) ~ .bfc-btn)::before,
-.bfc-actions > .bfc-btn:not([hidden]) ~ .bfc-btn:not([hidden]) ~ .bfc-choice .bfc-btn::before {
+.bfc-choice .bfc-btn::before,
+.bfc-actions > .bfc-btn:not([hidden]):is([aria-expanded="true"], .bfc-btn:not([hidden]) ~ .bfc-btn)::before {
 	all: unset;
-	grid-area: 1 / 1;
-	align-self: start;
 	display: block;
 	height: 0;
 	overflow: hidden;
 	visibility: hidden;
 	white-space: pre-line;
-	content: attr(data-bfc-words);
-	content: attr(data-bfc-words) / "";
 }
+.bfc-choice .bfc-btn::before { content: attr(data-bfc-pair); content: attr(data-bfc-pair) / ""; }
+.bfc-actions > .bfc-btn:not([hidden]):is([aria-expanded="true"], .bfc-btn:not([hidden]) ~ .bfc-btn)::before,
+.bfc-actions > .bfc-btn:not([hidden]) ~ .bfc-btn:not([hidden]) ~ .bfc-choice .bfc-btn::before { content: attr(data-bfc-words); content: attr(data-bfc-words) / ""; }
 /* Not a lighter button: its white text must stay as easy to read. */
 .bfc-btn:hover { text-decoration: underline; }
 .bfc-btn:focus-visible, .bfc-reopen:focus-visible {

@@ -179,7 +179,7 @@ final class FrontendTest extends TestCase {
 		$all  = "Let me <pick>\nNo \"thanks\"\nYes & go";
 		$this->assertSame( $all, $got, 'the add-on gets them too' );
 		foreach ( [ [ 'reject', 'No "thanks"', 'Yes & go' ], [ 'accept', 'Yes & go', 'No "thanks"' ] ] as [ $action, $label, $other ] ) {
-			$this->assertStringContainsString( 'data-bfc-action="' . $action . '" data-bfc-other="' . esc_attr( $other ) . '" data-bfc-words="' . esc_attr( $all ) . '"><span>' . esc_html( $label ) . '</span></button>', $html, 'the label of the other one, and of all: ' . $action );
+			$this->assertStringContainsString( 'data-bfc-action="' . $action . '" data-bfc-pair="' . esc_attr( $label . "\n" . $other ) . '" data-bfc-words="' . esc_attr( $all ) . '"><span data-bfc-other="' . esc_attr( $other ) . '"><span>' . esc_html( $label ) . '</span></span></button>', $html, 'the label of the other one, and of all: ' . $action );
 		}
 		remove_all_filters( 'bfconsent_banner_labels' );
 		add_filter( 'bfconsent_banner_labels', static fn() => 'nope' );
